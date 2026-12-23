@@ -132,6 +132,29 @@ func treeScale(rows int) float64 {
 func (m *Model) treeLines(s float64) []string {
 	a := &m.advent
 	lit := m.adventLit()
+	if m.kittyArt() {
+		// The pixel tree: today's bauble off then on, the star lighting on
+		// Christmas Day; no flash, glow or twinkle.
+		on, star := lit, lit[25]
+		switch a.anim {
+		case animXmas:
+			on = map[int]bool{}
+			for d := 1; d <= 24; d++ {
+				on[d] = true
+			}
+			star = a.frame >= 1
+		case animDaily:
+			if a.frame == 0 {
+				on = map[int]bool{}
+				for d, v := range lit {
+					on[d] = v && d != a.day
+				}
+			}
+		}
+		if ls, ok := m.treeArt(on, star, s); ok {
+			return ls
+		}
+	}
 	bg := m.treeBg()
 	var t *treeScene
 	switch {

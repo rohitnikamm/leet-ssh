@@ -82,7 +82,11 @@ func (m *Model) sendArt(id uint32, key string, w, h int, draw func() image.Image
 
 // artLines are the placeholder lines for image id over cols×rows cells.
 func artLines(id uint32, cols, rows int) []string {
-	return images.KittyPlaceholders(id, cols, rows)
+	out := make([]string, rows)
+	for r := range out {
+		out[r] = images.KittyRun(id, r, 0, cols)
+	}
+	return out
 }
 
 // Image ids for the art: one per slot, so a new look replaces the old.
@@ -90,6 +94,7 @@ const (
 	artBadgeID uint32 = 0x7e2000 // + result state
 	artHeatID  uint32 = 0x7e2100
 	artDialID  uint32 = 0x7e2200 // + the card's place on Home
+	artTreeID  uint32 = 0x7e2300
 )
 
 // nrgba is a blank picture to draw art into.

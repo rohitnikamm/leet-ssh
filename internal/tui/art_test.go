@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
@@ -549,5 +550,170 @@ func TestDialKittyOpening(t *testing.T) {
 	}
 	if n == 0 || n > 15 {
 		t.Errorf("%d dial images for the opening, want 1..15", n)
+	}
+}
+
+// The composited tree is the mockup (tree_v3f_mock.py) for the mockup's
+// nine lit days and gold star, its navy card left clear.
+func TestTreeImageMatchesMockup(t *testing.T) {
+	lit := map[int]bool{}
+	for _, i := range []int{0, 4, 5, 9, 11, 14, 16, 19, 22} {
+		lit[i+1] = true
+	}
+	got := treeImage(lit, true)
+	want := loadPNG(t, "testdata/art/tree_v3f_76x104.png")
+	navy := color.NRGBA{0x23, 0x21, 0x36, 255}
+	flat := image.NewNRGBA(got.Rect)
+	for y := 0; y < treeArtH; y++ {
+		for x := 0; x < treeArtW; x++ {
+			c := got.NRGBAAt(x, y)
+			if c.A == 0 {
+				c = navy
+			}
+			flat.SetNRGBA(x, y, c)
+		}
+	}
+	sameNRGBA(t, "tree", flat, want)
+	if got.NRGBAAt(0, 0).A != 0 {
+		t.Error("the tree's background should be clear")
+	}
+}
+
+func treeKitty(t *testing.T, at time.Time, w, h int, days ...int) (*Model, *sentLog) {
+	t.Helper()
+	m, _ := adventModel(t, at, "off", termenv.TrueColor, w, h, decDays(days...)...)
+	sent := &sentLog{}
+	m.o.Images, m.o.Send, m.o.CellW, m.o.CellH = images.Kitty, sent.send, 10, 22
+	return m, sent
+}
+
+func treeSent(t *testing.T, sent *sentLog) *kittyImage {
+	t.Helper()
+	var out *kittyImage
+	for _, k := range decodeKitty(t, sent.take()) {
+		if k.id == artTreeID {
+			k := k
+			out = &k
+		}
+	}
+	return out
+}
+
+// On Home in kitty the tree is a picture in its 38×26 box: lit days lit,
+// the rest dim in their own colours, the star pewter until Christmas Day;
+// smaller windows get the 28×19 box; it is sent again only when it
+// changes.
+func TestTreeKitty(t *testing.T) {
+	m, sent := treeKitty(t, dec23, 160, 50, 1, 2, 23)
+	v := m.View()
+	if !m.advent.inline || !strings.Contains(v, "\U0010EEEE") {
+		t.Fatalf("no pixel tree beside the activity:\n%s", ansi.Strip(v))
+	}
+	k := treeSent(t, sent)
+	if k == nil || k.cols != 38 || k.rows != 26 {
+		t.Fatalf("tree image: %+v", k)
+	}
+	px := unscale(t, k.img, treeArtW, treeArtH)
+	lit := map[int]bool{1: true, 2: true, 23: true}
+	sameNRGBA(t, "dec23", px, treeImage(lit, false))
+	on, off := artPNG("tree_lit.png"), artPNG("tree_unlit.png")
+	p := treeBaubles[22]
+	if px.At(p[0]+1, p[1]+1) != on.At(p[0]+1, p[1]+1) {
+		t.Error("day 23's bauble is not lit")
+	}
+	p = treeBaubles[3]
+	if px.At(p[0]+1, p[1]+1) != off.At(p[0]+1, p[1]+1) || on.At(p[0]+1, p[1]+1) == off.At(p[0]+1, p[1]+1) {
+		t.Error("day 4's bauble is not dim")
+	}
+	if px.At(37, 5) != off.At(37, 5) {
+		t.Error("the star is lit before Christmas")
+	}
+	m.View()
+	if treeSent(t, sent) != nil {
+		t.Error("an unchanged tree was sent again")
+	}
+	checkResizes(t, m)
+	sent.take()
+	m.Update(tea.WindowSizeMsg{Width: 160, Height: 44})
+	m.View()
+	if k := treeSent(t, sent); k == nil || k.cols != 28 || k.rows != 19 {
+		t.Errorf("the small tree: %+v", k)
+	}
+	m.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
+	if v := m.View(); strings.Contains(v, "\U0010EEEE") && m.advent.inline {
+		t.Error("a tree beside the activity at 70×20")
+	}
+
+	// Christmas Day solved: the star is gold.
+	x, sent := treeKitty(t, dec25, 160, 50, 1, 25)
+	x.View()
+	if k := treeSent(t, sent); k == nil || unscale(t, k.img, treeArtW, treeArtH).At(37, 5) != on.At(37, 5) {
+		t.Error("the star is not lit on Christmas Day")
+	}
+}
+
+// The day's lighting: the bauble off, then on; nothing else changes.
+func TestTreeKittyDaily(t *testing.T) {
+	m, _ := treeKitty(t, dec23, 160, 50, 1, 2, 23)
+	m.anim = true
+	m.advent.anim, m.advent.day, m.advent.frame = animDaily, 23, 0
+	sent := &sentLog{}
+	m.o.Send = sent.send
+	m.artSent = nil
+	m.View()
+	k0 := treeSent(t, sent)
+	m.advent.frame = 1
+	m.View()
+	k1 := treeSent(t, sent)
+	if k0 == nil || k1 == nil {
+		t.Fatal("the daily frames were not sent")
+	}
+	a, b := unscale(t, k0.img, treeArtW, treeArtH), unscale(t, k1.img, treeArtW, treeArtH)
+	p := treeBaubles[22]
+	box := image.Rect(p[0]-1, p[1]-1, p[0]+4, p[1]+4)
+	for y := 0; y < treeArtH; y++ {
+		for x := 0; x < treeArtW; x++ {
+			if !image.Pt(x, y).In(box) && a.At(x, y) != b.At(x, y) {
+				t.Fatalf("pixel (%d,%d) outside day 23's bauble changed", x, y)
+			}
+		}
+	}
+	if a.At(p[0]+1, p[1]+1) == b.At(p[0]+1, p[1]+1) {
+		t.Error("day 23's bauble did not light")
+	}
+}
+
+// Terminal.app (or kitty with no way to send): the drawn tree, unchanged.
+func TestTreeBlocksUnchanged(t *testing.T) {
+	a, _ := adventModel(t, dec23, "off", termenv.TrueColor, 160, 50, decDays(1, 2, 23)...)
+	b, _ := adventModel(t, dec23, "off", termenv.TrueColor, 160, 50, decDays(1, 2, 23)...)
+	b.o.Images = images.Kitty
+	if a.View() != b.View() {
+		t.Error("kitty with no way to send differs from Terminal.app")
+	}
+}
+
+// Every placeholder cell names its own row and column, so a card over
+// the art (the tree on Home) leaves the cells either side of it showing
+// the right part of the picture.
+func TestArtUnderOverlay(t *testing.T) {
+	m, _ := treeKitty(t, dec23, 136, 62, 1, 2, 23)
+	m.advent.overlay = true
+	v := m.View()
+	n := 0
+	for i, l := range strings.Split(v, "\n") {
+		rs := []rune(l)
+		for k, r := range rs {
+			if r != 0x10EEEE {
+				continue
+			}
+			n++
+			if k+2 >= len(rs) || !unicode.Is(unicode.Mn, rs[k+1]) || !unicode.Is(unicode.Mn, rs[k+2]) {
+				t.Fatalf("line %d: a placeholder without its row and column", i)
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("no art on Home with the tree over it")
 	}
 }

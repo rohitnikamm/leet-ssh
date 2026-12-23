@@ -179,6 +179,9 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 	case savedMsg:
 		return p.savedUpdate(msg)
 	case editorDoneMsg:
+		// The editor ran on the terminal's screens, which may have dropped
+		// the pixel art: send it again as it is next drawn.
+		p.m.artSent, p.m.plowSent = nil, map[uint32]bool{}
 		if msg.err != nil {
 			return p.m.setFlash("Editor: "+msg.err.Error(), true)
 		}
