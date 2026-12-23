@@ -434,7 +434,7 @@ func (m *Model) drawPlow(put func(x, y int, cell string)) {
 	if m.o.Images == images.Kitty && m.o.Send != nil {
 		id := plowKittyID(glow, level)
 		if !m.plowSent[id] {
-			m.o.Send(images.KittyTransmit(id, plowImage(glow, level), plowW, plowH))
+			m.o.Send(images.KittyTransmitSprite(id, plowImage(glow, level), plowW, plowH, 8))
 			m.plowSent[id] = true
 		}
 		for r := 0; r < plowH; r++ {

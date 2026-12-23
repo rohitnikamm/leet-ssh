@@ -206,7 +206,39 @@ func Crop(img image.Image, rows, r0, r1 int) image.Image {
 // KittyTransmit sends img as image id and makes a virtual placement of
 // cols×rows cells. q=2 keeps the terminal from answering.
 func KittyTransmit(id uint32, img image.Image, cols, rows int) []byte {
-	data := base64.StdEncoding.EncodeToString(PNG(img))
+	return kittySend(id, PNG(img), cols, rows)
+}
+
+// KittyTransmitSprite sends pixel art over the kitty protocol. Unlike
+// KittyTransmit it keeps transparency, so the page shows around the art, and
+// it enlarges each pixel to a scale×scale block first, so the terminal's own
+// smooth scaling cannot blur the pixels.
+func KittyTransmitSprite(id uint32, img image.Image, cols, rows, scale int) []byte {
+	var b bytes.Buffer
+	_ = png.Encode(&b, Enlarge(img, scale))
+	return kittySend(id, b.Bytes(), cols, rows)
+}
+
+// Enlarge makes each pixel of img a scale×scale block, keeping alpha.
+func Enlarge(img image.Image, scale int) *image.NRGBA {
+	scale = max(scale, 1)
+	b := img.Bounds()
+	out := image.NewNRGBA(image.Rect(0, 0, b.Dx()*scale, b.Dy()*scale))
+	for y := 0; y < b.Dy(); y++ {
+		for x := 0; x < b.Dx(); x++ {
+			c := color.NRGBAModel.Convert(img.At(b.Min.X+x, b.Min.Y+y))
+			for dy := 0; dy < scale; dy++ {
+				for dx := 0; dx < scale; dx++ {
+					out.Set(x*scale+dx, y*scale+dy, c)
+				}
+			}
+		}
+	}
+	return out
+}
+
+func kittySend(id uint32, pngData []byte, cols, rows int) []byte {
+	data := base64.StdEncoding.EncodeToString(pngData)
 	var b bytes.Buffer
 	first := true
 	for len(data) > 0 {
