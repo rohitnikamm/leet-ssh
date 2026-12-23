@@ -55,3 +55,33 @@ func TestTagsAndOldFormat(t *testing.T) {
 		t.Error("cleared tags came back")
 	}
 }
+
+// Everything in the file survives a reopen: the advent days and the
+// date the tree last played, not only languages and tags.
+func TestReopenKeepsEverything(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RecordAccepted("2026-12-20", "2026-12-20", "2026-12-21"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetTreeShown("2026-12-21"); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	days, since := s2.AcceptedDays()
+	if since != "2026-12-20" || !days["2026-12-20"] || !days["2026-12-21"] || len(days) != 2 {
+		t.Errorf("accepted days after reopen: %v since %q", days, since)
+	}
+	if got := s2.TreeShownOn(); got != "2026-12-21" {
+		t.Errorf("tree shown after reopen: %q", got)
+	}
+	if _, err := os.Stat(path + ".tmp"); !os.IsNotExist(err) {
+		t.Errorf("temporary file left behind: %v", err)
+	}
+}

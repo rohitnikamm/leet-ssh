@@ -54,7 +54,8 @@ func Open(path string) (*Store, error) {
 	if json.Unmarshal(b, &probe) == nil && probe.Version >= 2 {
 		var f file
 		if json.Unmarshal(b, &f) == nil {
-			s.data.Problems, s.data.Tags = f.Problems, f.Tags
+			f.Version = s.data.Version
+			s.data = f
 		}
 	} else {
 		var old map[string]Problem
@@ -115,7 +116,13 @@ func (s *Store) save() error {
 	if err := os.MkdirAll(filepath.Dir(s.path), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(s.path, b, 0o600)
+	// Write a temporary file and rename it over, so a crash mid-write
+	// never leaves half a file.
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
 }
 
 // AcceptedDays is the dates with an Accepted submission leet has seen, and
