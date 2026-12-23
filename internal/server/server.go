@@ -27,6 +27,7 @@ import (
 
 	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/config"
+	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/tui"
 )
 
@@ -141,7 +142,7 @@ func New(p config.Paths, svc *app.Service, addr string) (*Server, error) {
 		ssh.AllocatePty(),
 		wish.WithIdleTimeout(12*time.Hour),
 		wish.WithMiddleware(
-			bubbletea.Middleware(s.teaHandler),
+			bubbletea.MiddlewareWithProgramHandler(s.programHandler, termenv.Ascii),
 			activeterm.Middleware(),
 			s.commandMiddleware, // runs before activeterm: commands need no terminal
 			logging.Middleware(),
@@ -154,21 +155,34 @@ func New(p config.Paths, svc *app.Service, addr string) (*Server, error) {
 	return s, nil
 }
 
-func (s *Server) teaHandler(sess ssh.Session) (tea.Model, []tea.ProgramOption) {
+func (s *Server) programHandler(sess ssh.Session) *tea.Program {
 	pty, _, _ := sess.Pty()
 	r := bubbletea.MakeRenderer(sess)
 	// SSH clients rarely forward COLORTERM; any terminal leet will meet does 256 colours.
 	if pty.Term != "" && pty.Term != "dumb" && r.ColorProfile() > termenv.ANSI256 {
 		r.SetColorProfile(termenv.ANSI256)
 	}
-	m := tui.New(tui.Options{
+	opts := tui.Options{
 		Backend:  s.Service,
 		Renderer: r,
 		Env:      sess.Environ(),
 		Term:     pty.Term,
 		Context:  sess.Context(),
-	})
-	return m, []tea.ProgramOption{tea.WithAltScreen()}
+	}
+	popts := []tea.ProgramOption{tea.WithAltScreen()}
+	if pty.Slave != nil && !sess.EmulatedPty() {
+		// Ask the terminal how it draws images (one round trip, before
+		// Bubble Tea starts reading keys).
+		img := images.Detect(s.Service.Config().Images, pty.Term, sess.Environ(), pty.Slave)
+		opts.Images, opts.TrueColor, opts.CellW, opts.CellH = img.Protocol, img.TrueColor, img.CellW, img.CellH
+		out := tui.NewSyncOutput(pty.Slave)
+		opts.Send = out.Send
+		log.Info("terminal", "term", pty.Term, "images", img.Protocol.String())
+		popts = append(popts, tea.WithInput(pty.Slave), tea.WithOutput(out))
+	} else {
+		popts = append(popts, bubbletea.MakeOptions(sess)...)
+	}
+	return tea.NewProgram(tui.New(opts), popts...)
 }
 
 // commandMiddleware runs `ssh leet signin [--profile NAME]` on the server,

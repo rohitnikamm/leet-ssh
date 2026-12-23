@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -16,6 +17,7 @@ import (
 	"github.com/rohitnikamm/leet/internal/browser"
 	"github.com/rohitnikamm/leet/internal/cache"
 	"github.com/rohitnikamm/leet/internal/config"
+	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/state"
 )
@@ -53,6 +55,11 @@ type Backend interface {
 	Editor(sessionEnv []string) string
 	DisplayPath(path string) string
 
+	// Images fetches (from the cache when it can) and decodes statement images.
+	Images(ctx context.Context, refs []images.Ref) []*images.Image
+	// OpenFile opens a file on the Mac with its default app (Preview for images).
+	OpenFile(path string) error
+
 	// SignInSource is the browser the cookies come from ("Chrome"), or ""
 	// when they are pasted by hand.
 	SignInSource() string
@@ -71,10 +78,12 @@ type Service struct {
 	// Cookies reads the sign-in from the browser; tests fake it.
 	Cookies CookieReader
 	Now     func() time.Time
+	Open    func(path string) error // OpenFile; nil runs /usr/bin/open
 
 	mu       sync.Mutex
 	problems []leetcode.Problem
 	event    SignInEvent
+	imgs     *images.Store
 
 	refreshMu sync.Mutex // one browser read at a time
 	lastRead  time.Time
@@ -325,6 +334,25 @@ func (s *Service) TagFilter(list string) []string { return s.State.Tags(list) }
 
 // SetTagFilter remembers a list's tag filter.
 func (s *Service) SetTagFilter(list string, tags []string) { _ = s.State.SetTags(list, tags) }
+
+// Images fetches statement images into ~/.config/leet/cache/img.
+func (s *Service) Images(ctx context.Context, refs []images.Ref) []*images.Image {
+	s.mu.Lock()
+	if s.imgs == nil {
+		s.imgs = images.NewStore(filepath.Join(s.Paths.CacheDir, "img"))
+	}
+	st := s.imgs
+	s.mu.Unlock()
+	return st.Load(ctx, refs)
+}
+
+// OpenFile runs `open path` (the server is on the same Mac as the person).
+func (s *Service) OpenFile(path string) error {
+	if s.Open != nil {
+		return s.Open(path)
+	}
+	return exec.Command("/usr/bin/open", path).Run()
+}
 
 // SolutionPath is ~/leet/solutions/<slug>.<ext>.
 func (s *Service) SolutionPath(slug, lang string) string {

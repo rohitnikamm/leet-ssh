@@ -22,6 +22,7 @@ import (
 
 	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/config"
+	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/install"
 	"github.com/rohitnikamm/leet/internal/server"
 	"github.com/rohitnikamm/leet/internal/tui"
@@ -75,8 +76,10 @@ func runLocal(paths config.Paths) error {
 	if err != nil {
 		return err
 	}
-	m := tui.New(tui.Options{Backend: svc})
-	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
+	img := images.Detect(svc.Config().Images, os.Getenv("TERM"), os.Environ(), nil)
+	out := tui.NewSyncOutput(os.Stdout)
+	m := tui.New(tui.Options{Backend: svc, Images: img.Protocol, TrueColor: img.TrueColor, Send: out.Send})
+	_, err = tea.NewProgram(m, tea.WithAltScreen(), tea.WithOutput(out)).Run()
 	return err
 }
 

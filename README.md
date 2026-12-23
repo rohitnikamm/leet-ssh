@@ -141,7 +141,7 @@ Tabs: **1** Home · **2** NeetCode 150 · **3** Blind 75 · **4** Companies · *
 | `i`            | problem        | edit the custom input (`esc` saves, `ctrl+r` resets)       |
 | `s`            | problem        | submit                                                     |
 | `l`            | problem        | pick the language (remembered per problem)                 |
-| `o`            | problem        | show the leetcode.com link (clickable in most terminals)   |
+| `o`            | problem        | open the statement's images in Preview (a list if several); with none, show the leetcode.com link |
 | `?`            | anywhere       | all keys                                                   |
 | `q`            | anywhere       | back; quits from Home                                      |
 | `ctrl+c`       | anywhere       | quit                                                       |
@@ -157,6 +157,16 @@ Blind 75 the filter applies to the open pattern, and patterns with no match are 
 `#hash`, `#two-pointers`, `#dp #bit`. Short names: `#dfs` `#bfs` `#dp` `#bst` `#ll` (linked list), `#uf`
 (union find), `#bit` (bit manipulation). `/` on Home or `ctrl+f` anywhere jumps to All with the search
 open over every problem (it clears All's filters first).
+
+**Images.** Tree, graph and grid diagrams in a statement are drawn where they are in the text, as
+wide as the pane allows and at most about 60% of its height. How depends on the terminal, which leet
+asks when the session starts: Ghostty and kitty show crisp images with the kitty graphics protocol,
+iTerm2 and WezTerm with iTerm2 inline images, other sixel terminals with sixel. Everywhere else,
+Terminal.app included, they are drawn with coloured blocks (`▀`, two pixels a cell) in a frame, which
+is enough to read a tree's shape but not small labels; press `o` to open the picture in Preview on the
+Mac (the server runs there). The status line shows how many images a problem has. PNG, JPEG, GIF
+(first frame) and WebP are drawn; SVG shows its alt text and opens with `o`. Set `images = "blocks"`
+(or `kitty`, `iterm2`, `sixel`, `off`) in config.toml to override the detection.
 
 **Solutions** are files in `~/leet/solutions/<slug>.<ext>`, e.g. `~/leet/solutions/3sum.py`. The first
 `e` writes LeetCode's starter code for the chosen language (Python 3 unless you pick another), with the
@@ -181,6 +191,7 @@ Time Limit Exceeded with the last input. Run results show each sample case.
 | `~/.config/leet/authorized_keys`  | extra public keys allowed in (optional)                 |
 | `~/.config/leet/github_keys`      | cached copy of github.com/rohitnikamm.keys              |
 | `~/.config/leet/cache/`           | problems, statements, lists (refetched after 7 days)    |
+| `~/.config/leet/cache/img/`       | statement images (refetched after 7 days)               |
 | `~/.config/leet/state.json`       | language and custom input per problem, tag filters      |
 | `~/leet/solutions/`               | your solutions                                          |
 | `~/Library/Logs/leet.log`         | server log when run by launchd                          |
@@ -210,6 +221,9 @@ checks every slug against LeetCode.
   Control, and add `/usr/bin/security` (or remove it from the denied list).
 - **"LeetCode refused the request" / "did not accept your cookies"** with `cookie_source = "manual"`: copy
   the two cookies again (they expire, and signing out of leetcode.com ends them).
+- **Images look wrong or leave junk on screen.** Force another method in config.toml: `images = "blocks"`
+  works in every terminal (`off` shows only the alt text). leet writes `images=…` for each session to
+  the log, so you can see what it picked.
 - **Statements look stale.** Press `R` on the problem, or delete `~/.config/leet/cache`.
 - **No colours, or odd colours.** leet assumes at least 256 colours. Make sure `TERM` is something like
   `xterm-256color`.

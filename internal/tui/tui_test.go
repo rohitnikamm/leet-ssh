@@ -5,7 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/color"
+	"image/png"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -22,6 +26,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/rohitnikamm/leet/internal/app"
+	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
 )
@@ -40,8 +45,10 @@ type fakeBackend struct {
 	company  []leetcode.Problem
 
 	tags      map[string][]string
-	source    string // SignInSource: "Chrome", or "" for hand-pasted cookies
-	refreshOn bool   // Run reports a sign-in refresh
+	imgs      []*images.Image // what Images returns
+	opened    []string        // OpenFile calls
+	source    string          // SignInSource: "Chrome", or "" for hand-pasted cookies
+	refreshOn bool            // Run reports a sign-in refresh
 	mu        sync.Mutex
 	event     app.SignInEvent
 }
@@ -90,6 +97,19 @@ func newFake(t *testing.T, signedIn bool) *fakeBackend {
 		tags:     map[string][]string{},
 	}
 }
+
+func (f *fakeBackend) Images(_ context.Context, refs []images.Ref) []*images.Image {
+	out := make([]*images.Image, len(refs))
+	for i := range refs {
+		if i < len(f.imgs) {
+			im := *f.imgs[i]
+			im.Ref = refs[i]
+			out[i] = &im
+		}
+	}
+	return out
+}
+func (f *fakeBackend) OpenFile(p string) error { f.opened = append(f.opened, p); return nil }
 
 func (f *fakeBackend) TagFilter(list string) []string { return f.tags[list] }
 func (f *fakeBackend) SetTagFilter(list string, tags []string) {
@@ -655,5 +675,170 @@ func TestAcceptedTickIn(t *testing.T) {
 	}
 	if cmd, _ := v.update(tickInMsg{}); cmd != nil {
 		t.Error("animation should stop after the last frame")
+	}
+}
+
+// diagram is a small tree-like picture: white, a dark ring, two edges.
+func diagram() *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, 240, 160))
+	for i := range img.Pix {
+		img.Pix[i] = 255
+	}
+	dark := color.RGBA{30, 30, 30, 255}
+	for y := 0; y < 160; y++ {
+		for x := 0; x < 240; x++ {
+			d := math.Hypot(float64(x-120), float64(y-40))
+			if d > 18 && d < 22 {
+				img.SetRGBA(x, y, dark)
+			}
+		}
+	}
+	for i := 0; i < 80; i++ {
+		img.SetRGBA(110-i, 58+i, dark)
+		img.SetRGBA(130+i, 58+i, dark)
+	}
+	return img
+}
+
+// withImages gives the 3sum fixture n pictures in its statement.
+func withImages(t *testing.T, f *fakeBackend, n int) {
+	t.Helper()
+	var tags string
+	for i := 0; i < n; i++ {
+		tags += fmt.Sprintf(`<p><img alt="Example tree %d" src="https://assets.leetcode.com/uploads/tree%d.png" style="width: 240px; height: 160px;" /></p>`, i+1, i)
+		p := filepath.Join(f.dir, fmt.Sprintf("tree%d.png", i))
+		var b bytes.Buffer
+		if err := png.Encode(&b, diagram()); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, b.Bytes(), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f.imgs = append(f.imgs, &images.Image{Path: p, Img: diagram()})
+	}
+	q := *f.q
+	at := strings.Index(q.Content, "</p>") + len("</p>")
+	q.Content = q.Content[:at] + tags + q.Content[at:]
+	f.q = &q
+}
+
+func TestProblemImageBlocks(t *testing.T) {
+	mk := func(t *testing.T) *Model {
+		f := newFake(t, true)
+		withImages(t, f, 1)
+		return newTestModel(f)
+	}
+	goldenScreens(t, "image_blocks", mk, step{keys: "2j\rjj\r", wait: "1 image"})
+}
+
+func TestOpenImages(t *testing.T) {
+	f := newFake(t, true)
+	withImages(t, f, 1)
+	screen(t, newTestModel(f), 100, 30, step{keys: "2j\rjj\r", wait: "o to open"}, step{keys: "o", wait: "Preview"})
+	if len(f.opened) != 1 || filepath.Base(f.opened[0]) != "tree0.png" {
+		t.Errorf("opened %v", f.opened)
+	}
+	f2 := newFake(t, true)
+	withImages(t, f2, 2)
+	out := ansi.Strip(screen(t, newTestModel(f2), 100, 30,
+		step{keys: "2j\rjj\r", wait: "2 images · o to open"},
+		step{keys: "o", wait: "Example tree 2"},
+		step{keys: "j\r", wait: "Opened"}))
+	if len(f2.opened) != 1 || filepath.Base(f2.opened[0]) != "tree1.png" {
+		t.Errorf("opened %v", f2.opened)
+	}
+	if !strings.Contains(out, "Opened Example tree 2 in Preview") {
+		t.Errorf("no flash:\n%s", out)
+	}
+}
+
+func imageModel(t *testing.T, proto images.Protocol, sent *syncBytes) *Model {
+	f := newFake(t, true)
+	withImages(t, f, 1)
+	m := New(Options{Backend: f, Renderer: testRenderer(), Now: func() time.Time { return now }, NoFetch: true, ReduceMotion: true,
+		Images: proto, Send: sent.add, CellW: 8, CellH: 16})
+	m.SetProblems(fixtureProblems())
+	m.SetProfile(fixtureProfile(f))
+	return m
+}
+
+type syncBytes struct {
+	mu sync.Mutex
+	b  []string
+}
+
+func (s *syncBytes) add(p []byte) { s.mu.Lock(); s.b = append(s.b, string(p)); s.mu.Unlock() }
+func (s *syncBytes) all() string  { s.mu.Lock(); defer s.mu.Unlock(); return strings.Join(s.b, "") }
+
+func TestKittyImages(t *testing.T) {
+	sent := &syncBytes{}
+	m := imageModel(t, images.Kitty, sent)
+	out := screen(t, m, 100, 30, step{keys: "2j\rjj\r", wait: "o to open"})
+	if !strings.Contains(out, "\U0010EEEE") {
+		t.Error("no placeholder cells on screen")
+	}
+	if strings.Contains(out, "▀") {
+		t.Error("kitty mode drew blocks")
+	}
+	tx := sent.all()
+	if strings.Count(tx, "a=T,U=1,f=100,q=2") != 1 {
+		t.Errorf("image sent %d times", strings.Count(tx, "a=T,U=1"))
+	}
+	m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	if !strings.Contains(sent.all(), "a=d,d=I") {
+		t.Error("closing the problem did not free the image")
+	}
+}
+
+func TestITerm2Overlay(t *testing.T) {
+	sent := &syncBytes{}
+	m := imageModel(t, images.ITerm2, sent)
+	out := screen(t, m, 100, 30, step{keys: "2j\rjj\r", wait: "o to open"})
+	lines := strings.Split(out, "\n")
+	if len(lines) != 30 {
+		t.Fatalf("%d lines", len(lines))
+	}
+	last := lines[len(lines)-1]
+	if !strings.Contains(last, "\x1b]1337;File=inline=1;") || !strings.Contains(last, "\x1b7\x1b[") || !strings.HasSuffix(last, "\x1b8") {
+		t.Errorf("no iTerm2 image at the end of the frame: %.200q", last)
+	}
+	if strings.Contains(out, "7777;i=") {
+		t.Error("row markers left in the output")
+	}
+	if !strings.Contains(out, "▀") {
+		t.Error("rows under the image should hold the block picture")
+	}
+	if w := ansi.StringWidth(last); w > 100 {
+		t.Errorf("last line is %d wide", w)
+	}
+	// Where the image is on screen: the first block row.
+	y := -1
+	for i, l := range lines {
+		if strings.Contains(l, "▀") {
+			y = i
+			break
+		}
+	}
+	if !strings.Contains(last, fmt.Sprintf("\x1b[%d;", y+1)) {
+		t.Errorf("image not placed at row %d", y+1)
+	}
+	// A card over the statement: no image drawn over it.
+	m.prob.modal = modalImages
+	if v := m.View(); strings.Contains(v, "1337;File") {
+		t.Error("image drawn over a modal")
+	}
+	m.prob.modal = modalNone
+	// Scroll past part of the image: the overlay is cropped to what is visible.
+	m.prob.vp.SetYOffset(m.prob.vp.YOffset + 3)
+	if v := m.View(); !strings.Contains(v, "1337;File") || strings.Contains(v, fmt.Sprintf("\x1b[%d;", y+1)+"3H") {
+		t.Errorf("scrolled overlay wrong")
+	}
+}
+
+func TestSixelOverlay(t *testing.T) {
+	m := imageModel(t, images.Sixel, &syncBytes{})
+	out := screen(t, m, 100, 30, step{keys: "2j\rjj\r", wait: "o to open"})
+	if !strings.Contains(out, "\x1bP0;1q") {
+		t.Error("no sixel image in the frame")
 	}
 }

@@ -11,6 +11,7 @@ import (
 	gstyles "github.com/charmbracelet/glamour/styles"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 )
 
@@ -30,7 +31,7 @@ func ProblemMarkdown(q *leetcode.Question) string {
 		}
 		return "_LeetCode sent no statement for this problem._\n"
 	}
-	h := q.Content
+	h := withImageTokens(q.Content)
 	h = reSup.ReplaceAllString(h, "^$1")
 	h = reSub.ReplaceAllString(h, "_$1")
 	h = strings.ReplaceAll(h, "&nbsp;", " ")
@@ -51,6 +52,23 @@ func ProblemMarkdown(q *leetcode.Question) string {
 		}
 	}
 	return strings.TrimSpace(md) + "\n"
+}
+
+// withImageTokens puts a token paragraph where each usable <img> is (the
+// problem view swaps it for the picture) and drops the rest.
+func withImageTokens(h string) string {
+	var b strings.Builder
+	last, n := 0, 0
+	for _, loc := range images.FindImgTags(h) {
+		b.WriteString(h[last:loc[0]])
+		if _, ok := images.ParseImg(h[loc[0]:loc[1]]); ok {
+			b.WriteString("<p>" + imgToken(n) + "</p>")
+			n++
+		}
+		last = loc[1]
+	}
+	b.WriteString(h[last:])
+	return b.String()
 }
 
 func sp(s string) *string { return &s }

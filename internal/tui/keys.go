@@ -70,11 +70,15 @@ func newHelp(st Styles) help.Model {
 
 func (m *Model) contextKeys() helpKeys {
 	if m.prob != nil {
+		link := keys.Link
+		if len(m.prob.refs) > 0 {
+			link = kb("o", "images", "o")
+		}
 		pk := helpKeys{
-			short: []key.Binding{keys.Edit, keys.Run, keys.Submit, keys.Lang, keys.Input, keys.Link, keys.Help, keys.Back},
+			short: []key.Binding{keys.Edit, keys.Run, keys.Submit, keys.Lang, keys.Input, link, keys.Help, keys.Back},
 			full: [][]key.Binding{
 				{keys.Edit, keys.Run, keys.Submit, keys.Input},
-				{keys.Lang, keys.Link, keys.Refresh, keys.Scroll, keys.Search},
+				{keys.Lang, link, keys.Refresh, keys.Scroll, keys.Search},
 				{keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
 			},
 		}

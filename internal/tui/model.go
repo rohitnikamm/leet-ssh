@@ -20,6 +20,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/rohitnikamm/leet/internal/app"
+	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
 )
@@ -39,6 +40,13 @@ type Options struct {
 
 	// ReduceMotion skips the verdict animations (tests use it for stable goldens).
 	ReduceMotion bool
+
+	// Images is how statement images are drawn in this terminal (zero: blocks).
+	Images    images.Protocol
+	TrueColor bool           // 24-bit colour for block images
+	CellW     int            // cell size in pixels (sixel)
+	CellH     int            //
+	Send      func(b []byte) // writes straight to the terminal (kitty images)
 }
 
 type tabID int
@@ -341,6 +349,7 @@ type openProblemMsg struct{ slug, crumb string }
 type solvedMsg struct{ slug string }
 
 func (m *Model) openProblem(slug, crumb string) tea.Cmd {
+	m.closeProblem()
 	m.prob = newProblemView(m, slug, crumb)
 	m.resize()
 	return tea.Batch(m.prob.load(false), m.startSpin())
@@ -392,7 +401,7 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if m.prob != nil {
 		cmd, closed := m.prob.handleKey(msg)
 		if closed {
-			m.prob = nil
+			m.closeProblem()
 		}
 		return cmd
 	}
@@ -426,9 +435,16 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 
 // globalSearch opens the All tab with the search open over every problem.
 func (m *Model) globalSearch() tea.Cmd {
-	m.prob = nil
+	m.closeProblem()
 	m.tab = tabAll
 	return m.all.search()
+}
+
+func (m *Model) closeProblem() {
+	if m.prob != nil {
+		m.prob.closeImages()
+	}
+	m.prob = nil
 }
 
 func (m *Model) switchTab(t tabID) tea.Cmd {
@@ -499,7 +515,13 @@ func (m *Model) View() string {
 		}
 		body = overlay(body, m.picker.view(), m.w, m.bodyHeight(), reset)
 	}
-	return header + "\n" + body + "\n" + m.footerView()
+	lines := strings.Split(header+"\n"+body+"\n"+m.footerView(), "\n")
+	if m.prob != nil && len(m.prob.imgs) > 0 {
+		if seq := m.imageOverlay(lines); seq != "" {
+			lines[len(lines)-1] += seq
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 // fit pads or cuts s to exactly w×h.

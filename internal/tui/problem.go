@@ -14,6 +14,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
+	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 )
 
@@ -24,6 +25,7 @@ const (
 	modalVerdict
 	modalLang
 	modalInput
+	modalImages
 )
 
 // problemView shows one problem: statement, status line, and the judge.
@@ -45,6 +47,14 @@ type problemView struct {
 	langs   list.Model
 	input   textarea.Model
 
+	refs         []images.Ref // the statement's images, in order
+	imgs         []*images.Image
+	imgLoading   bool
+	imgCursor    int
+	placed       map[int]placed
+	kittySent    map[uint32]placed
+	overlayCache map[string]string
+
 	w, h int
 }
 
@@ -55,7 +65,8 @@ type questionMsg struct {
 }
 
 func newProblemView(m *Model, slug, crumb string) *problemView {
-	p := &problemView{m: m, slug: slug, crumb: crumb, loading: true}
+	p := &problemView{m: m, slug: slug, crumb: crumb, loading: true,
+		placed: map[int]placed{}, kittySent: map[uint32]placed{}, overlayCache: map[string]string{}}
 	p.vp = viewport.New(40, 10)
 	p.vp.KeyMap.Left.SetEnabled(false)
 	p.vp.KeyMap.Right.SetEnabled(false)
@@ -107,7 +118,9 @@ func (p *problemView) resize(w, h int) {
 func (p *problemView) render() {
 	p.renderedW = p.vp.Width
 	md := ProblemMarkdown(p.q)
-	p.vp.SetContent(RenderMarkdown(p.m.st, p.m.o.Renderer, md, p.vp.Width-2))
+	p.overlayCache = map[string]string{}
+	out := RenderMarkdown(p.m.st, p.m.o.Renderer, md, p.vp.Width-2)
+	p.vp.SetContent(p.placeImages(out, p.vp.Width-2))
 }
 
 func (p *problemView) update(msg tea.Msg) tea.Cmd {
@@ -123,6 +136,19 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 				// Remembered/default language not offered here (e.g. SQL problems).
 				p.lang = p.q.Snippets[0].LangSlug
 			}
+			p.refs = images.Refs(p.q.Content)
+			p.imgs = nil
+			p.render()
+			return p.loadImages()
+		}
+		return nil
+	case imagesMsg:
+		if msg.slug != p.slug {
+			return nil
+		}
+		p.imgLoading = false
+		p.imgs = msg.imgs
+		if p.q != nil {
 			p.render()
 		}
 		return nil
@@ -158,6 +184,8 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 // handleKey returns closed=true when the view should be popped.
 func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	switch p.modal {
+	case modalImages:
+		return p.imagesKey(msg), false
 	case modalVerdict:
 		switch msg.String() {
 		case "enter", "esc", "q":
@@ -247,6 +275,9 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		p.openInput()
 		return textarea.Blink, false
 	case "o":
+		if c := p.openImages(); c != nil || p.modal == modalImages {
+			return c, false
+		}
 		url := p.q.URL()
 		link := ansi.SetHyperlink(url) + url + ansi.ResetHyperlink()
 		return p.m.setFlash("Open in your browser: "+link, false), false
@@ -436,6 +467,13 @@ func (p *problemView) statusLine() string {
 		input = "custom input"
 	}
 	left := st.Accent.Render(l.Name) + st.Faint.Render(" · ") + st.Text.Render(file) + mark + st.Faint.Render(" · ") + st.Muted.Render("run: "+input)
+	if n := len(p.refs); n > 0 {
+		word := "images"
+		if n == 1 {
+			word = "image"
+		}
+		left += st.Faint.Render(" · ") + st.Muted.Render(fmt.Sprintf("%d %s · o to open", n, word))
+	}
 	right := ""
 	if p.q != nil {
 		right = st.Muted.Render(fmt.Sprintf("%3.0f%%", p.vp.ScrollPercent()*100))
@@ -470,6 +508,8 @@ func (p *problemView) view() string {
 		head := st.Section.Render("Language") + "\n" + st.Muted.Render("enter pick · / search · esc close") + "\n\n"
 		card := st.Card.Padding(1, 2).Render(head + p.langs.View())
 		return p.overlay(body, card)
+	case modalImages:
+		return p.overlay(body, p.imagesCard())
 	case modalInput:
 		head := st.Section.Render("Run input") + "  " + st.Muted.Render("one argument per line; cases follow each other") + "\n" +
 			st.Muted.Render("esc save & close · ctrl+r reset to the examples") + "\n\n"

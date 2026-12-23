@@ -76,6 +76,10 @@ type Config struct {
 	// pasted values as they are.
 	CookieSource  string `toml:"cookie_source"`
 	ChromeProfile string `toml:"chrome_profile"` // force a browser profile ("Default", "Profile 1"); empty picks
+
+	// Images is how problem diagrams are drawn: "auto" (ask the terminal),
+	// "kitty", "iterm2", "sixel", "blocks" or "off".
+	Images string `toml:"images"`
 }
 
 // Manual is the cookie_source value for hand-pasted cookies.
@@ -156,6 +160,12 @@ editor = ""
 # Language for problems you have not picked one for (a LeetCode language slug:
 # python3, cpp, java, golang, rust, javascript, typescript, ...).
 default_language = "python3"
+
+# How diagrams in problem statements are drawn. "auto" asks the terminal:
+# Ghostty and kitty get the kitty graphics protocol, iTerm2 and WezTerm inline
+# images, sixel terminals sixel, everything else (Terminal.app included)
+# coloured blocks. Or force one: "kitty", "iterm2", "sixel", "blocks", "off".
+images = "auto"
 
 # Extra SSH keys allowed in: the public keys of this GitHub user, fetched at
 # start-up and cached. Empty turns it off.
