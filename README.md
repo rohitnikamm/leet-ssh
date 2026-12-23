@@ -159,6 +159,7 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `E`            | problem        | edit the solution with the editor full screen              |
 | `r`            | problem        | run the sample cases (or your custom input)                |
 | `i`            | problem        | edit the custom input (`esc` saves, `ctrl+r` resets)       |
+| `ctrl+t`       | custom input   | a heap problem's array as a tree, and back                 |
 | `s`            | problem        | submit                                                     |
 | `l`            | problem        | pick the language (remembered per problem)                 |
 | `o`            | problem        | open the statement's images in Preview (a list if several); with none, show the leetcode.com link |
@@ -174,6 +175,16 @@ pick, `enter` to apply, `esc` to cancel; the top row clears them. With several t
 to have all of them. The tags show as chips in the list's header, work together with the difficulty and
 status filters and with `/`, and each list remembers its own tags between sessions. On NeetCode 150 and
 Blind 75 the filter applies to the open pattern, and patterns with no match are dimmed.
+
+**Test cases, drawn.** The custom input (`i`) draws the case your cursor is in next to the text
+(under it in narrower windows), the way LeetCode does: a `TreeNode` as a tree, a `ListNode` as
+`1 → 2 → 3 → ∅` (with `pos`, an arc back to the node the tail points at), N-ary trees, a grid of
+"1"/"0" as land and water, any other 2-D array as a table, intervals as bars on a number line, an
+adjacency or edge list as a graph, arrays and short strings with their indices, `ListNode[]` as a
+stack of chains; heap problems can show their array as a tree (`ctrl+t`). It redraws as you type,
+showing what's complete so far; a mistake is underlined and explained ("empty value at position
+4") with the last good drawing dimmed behind it. Big values show their top levels or corner and
+say how much is left out. The drawings are text, so they look the same in every terminal.
 
 **Working through a list.** Open a problem from a filtered list (say All with the Depth-First
 Search tag and Easy) and the header becomes that list: "▦ Depth-First Search · Easy ▾ ‹ › ⤨ 2 / 39".
@@ -301,8 +312,9 @@ connection drops while the editor is open, leet hangs up on it.
   in 36–44 ms"), `tab` switches chart. Narrower cards use 10 bars, then stack the charts, then show
   one line per metric with a small sparkline; if LeetCode doesn't send the distribution the card
   says "chart unavailable" and keeps the plain numbers. Runs have no percentiles, so no charts.
-- **Wrong Answer** (red X): the failing input, your output and the expected one; `i` puts that
-  input in the custom input so you can run it.
+- **Wrong Answer** (red X): the failing input, your output and the expected one; when the answer
+  is a tree, the expected tree and yours side by side with the nodes that differ in red. `i` puts
+  that input in the custom input so you can run it.
 - **Runtime / Compile Error** (purple bolt): the error and your code around the line it names.
 - **Time / Memory / Output Limit** (amber hourglass): testcases passed and the last input; huge
   inputs are shortened ("[0,1,2, … ]  (100k numbers)").

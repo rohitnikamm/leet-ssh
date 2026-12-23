@@ -653,6 +653,12 @@ func (v *verdictView) body(w int) []string {
 			}
 		}
 		add(v.field("Input", input, w, st.Text), v.field("Output", output, w, st.Bad.Bold(true)), v.field("Expected", expected, w, st.Good.Bold(true)))
+		if p := v.m.prob; p != nil && p.q != nil {
+			if d := v.m.treeDiffLines(p.q, output, expected, w); d != nil {
+				add("")
+				add(d...)
+			}
+		}
 		if r.Stdout != "" {
 			add(v.field("Stdout", r.Stdout, w, st.Muted))
 		}

@@ -67,6 +67,9 @@ type problemView struct {
 
 	split *splitView // the editor beside the statement; nil until e
 
+	inputGood map[string]string // the last value of each input line that drew
+	heapTree  bool              // heap arrays drawn as trees
+
 	w, h int
 }
 
@@ -112,8 +115,7 @@ func (p *problemView) resize(w, h int) {
 	// title line + box border (2) + status line = 4
 	p.layout()
 	if p.modal == modalInput {
-		p.input.SetWidth(min(w-10, 90))
-		p.input.SetHeight(max(min(h-9, 14), 3))
+		p.sizeInput()
 	}
 	if p.modal == modalLang {
 		p.langs.SetSize(30, min(h-6, 14))
@@ -317,6 +319,9 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 				p.input.SetValue(p.q.TestInput())
 			}
 			return nil, false
+		case "ctrl+t":
+			p.heapTree = !p.heapTree
+			return nil, false
 		}
 		var cmd tea.Cmd
 		p.input, cmd = p.input.Update(msg)
@@ -495,8 +500,6 @@ func (p *problemView) openInputWith(val string) {
 	ta.Prompt = ""
 	ta.CharLimit = 0
 	ta.MaxHeight = 0
-	ta.SetWidth(min(p.w-10, 90))
-	ta.SetHeight(max(min(p.h-9, 14), 3))
 	fs, bs := textarea.DefaultStyles()
 	fs.Base = st.r.NewStyle()
 	fs.CursorLine = st.r.NewStyle().Background(st.T.Highlight)
@@ -514,6 +517,7 @@ func (p *problemView) openInputWith(val string) {
 	ta.Focus()
 	p.input = ta
 	p.modal = modalInput
+	p.sizeInput()
 }
 
 // ---- view ---------------------------------------------------------------------
@@ -611,10 +615,7 @@ func (p *problemView) view() string {
 	case modalAttempts:
 		return p.overlay(body, p.attempt.view(p))
 	case modalInput:
-		head := st.Section.Render("Run input") + "  " + st.Muted.Render("one argument per line; cases follow each other") + "\n" +
-			st.Muted.Render("esc save & close · ctrl+r reset to the examples") + "\n\n"
-		card := st.Card.Padding(1, 2).Render(head + p.input.View())
-		return p.overlay(body, card)
+		return p.overlay(body, p.inputCard())
 	}
 	return body
 }

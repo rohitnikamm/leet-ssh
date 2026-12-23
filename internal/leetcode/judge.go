@@ -390,3 +390,17 @@ func (c *Client) Poll(ctx context.Context, id, referer string) (CheckResponse, e
 		}
 	}
 }
+
+// ReturnType is the type the solution returns ("TreeNode", "integer[]"),
+// or "" when the question doesn't say.
+func (q *Question) ReturnType() string {
+	var md struct {
+		Return struct {
+			Type string `json:"type"`
+		} `json:"return"`
+	}
+	if json.Unmarshal([]byte(q.MetaDataJSON), &md) != nil {
+		return ""
+	}
+	return md.Return.Type
+}
