@@ -172,6 +172,12 @@ Blind 75 the filter applies to the open pattern, and patterns with no match are 
 (union find), `#bit` (bit manipulation). `/` on Home or `ctrl+f` anywhere jumps to All with the search
 open over every problem (it clears All's filters first).
 
+**Home.** A dial for each of All problems, NeetCode 150 and Blind 75: one arc per difficulty, as
+long as its share of the problems and lit as far as you have solved, around your count in big
+digits. They sweep up when Home first shows your progress. In a narrower or shorter window the
+lists (or all three) become split bars, one bar in three parts, and the NeetCode 150, Blind 75 and
+All tabs carry the same split bar in their headers.
+
 **In step with leetcode.com.** Solve something on the website and its ✓ shows up in leet within
 about two minutes: leet reads your latest submissions when a session starts and every two minutes
 after, and fetches every problem's status again once a day in the background (or now, with `R`).

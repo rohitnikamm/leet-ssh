@@ -68,7 +68,7 @@ func (a *allView) rebuild() {
 
 func (a *allView) resize(w, h int) {
 	a.w, a.h = w, h
-	a.plist.SetSize(w-4, h-3) // pane border+padding, heading line
+	a.plist.SetSize(w-4, h-4) // pane border+padding, heading line, split bar
 }
 
 func (a *allView) typing() bool { return a.plist.SettingFilter() }
@@ -175,7 +175,16 @@ func (a *allView) view() string {
 			body = "\n  " + st.FlashErr.Render("Could not fetch problems: "+a.m.loadErr.Error()) + "\n  " + st.Muted.Render("Press R to try again.")
 		}
 	}
-	return st.PaneFocused.Width(a.w - 2).Height(a.h - 2).Render(head + "\n" + body)
+	return st.PaneFocused.Width(a.w - 2).Height(a.h - 2).Render(head + "\n" + a.m.splitHeader(a.m.countsOf(a.slugs()), a.w-4) + "\n" + body)
+}
+
+// slugs is every problem's slug.
+func (a *allView) slugs() []string {
+	out := make([]string, len(a.m.problems))
+	for i, p := range a.m.problems {
+		out[i] = p.Slug
+	}
+	return out
 }
 
 func spaces(n int) string {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/log"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 )
 
@@ -53,21 +54,26 @@ func (s *Service) Sync(ctx context.Context) (SyncResult, error) {
 
 	user := s.username(ctx)
 	var recent []leetcode.Submission
+	nAC := 0
 	err := s.withAuth(ctx, func(c *leetcode.Client) error {
 		var err error
 		if user != "" {
 			if recent, err = c.RecentAccepted(ctx, user, syncLimit); err != nil {
 				return err
 			}
+			nAC = len(recent)
 		}
-		// Any verdict (to mark tried-but-unsolved); older accounts of the
-		// API may not answer this, which is fine.
+		// Any verdict (to mark tried-but-unsolved). If LeetCode stops
+		// answering this, the solved marks still come from above.
 		if subs, err := c.RecentSubmissions(ctx, syncLimit); err == nil {
 			recent = append(recent, subs...)
+		} else {
+			log.Warn("sync: submissionList failed", "err", err)
 		}
 		return nil
 	})
 	if err != nil {
+		log.Warn("sync", "status", "error", "err", err)
 		return res, err
 	}
 	for _, sub := range recent {
@@ -79,6 +85,13 @@ func (s *Service) Sync(ctx context.Context) (SyncResult, error) {
 		}
 	}
 	res.Solved = s.applyStatuses(res.Statuses)
+	attempted := 0
+	for _, v := range res.Statuses {
+		if v == "notac" {
+			attempted++
+		}
+	}
+	log.Info("sync", "recent_ac", nAC, "newly_solved", len(res.Solved), "attempted", attempted, "full", res.Full, "status", "ok")
 	if len(res.Solved) > 0 {
 		_ = os.Remove(filepath.Join(s.Cache.Dir, s.cacheKey("profile")+".json")) // new counts and calendar
 	}
@@ -196,6 +209,7 @@ func (s *Service) LastSubmission(ctx context.Context, slug, lang string) (string
 	err := s.withAuth(ctx, func(c *leetcode.Client) error {
 		subs, err := c.QuestionSubmissions(ctx, slug, 20)
 		if err != nil {
+			log.Warn("prefill: questionSubmissionList failed", "slug", slug, "err", err)
 			return err
 		}
 		for _, sub := range subs {
@@ -204,6 +218,7 @@ func (s *Service) LastSubmission(ctx context.Context, slug, lang string) (string
 			}
 			code, _, err = c.SubmissionCode(ctx, sub.ID)
 			if err != nil {
+				log.Warn("prefill: submissionDetails failed", "slug", slug, "err", err)
 				return err
 			}
 			found = code != ""
@@ -211,6 +226,14 @@ func (s *Service) LastSubmission(ctx context.Context, slug, lang string) (string
 		}
 		return nil
 	})
+	switch {
+	case err != nil:
+		log.Info("prefill", "slug", slug, "lang", lang, "result", "error: "+err.Error())
+	case found:
+		log.Info("prefill", "slug", slug, "lang", lang, "result", "ok")
+	default:
+		log.Info("prefill", "slug", slug, "lang", lang, "result", "none")
+	}
 	return code, found, err
 }
 

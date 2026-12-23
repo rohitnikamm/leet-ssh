@@ -172,7 +172,7 @@ func (c *curatedView) view() string {
 	title := st.Section.Render(c.list.Name)
 	done, total := c.m.listProgress(c.list)
 	rows = append(rows, title+strings.Repeat(" ", max(1, c.leftW-4-lipgloss.Width(title)-7))+st.Muted.Render(fmt.Sprintf("%3d/%-3d", done, total)))
-	rows = append(rows, bar(st, done, total, c.leftW-4))
+	rows = append(rows, c.m.splitHeader(c.m.countsList(c.list), c.leftW-4))
 	visible := innerH - 2
 	if c.group < c.gOff {
 		c.gOff = c.group

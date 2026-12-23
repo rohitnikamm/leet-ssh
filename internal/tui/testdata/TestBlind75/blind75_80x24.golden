@@ -2,7 +2,7 @@
 ────────────────────────────────────────────────────────────────────────────────
 ╭────────────────────────────╮ ╭───────────────────────────────────────────────╮
 │ Blind 75             6/75  │ │ Array  4 of 10 solved                         │
-│ ━━━━━━━━━━━━━━━━━━━━━━━━━━ │ │ ▌ ✓     3  Two Sum                    Easy    │
+│ ███████ ██████████ ███████ │ │ ▌ ✓     3  Two Sum                    Easy    │
 │ ▌ Array               4/10 │ │   ✓    15  Best Time To Buy And Sell… Easy    │
 │   Binary               0/5 │ │   ✓     1  Contains Duplicate         Medium  │
 │   Dynamic Programming 0/11 │ │   ·     7  Product Of Array Except S… Medium  │

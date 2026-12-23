@@ -18,6 +18,7 @@ func snowModel(t *testing.T, p termenv.Profile, w, h int) (*Model, *fakeBackend)
 	m := New(Options{Backend: f, Renderer: colourRenderer(p), Now: func() time.Time { return now }, NoFetch: true, Seed: 7})
 	m.SetProblems(fixtureProblems())
 	m.SetProfile(fixtureProfile(f))
+	m.home.dialFrame = dialFrames
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	if !m.snow.on {
 		t.Fatal("no snow on December 23")

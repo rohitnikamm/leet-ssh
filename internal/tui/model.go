@@ -243,7 +243,11 @@ func (m *Model) SetProblems(ps []leetcode.Problem) {
 }
 
 // SetProfile sets the profile directly (tests).
-func (m *Model) SetProfile(p *app.Profile) { m.profile = p; m.profileLoading = false }
+func (m *Model) SetProfile(p *app.Profile) {
+	m.profile = p
+	m.profileLoading = false
+	m.startDials()
+}
 
 func (m *Model) problem(slug string) leetcode.Problem {
 	if p, ok := m.bySlug[slug]; ok {
@@ -316,6 +320,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case profileMsg:
 		m.profileLoading = false
 		m.profile, m.profileErr = msg.p, msg.err
+		dials := m.startDials()
 		var se *app.SignInError
 		switch {
 		case errors.As(msg.err, &se):
@@ -323,7 +328,9 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case msg.err != nil && errors.Is(msg.err, leetcode.ErrRejected):
 			return m, m.setFlash("LeetCode did not accept your cookies; copy them again into ~/.config/leet/config.toml", true)
 		}
-		return m, m.noticeSignIn(false)
+		return m, tea.Batch(m.noticeSignIn(false), dials)
+	case dialTickMsg:
+		return m, m.dialTickUpdate()
 	case syncTickMsg:
 		return m, m.syncNow()
 	case syncMsg:

@@ -2,23 +2,23 @@
 ────────────────────────────────────────────────────────────────────────────────
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ All prob╭──────────────────────────────────────────────────────────╮ f  All  │
-│ ▌ ✓     │                                                          │um  41%  │
-│   ✓     │  Tags · All problems                         0 selected  │    42%  │
-│   ✓     │  Problems must have every tag you pick.                  │    43%  │
-│   ·     │                                                          │um  44%  │
-│   ·     │  / ▏type to narrow (dfs, dp, hash …)                     │    45%  │
-│   ·     │    ✕ Clear all tags                                      │    46%  │
-│   ·     │  ▌ [ ] Array                                         21  │um  47%  │
-│   ·     │    [ ] Binary Search                                 21  │    48%  │
-│   ·     │    [ ] Depth-First Search                            21  │    49%  │
-│   ✓    1│    [ ] Dynamic Programming                           21  │um  50%  │
-│   ·    1│    [ ] Linked List                                   21  │    51%  │
-│   ◐    1│    [ ] Sorting                                       21  │um  52%  │
-│   ✓    1│    [ ] Tree                                          21  │um  53%  │
-│   ·    1│    [ ] Two Pointers                                  21  │    54%  │
-│   ✓    1│                                                          │    55%  │
-│   ·    1│  space pick · enter apply · esc cancel                   │um  56%  │
+│ ████████│                                                          │2 · 1/50 │
+│ ▌ ✓     │  Tags · All problems                         0 selected  │um  41%  │
+│   ✓     │  Problems must have every tag you pick.                  │    42%  │
+│   ✓     │                                                          │    43%  │
+│   ·     │  / ▏type to narrow (dfs, dp, hash …)                     │um  44%  │
+│   ·     │    ✕ Clear all tags                                      │    45%  │
+│   ·     │  ▌ [ ] Array                                         21  │    46%  │
+│   ·     │    [ ] Binary Search                                 21  │um  47%  │
+│   ·     │    [ ] Depth-First Search                            21  │    48%  │
+│   ·     │    [ ] Dynamic Programming                           21  │    49%  │
+│   ✓    1│    [ ] Linked List                                   21  │um  50%  │
+│   ·    1│    [ ] Sorting                                       21  │    51%  │
+│   ◐    1│    [ ] Tree                                          21  │um  52%  │
+│   ✓    1│    [ ] Two Pointers                                  21  │um  53%  │
+│   ·    1│                                                          │    54%  │
+│   ✓    1│  space pick · enter apply · esc cancel                   │    55%  │
 │         │                                                          │         │
-│   1/10  ╰──────────────────────────────────────────────────────────╯         │
+│   1/11  ╰──────────────────────────────────────────────────────────╯         │
 ╰──────────────────────────────────────────────────────────────────────────────╯
  ↑↓ move · enter open · / search · d difficulty · f status · t tags · ? help

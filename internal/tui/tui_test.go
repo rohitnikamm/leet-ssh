@@ -50,6 +50,7 @@ type fakeBackend struct {
 	editor       string          // the editor command; "" is true(1)
 	theme, bg    string
 	snow         string // "" is off
+	anim         string // "" is on
 	syncs        int
 	syncStatuses map[string]string
 	lastSub      map[string]string // slug.lang → code
@@ -138,10 +139,14 @@ func (f *fakeBackend) PrefillSolution(q *leetcode.Question, lang, code string) (
 	return path, true, os.WriteFile(path, []byte(code), 0o644)
 }
 func (f *fakeBackend) Effects() (string, string, string) {
-	if f.snow == "" {
-		return "off", "on", "off" // goldens: no snow or tree unless a test asks
+	anim := f.anim
+	if anim == "" {
+		anim = "on"
 	}
-	return f.snow, "on", f.advent
+	if f.snow == "" {
+		return "off", anim, "off" // goldens: no snow or tree unless a test asks
+	}
+	return f.snow, anim, f.advent
 }
 func (f *fakeBackend) SetTheme(t, bg string) error {
 	f.theme, f.bg = t, bg

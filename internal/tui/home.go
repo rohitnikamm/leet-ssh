@@ -15,6 +15,9 @@ import (
 
 type homeView struct {
 	cursor int // selected recent problem
+
+	dialStarted bool // the dials' opening animation has begun
+	dialFrame   int  // its frame (dialFrames: done)
 }
 
 func (h *homeView) recent(m *Model) []leetcode.RecentAC {
@@ -112,23 +115,9 @@ func (h *homeView) view(m *Model) string {
 	}
 	top := greet + strings.Repeat(" ", max(1, inner-lipgloss.Width(greet)-lipgloss.Width(streak))) + streak
 
-	twoCol := inner >= 76
-	colW := inner
-	if twoCol {
-		colW = (inner - 2) / 2
-	}
-	solved := h.solvedBox(m, colW)
-	listsBox := h.listsBox(m, colW)
-	var boxes string
-	if twoCol {
-		hgt := max(lipgloss.Height(solved), lipgloss.Height(listsBox))
-		solved = st.Pane.Width(colW - 2).Height(hgt).Render(solved)
-		listsBox = st.Pane.Width(colW - 2).Height(hgt).Render(listsBox)
-		boxes = lipgloss.JoinHorizontal(lipgloss.Top, solved, "  ", listsBox)
-	} else {
-		solved = st.Pane.Width(colW - 2).Render(solved)
-		listsBox = st.Pane.Width(colW - 2).Render(listsBox)
-		boxes = solved + "\n" + listsBox
+	boxes := h.dials(m, inner, bh-3-1-3)
+	if boxes == "" {
+		boxes = h.boxes(m, inner)
 	}
 
 	used := 2 + lipgloss.Height(boxes) + 1
@@ -148,6 +137,30 @@ func (h *homeView) view(m *Model) string {
 		out += "\n" + recent
 	}
 	return indent(out, 2)
+}
+
+// boxes is the plain Solved and Lists boxes: signed out, or while loading.
+func (h *homeView) boxes(m *Model, inner int) string {
+	st := m.st
+	twoCol := inner >= 76
+	colW := inner
+	if twoCol {
+		colW = (inner - 2) / 2
+	}
+	solved := h.solvedBox(m, colW)
+	listsBox := h.listsBox(m, colW)
+	var boxes string
+	if twoCol {
+		hgt := max(lipgloss.Height(solved), lipgloss.Height(listsBox))
+		solved = st.Pane.Width(colW - 2).Height(hgt).Render(solved)
+		listsBox = st.Pane.Width(colW - 2).Height(hgt).Render(listsBox)
+		boxes = lipgloss.JoinHorizontal(lipgloss.Top, solved, "  ", listsBox)
+	} else {
+		solved = st.Pane.Width(colW - 2).Render(solved)
+		listsBox = st.Pane.Width(colW - 2).Render(listsBox)
+		boxes = solved + "\n" + listsBox
+	}
+	return boxes
 }
 
 func (m *Model) progress() *leetcode.Progress {
