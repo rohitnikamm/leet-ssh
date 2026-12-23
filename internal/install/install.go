@@ -30,6 +30,21 @@ type Options struct {
 	Listen    string // host:port the server listens on
 	User      string // SSH user name for the Host block
 	Launchctl bool   // actually run launchctl (false in tests)
+	Homebrew  bool   // installed by Homebrew: brew services runs the server, no LaunchAgent
+}
+
+// UnderHomebrew reports whether bin (symlinks resolved) is a Homebrew install:
+// in a Cellar, or under $HOMEBREW_PREFIX/opt/leet.
+func UnderHomebrew(bin, prefix string) bool {
+	if strings.Contains(bin, "/Cellar/leet/") {
+		return true
+	}
+	for _, p := range []string{prefix, "/opt/homebrew", "/usr/local"} {
+		if p != "" && strings.HasPrefix(bin, strings.TrimRight(p, "/")+"/opt/leet/") {
+			return true
+		}
+	}
+	return false
 }
 
 func (o Options) plistPath() string {
@@ -125,6 +140,17 @@ func hasHostLeet(cfg string) bool {
 // It returns what it did, line by line.
 func Install(o Options) ([]string, error) {
 	var did []string
+	if o.Homebrew {
+		if _, err := os.Stat(o.plistPath()); err == nil {
+			did = append(did, "an older LaunchAgent is at "+o.plistPath()+" and would clash with brew services; remove it with: "+
+				"launchctl unload -w "+o.plistPath()+" && rm "+o.plistPath())
+		}
+		did, err := addHostBlock(o, did)
+		if err == nil {
+			did = append(did, "start the server (and at every login) with: brew services start leet")
+		}
+		return did, err
+	}
 	plist, err := Plist(o)
 	if err != nil {
 		return did, err
@@ -146,7 +172,11 @@ func Install(o Options) ([]string, error) {
 		}
 		did = append(did, "loaded "+Label+" (logs: "+o.logPath()+")")
 	}
+	return addHostBlock(o, did)
+}
 
+// addHostBlock adds Host leet to ~/.ssh/config unless there is one.
+func addHostBlock(o Options, did []string) ([]string, error) {
 	cfgPath := o.sshConfig()
 	cur, err := os.ReadFile(cfgPath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -233,6 +263,9 @@ func Uninstall(o Options) ([]string, error) {
 	}
 	if len(did) == 0 {
 		did = append(did, "nothing to remove")
+	}
+	if o.Homebrew {
+		did = append(did, "stop the server with: brew services stop leet (then brew uninstall leet)")
 	}
 	return did, nil
 }

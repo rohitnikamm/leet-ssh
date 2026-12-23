@@ -22,32 +22,45 @@ The design is in [docs/design.md](docs/design.md).
 
 ## Install
 
-Needs Go 1.27 (`brew install go`).
+With Homebrew:
 
 ```sh
-cd ~/Developer/leet-ssh
-go build -o bin/leet ./cmd/leet
-./bin/leet install        # LaunchAgent + "Host leet" in ~/.ssh/config
+brew install rohitnikamm/tap/leet
+brew services start leet  # the SSH server, now and at every login
+leet install              # adds "Host leet" to ~/.ssh/config
 ssh leet
 ```
 
-`leet install`:
+`brew services` keeps the server running (label `sh.brew.leet`, log
+`/opt/homebrew/var/log/leet.log`). After `brew upgrade leet`, run `brew services restart leet`.
 
-- writes `~/Library/LaunchAgents/com.rohit.leet.plist` (starts at login, restarted if it stops,
-  logs to `~/Library/Logs/leet.log`) and loads it with `launchctl`;
-- adds this to `~/.ssh/config`, unless a `Host leet` entry is already there:
+`leet install` adds this to `~/.ssh/config`, unless a `Host leet` entry is already there:
 
-  ```
-  Host leet
-    HostName 127.0.0.1
-    Port 23234
-    User rohit
-    IdentityFile ~/.ssh/id_ed25519
-    RequestTTY yes
-  ```
+```
+Host leet
+  HostName 127.0.0.1
+  Port 23234
+  User rohit
+  IdentityFile ~/.ssh/id_ed25519
+  RequestTTY yes
+```
 
-`leet uninstall` unloads and deletes the LaunchAgent and removes that block (only the block leet added,
-between its `# >>> leet` markers).
+`leet uninstall` removes that block (only the block leet added, between its `# >>> leet` markers);
+`brew services stop leet` and `brew uninstall leet` remove the rest.
+
+From source instead (Go 1.27, `brew install go`):
+
+```sh
+git clone https://github.com/rohitnikamm/leet-ssh && cd leet-ssh
+go build -o bin/leet ./cmd/leet
+./bin/leet install        # LaunchAgent + "Host leet" in ~/.ssh/config
+```
+
+Built from source, `leet install` also writes `~/Library/LaunchAgents/com.rohit.leet.plist` (starts at
+login, restarted if it stops, logs to `~/Library/Logs/leet.log`) and loads it with `launchctl`, and
+`leet uninstall` unloads and deletes it. After rebuilding, restart it:
+`launchctl kickstart -k gui/$(id -u)/com.rohit.leet`. (A Homebrew install never writes the
+LaunchAgent; if an old one is there, `leet install` says how to remove it.)
 
 The first `ssh leet` asks you to trust the server's host key; say yes. The key lives in
 `~/.config/leet/host_ed25519` and stays the same across restarts.
@@ -57,10 +70,8 @@ Other commands:
 | command      | what it does                                              |
 |--------------|-----------------------------------------------------------|
 | `leet`       | run the TUI right here, no SSH (handy for a quick look)   |
-| `leet serve` | run the SSH server in the foreground (what launchd runs)  |
+| `leet serve` | run the SSH server in the foreground (what brew services / launchd run) |
 | `leet signin`| read your LeetCode sign-in from Chrome (see below); also `ssh leet signin` |
-
-After rebuilding, restart the agent: `launchctl kickstart -k gui/$(id -u)/com.rohit.leet`.
 
 ## Sign in
 
@@ -194,7 +205,8 @@ Time Limit Exceeded with the last input. Run results show each sample case.
 | `~/.config/leet/cache/img/`       | statement images (refetched after 7 days)               |
 | `~/.config/leet/state.json`       | language and custom input per problem, tag filters      |
 | `~/leet/solutions/`               | your solutions                                          |
-| `~/Library/Logs/leet.log`         | server log when run by launchd                          |
+| `/opt/homebrew/var/log/leet.log`  | server log under brew services                          |
+| `~/Library/Logs/leet.log`         | server log under the source install's LaunchAgent       |
 
 Keys allowed in: `~/.ssh/id_ed25519.pub`, anything in `~/.config/leet/authorized_keys`, and your GitHub
 keys (set `github_keys_user = ""` in config.toml to turn that off). Every other key, and any password, is
@@ -206,7 +218,8 @@ checks every slug against LeetCode.
 ## Troubleshooting
 
 - **`ssh leet` says Connection refused.** The agent is not running:
-  `launchctl print gui/$(id -u)/com.rohit.leet | head`, and read `~/Library/Logs/leet.log`. Port taken?
+  `brew services info leet` and `/opt/homebrew/var/log/leet.log` (from source:
+  `launchctl print gui/$(id -u)/com.rohit.leet | head` and `~/Library/Logs/leet.log`). Port taken?
   Change `listen` in config.toml and the `Port` in `~/.ssh/config`.
 - **Permission denied (publickey).** The key ssh offers is not one of the allowed ones. Check
   `ssh -v leet` for which key it tries; add its `.pub` line to `~/.config/leet/authorized_keys`.

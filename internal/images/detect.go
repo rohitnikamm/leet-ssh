@@ -49,16 +49,19 @@ func ParseProtocol(s string) (Protocol, bool) {
 type Reply struct {
 	Answered bool   // it answered the device attributes query
 	Version  string // XTVERSION: "ghostty 1.2.0", "iTerm2 3.5.10", "WezTerm 2024…", "kitty(0.39.1)"
-	KittyOK  bool   // the kitty graphics query got an OK
 	Sixel    bool   // device attributes include 4 (sixel)
 	CellW    int    // pixels per cell, from CSI 16 t
 	CellH    int
 }
 
-// Queries: terminal version, a kitty graphics probe, the cell size in
-// pixels, then primary device attributes, which every terminal answers, so
-// the reply ends there.
-const queries = "\x1b[>0q" + "\x1b_Gi=31,s=1,v=1,a=q,t=d,f=24;AAAA\x1b\\" + "\x1b[16t" + "\x1b[c"
+// Queries: terminal version, the cell size in pixels, then primary device
+// attributes, which every terminal answers, so the reply ends there. All
+// three are plain CSI sequences, which terminals that do not know them
+// (Terminal.app ignores the first two) swallow without drawing anything. No
+// kitty graphics probe (an APC string): the version reply already names the
+// terminals that get kitty graphics, and a terminal that does not parse APC
+// would print it.
+const queries = "\x1b[>0q" + "\x1b[16t" + "\x1b[c"
 
 // Query asks the terminal at in/out what it can do. in must be in raw mode.
 // Reading stops at the device attributes reply or after timeout; the reader
@@ -87,8 +90,6 @@ func Query(in io.Reader, out io.Writer, timeout time.Duration) Reply {
 				switch e := e.(type) {
 				case input.TerminalVersionEvent:
 					r.Version = string(e)
-				case input.KittyGraphicsEvent:
-					r.KittyOK = e.Options.ID == 31 && strings.HasPrefix(string(e.Payload), "OK")
 				case input.WindowOpEvent:
 					if e.Op == 6 && len(e.Args) >= 2 {
 						r.CellH, r.CellW = e.Args[0], e.Args[1]

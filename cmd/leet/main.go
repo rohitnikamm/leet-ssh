@@ -3,7 +3,7 @@
 //	leet            run the TUI in this terminal
 //	leet serve      run the SSH server (ssh leet)
 //	leet signin     read the LeetCode sign-in from Chrome
-//	leet install    set up the LaunchAgent and `Host leet` in ~/.ssh/config
+//	leet install    add `Host leet` to ~/.ssh/config (and, outside Homebrew, a LaunchAgent)
 //	leet uninstall  undo leet install
 package main
 
@@ -34,8 +34,8 @@ const usage = `leet: LeetCode in your terminal, over SSH.
   leet serve       run the SSH server (then: ssh leet)
   leet signin      sign in to LeetCode with Chrome's cookies
                    (--profile "Profile 1" to pick a Chrome profile)
-  leet install     install the LaunchAgent and add Host leet to ~/.ssh/config
-  leet uninstall   remove both again
+  leet install     add Host leet to ~/.ssh/config (built from source: also a LaunchAgent)
+  leet uninstall   undo leet install
 `
 
 func main() {
@@ -133,7 +133,8 @@ func doInstall(paths config.Paths, on bool) error {
 	if u, err := user.Current(); err == nil && u.Username != "" {
 		name = u.Username
 	}
-	o := install.Options{Home: paths.Home, Binary: bin, Listen: cfg.Listen, User: name, Launchctl: true}
+	o := install.Options{Home: paths.Home, Binary: bin, Listen: cfg.Listen, User: name, Launchctl: true,
+		Homebrew: install.UnderHomebrew(bin, os.Getenv("HOMEBREW_PREFIX"))}
 	var did []string
 	if on {
 		did, err = install.Install(o)

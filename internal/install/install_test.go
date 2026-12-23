@@ -109,3 +109,47 @@ func TestNoSSHConfigYet(t *testing.T) {
 		t.Errorf("left %q", b)
 	}
 }
+
+func TestUnderHomebrew(t *testing.T) {
+	for bin, want := range map[string]bool{
+		"/opt/homebrew/Cellar/leet/0.1.0/bin/leet": true,
+		"/usr/local/Cellar/leet/0.1.0/bin/leet":    true,
+		"/opt/homebrew/opt/leet/bin/leet":          true,
+		"/Users/rohit/Developer/leet-ssh/bin/leet": false,
+		"/opt/homebrew/Cellar/leetcode/1/bin/leet": false,
+	} {
+		if got := UnderHomebrew(bin, ""); got != want {
+			t.Errorf("%s: %v", bin, got)
+		}
+	}
+	if !UnderHomebrew("/home/linuxbrew/.linuxbrew/opt/leet/bin/leet", "/home/linuxbrew/.linuxbrew") {
+		t.Error("HOMEBREW_PREFIX not used")
+	}
+}
+
+func TestHomebrewInstall(t *testing.T) {
+	o := opts(t)
+	o.Homebrew = true
+	did, err := Install(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(o.Home, "Library", "LaunchAgents", Label+".plist")); !os.IsNotExist(err) {
+		t.Error("a Homebrew install wrote a LaunchAgent")
+	}
+	cfg, _ := os.ReadFile(filepath.Join(o.Home, ".ssh", "config"))
+	if !strings.Contains(string(cfg), "Host leet") {
+		t.Error("no Host leet block")
+	}
+	if !strings.Contains(strings.Join(did, "\n"), "brew services start leet") {
+		t.Errorf("did = %v", did)
+	}
+	did, err = Uninstall(o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, _ = os.ReadFile(filepath.Join(o.Home, ".ssh", "config"))
+	if strings.Contains(string(cfg), "Host leet") || !strings.Contains(strings.Join(did, "\n"), "brew services stop leet") {
+		t.Errorf("uninstall: %v\n%s", did, cfg)
+	}
+}

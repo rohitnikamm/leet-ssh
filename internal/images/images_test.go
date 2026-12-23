@@ -8,6 +8,7 @@ import (
 	"image/gif"
 	"image/jpeg"
 	"image/png"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -18,8 +19,10 @@ import (
 	"testing"
 	"time"
 
+	"charm.land/cvt"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
+	"github.com/creack/pty"
 )
 
 // treePNG draws a small binary tree diagram like LeetCode's: white
@@ -272,14 +275,13 @@ func TestChoose(t *testing.T) {
 		{"terminal.app", "xterm-256color", nil, Reply{Answered: true}, Blocks},
 		{"terminal.app env", "xterm-256color", []string{"TERM_PROGRAM=Apple_Terminal"}, Reply{Answered: true, Sixel: true, CellW: 7, CellH: 16}, Blocks},
 		{"ghostty", "xterm-ghostty", nil, Reply{}, Kitty},
-		{"ghostty reply", "xterm-256color", nil, Reply{Version: "ghostty 1.2.0", KittyOK: true}, Kitty},
-		{"kitty", "xterm-256color", nil, Reply{Version: "kitty(0.39.1)", KittyOK: true}, Kitty},
+		{"ghostty reply", "xterm-256color", nil, Reply{Version: "ghostty 1.2.0"}, Kitty},
+		{"kitty", "xterm-256color", nil, Reply{Version: "kitty(0.39.1)"}, Kitty},
 		{"iterm2 reply", "xterm-256color", nil, Reply{Version: "iTerm2 3.5.10"}, ITerm2},
 		{"iterm2 LC_TERMINAL", "xterm-256color", []string{"LC_TERMINAL=iTerm2"}, Reply{}, ITerm2},
-		{"wezterm", "xterm-256color", nil, Reply{Version: "WezTerm 20240203", KittyOK: true, Sixel: true}, ITerm2},
+		{"wezterm", "xterm-256color", nil, Reply{Version: "WezTerm 20240203", Sixel: true}, ITerm2},
 		{"sixel", "xterm-256color", nil, Reply{Answered: true, Sixel: true, CellW: 10, CellH: 20}, Sixel},
 		{"sixel without cell size", "xterm-256color", nil, Reply{Answered: true, Sixel: true}, Blocks},
-		{"unknown kitty ok", "xterm-256color", nil, Reply{KittyOK: true}, Blocks},
 	} {
 		if got := Choose(c.term, c.env, c.r); got != c.want {
 			t.Errorf("%s: %v, want %v", c.name, got, c.want)
@@ -321,20 +323,47 @@ type writerFunc func([]byte) (int, error)
 func (f writerFunc) Write(p []byte) (int, error) { return f(p) }
 
 func TestQuery(t *testing.T) {
-	r := fakeTerm(t, "\x1bP>|ghostty 1.2.0\x1b\\"+"\x1b_Gi=31;OK\x1b\\"+"\x1b[6;20;10t"+"\x1b[?62;22;4c")
-	if !r.Answered || r.Version != "ghostty 1.2.0" || !r.KittyOK || !r.Sixel || r.CellW != 10 || r.CellH != 20 {
+	r := fakeTerm(t, "\x1bP>|ghostty 1.2.0\x1b\\"+"\x1b[6;20;10t"+"\x1b[?62;22;4c")
+	if !r.Answered || r.Version != "ghostty 1.2.0" || !r.Sixel || r.CellW != 10 || r.CellH != 20 {
 		t.Errorf("ghostty reply = %+v", r)
 	}
 	if Choose("xterm-256color", nil, r) != Kitty {
 		t.Error("ghostty should get kitty")
 	}
 	r = fakeTerm(t, "\x1b[?1;2c") // Terminal.app answers only DA1
-	if !r.Answered || r.Version != "" || r.KittyOK || r.Sixel {
+	if !r.Answered || r.Version != "" || r.Sixel {
 		t.Errorf("terminal.app reply = %+v", r)
 	}
 	start := time.Now()
 	r = fakeTerm(t, "") // says nothing: give up at the timeout
 	if r.Answered || time.Since(start) > 3*time.Second {
 		t.Errorf("silent terminal: %+v after %v", r, time.Since(start))
+	}
+}
+
+// A terminal that answers nothing (and draws whatever it gets): Detect gives
+// up at its timeout, picks blocks, and leaves nothing on the screen.
+func TestDetectSilentTerminal(t *testing.T) {
+	ptmx, tty, err := pty.Open()
+	if err != nil {
+		t.Skip("no pty:", err)
+	}
+	defer ptmx.Close()
+	defer tty.Close()
+	emu := cvt.NewSafeEmulator(80, 24)
+	defer emu.Close()
+	go func() { _, _ = io.Copy(io.Discard, emu) }() // its own replies go nowhere
+	go func() { _, _ = io.Copy(emu, ptmx) }()
+	start := time.Now()
+	s := Detect("auto", "xterm-256color", nil, tty)
+	if s.Protocol != Blocks || time.Since(start) > 5*time.Second {
+		t.Errorf("silent terminal: %+v after %v", s, time.Since(start))
+	}
+	time.Sleep(200 * time.Millisecond)
+	if got := strings.TrimSpace(emu.String()); got != "" {
+		t.Errorf("the queries left %q on the screen", got)
+	}
+	if strings.Contains(queries, "\x1b_") {
+		t.Error("queries include an APC string")
 	}
 }
