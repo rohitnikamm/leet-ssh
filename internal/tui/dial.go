@@ -326,16 +326,16 @@ func splitBar(st Styles, cs []diffCount, w int, labels bool) []string {
 func titledBox(st Styles, title string, lines []string, w, h int) string {
 	bc := st.r.NewStyle().Foreground(st.T.Border)
 	title = ansi.Truncate(title, max(w-6, 1), "…")
-	top := bc.Render("╭─ ") + st.Bold.Render(title) + bc.Render(" "+strings.Repeat("─", max(w-5-lipgloss.Width(title), 0))+"╮")
+	top := bc.Render("▁▁") + " " + st.Bold.Render(title) + " " + bc.Render(strings.Repeat("▁", max(w-4-lipgloss.Width(title), 0)))
 	for len(lines) < h-2 {
 		lines = append(lines, "")
 	}
 	out := []string{top}
 	for _, l := range lines {
 		l = ansi.Truncate(l, w-4, "")
-		out = append(out, bc.Render("│ ")+l+strings.Repeat(" ", max(w-4-lipgloss.Width(l), 0))+bc.Render(" │"))
+		out = append(out, bc.Render("▏ ")+l+strings.Repeat(" ", max(w-4-lipgloss.Width(l), 0))+bc.Render(" ▕"))
 	}
-	out = append(out, bc.Render("╰"+strings.Repeat("─", w-2)+"╯"))
+	out = append(out, bc.Render(strings.Repeat("▔", w)))
 	return strings.Join(out, "\n")
 }
 

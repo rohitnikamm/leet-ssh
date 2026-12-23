@@ -160,11 +160,11 @@ func (p *problemView) imageBlock(n, width int) []string {
 		}
 	}
 	frame := st.Faint
-	out := []string{frame.Render("╭" + strings.Repeat("─", cols) + "╮")}
+	out := []string{frame.Render(strings.Repeat("▁", cols+2))}
 	for _, l := range body {
-		out = append(out, frame.Render("│")+l+frame.Render("│"))
+		out = append(out, frame.Render("▏")+l+frame.Render("▕"))
 	}
-	out = append(out, frame.Render("╰"+strings.Repeat("─", cols)+"╯"))
+	out = append(out, frame.Render(strings.Repeat("▔", cols+2)))
 	return out
 }
 

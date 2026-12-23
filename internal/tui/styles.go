@@ -42,9 +42,9 @@ func NewStyles(r *lipgloss.Renderer, t Theme) Styles {
 	s.Tab = ns().Foreground(cMuted).Padding(0, 1)
 	s.TabActive = ns().Foreground(cAccent).Bold(true).Padding(0, 1).Underline(true)
 	s.Rule = ns().Foreground(cFaint)
-	s.Pane = ns().Border(lipgloss.RoundedBorder()).BorderForeground(t.Border).Padding(0, 1)
+	s.Pane = ns().Border(edgeBorder).BorderForeground(t.Border).Padding(0, 1)
 	s.PaneFocused = s.Pane.BorderForeground(cAccent)
-	s.Card = ns().Border(lipgloss.RoundedBorder()).BorderForeground(cAccent).Padding(1, 2)
+	s.Card = ns().Border(edgeBorder).BorderForeground(cAccent).Padding(1, 2)
 	s.Title = ns().Foreground(cText).Bold(true)
 	s.Section = ns().Foreground(cAccent2).Bold(true)
 	s.Key = ns().Foreground(cAccent).Bold(true)
@@ -109,4 +109,15 @@ func (s Styles) Hex(c lipgloss.AdaptiveColor) string {
 		return c.Dark
 	}
 	return c.Light
+}
+
+// edgeBorder draws a box on the edges of its cells rather than through
+// their middles: the top edge is the bottom eighth of the top row (▁), the
+// sides are the outer eighths of the side columns (▏ ▕), the bottom edge
+// the top eighth of the bottom row (▔). The corners meet exactly, and snow
+// can rest on the top edge an eighth at a time.
+var edgeBorder = lipgloss.Border{
+	Top: "▁", Bottom: "▔", Left: "▏", Right: "▕",
+	TopLeft: "▁", TopRight: "▁", BottomLeft: "▔", BottomRight: "▔",
+	MiddleLeft: "▏", MiddleRight: "▕", Middle: "▁", MiddleTop: "▁", MiddleBottom: "▔",
 }

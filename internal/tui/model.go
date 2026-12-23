@@ -708,7 +708,7 @@ func (m *Model) headerView() string {
 		gap = max(m.w-lipgloss.Width(left)-lipgloss.Width(right)-1, 1)
 	}
 	line := left + strings.Repeat(" ", gap) + right
-	return line + "\n" + st.Rule.Render(strings.Repeat("─", m.w))
+	return line + "\n" + st.Rule.Render(strings.Repeat("▔", m.w))
 }
 
 func (m *Model) footerView() string {

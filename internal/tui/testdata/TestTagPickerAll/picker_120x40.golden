@@ -1,40 +1,40 @@
  leet   Home  NeetCode 150  Blind 75  Companies  All                                                         ● rohit △ 
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ All problems  151           ╭──────────────────────────────────────────────────────────╮  Any tag   d  All   f  All  │
-│ ████████████████████████████│                                                          │█████████ 2/49 · 3/52 · 1/50 │
-│ ▌ ✓     1  Contains Duplicat│  Tags · All problems                         0 selected  │                Medium  41%  │
-│   ✓     2  Valid Anagram    │  Problems must have every tag you pick.                  │                Hard    42%  │
-│   ✓     3  Two Sum          │                                                          │                Easy    43%  │
-│   ·     4  Group Anagrams   │  / ▏type to narrow (dfs, dp, hash …)                     │                Medium  44%  │
-│   ·     5  Top K Frequent El│    ✕ Clear all tags                                      │                Hard    45%  │
-│   ·     6  Encode And Decode│  ▌ [ ] Array                                         21  │                Easy    46%  │
-│   ·     7  Product Of Array │    [ ] Binary Search                                 21  │                Medium  47%  │
-│   ·     8  Valid Sudoku     │    [ ] Depth-First Search                            21  │                Hard    48%  │
-│   ·     9  Longest Consecuti│    [ ] Dynamic Programming                           21  │                Easy    49%  │
-│   ✓    10  Valid Palindrome │    [ ] Linked List                                   21  │                Medium  50%  │
-│   ·    11  Two Sum Ii Input │    [ ] Sorting                                       21  │                Hard    51%  │
-│   ◐    15  3Sum             │    [ ] Tree                                          21  │                Medium  52%  │
-│   ✓    13  Container With Mo│    [ ] Two Pointers                                  21  │                Medium  53%  │
-│   ·    14  Trapping Rain Wat│    [ ] Hash Table                                    20  │                Hard    54%  │
-│   ✓    15  Best Time To Buy │    [ ] String                                        20  │                Easy    55%  │
-│   ·    16  Longest Substring│    [ ] Breadth-First Search                          19  │                Medium  56%  │
-│   ·    17  Longest Repeating│                                                          │                Hard    57%  │
-│   ·    18  Permutation In St│                                                          │                Easy    58%  │
-│   ·    19  Minimum Window Su│                                                          │                Medium  59%  │
-│   ·    20  Sliding Window Ma│                                                          │                Hard    60%  │
-│   ·    21  Valid Parentheses│                                                          │                Easy    61%  │
-│   ·    22  Min Stack        │                                                          │                Medium  62%  │
-│   ·    23  Evaluate Reverse │                                                          │                Hard    63%  │
-│   ·    24  Generate Parenthe│                                                          │                Easy    64%  │
-│   ·    25  Daily Temperature│                                                          │                Medium  65%  │
-│   ·    26  Car Fleet        │                                                          │                Hard    66%  │
-│   ·    27  Largest Rectangle│                                                          │                Easy    67%  │
-│   ·    28  Binary Search    │                                                          │                Medium  68%  │
-│   ·    29  Search A 2d Matri│                                                          │                Hard    69%  │
-│   ·    30  Koko Eating Banan│                                                          │                Easy    70%  │
-│   ·    31  Find Minimum In R│  space pick · enter apply · esc cancel                   │                Medium  71%  │
-│                             │                                                          │                             │
-│   1/5                       ╰──────────────────────────────────────────────────────────╯                             │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ All problems  151           ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  Any tag   d  All   f  All  ▕
+▏ ████████████████████████████▏                                                          ▕█████████ 2/49 · 3/52 · 1/50 ▕
+▏ ▌ ✓     1  Contains Duplicat▏  Tags · All problems                         0 selected  ▕                Medium  41%  ▕
+▏   ✓     2  Valid Anagram    ▏  Problems must have every tag you pick.                  ▕                Hard    42%  ▕
+▏   ✓     3  Two Sum          ▏                                                          ▕                Easy    43%  ▕
+▏   ·     4  Group Anagrams   ▏  / ▏type to narrow (dfs, dp, hash …)                     ▕                Medium  44%  ▕
+▏   ·     5  Top K Frequent El▏    ✕ Clear all tags                                      ▕                Hard    45%  ▕
+▏   ·     6  Encode And Decode▏  ▌ [ ] Array                                         21  ▕                Easy    46%  ▕
+▏   ·     7  Product Of Array ▏    [ ] Binary Search                                 21  ▕                Medium  47%  ▕
+▏   ·     8  Valid Sudoku     ▏    [ ] Depth-First Search                            21  ▕                Hard    48%  ▕
+▏   ·     9  Longest Consecuti▏    [ ] Dynamic Programming                           21  ▕                Easy    49%  ▕
+▏   ✓    10  Valid Palindrome ▏    [ ] Linked List                                   21  ▕                Medium  50%  ▕
+▏   ·    11  Two Sum Ii Input ▏    [ ] Sorting                                       21  ▕                Hard    51%  ▕
+▏   ◐    15  3Sum             ▏    [ ] Tree                                          21  ▕                Medium  52%  ▕
+▏   ✓    13  Container With Mo▏    [ ] Two Pointers                                  21  ▕                Medium  53%  ▕
+▏   ·    14  Trapping Rain Wat▏    [ ] Hash Table                                    20  ▕                Hard    54%  ▕
+▏   ✓    15  Best Time To Buy ▏    [ ] String                                        20  ▕                Easy    55%  ▕
+▏   ·    16  Longest Substring▏    [ ] Breadth-First Search                          19  ▕                Medium  56%  ▕
+▏   ·    17  Longest Repeating▏                                                          ▕                Hard    57%  ▕
+▏   ·    18  Permutation In St▏                                                          ▕                Easy    58%  ▕
+▏   ·    19  Minimum Window Su▏                                                          ▕                Medium  59%  ▕
+▏   ·    20  Sliding Window Ma▏                                                          ▕                Hard    60%  ▕
+▏   ·    21  Valid Parentheses▏                                                          ▕                Easy    61%  ▕
+▏   ·    22  Min Stack        ▏                                                          ▕                Medium  62%  ▕
+▏   ·    23  Evaluate Reverse ▏                                                          ▕                Hard    63%  ▕
+▏   ·    24  Generate Parenthe▏                                                          ▕                Easy    64%  ▕
+▏   ·    25  Daily Temperature▏                                                          ▕                Medium  65%  ▕
+▏   ·    26  Car Fleet        ▏                                                          ▕                Hard    66%  ▕
+▏   ·    27  Largest Rectangle▏                                                          ▕                Easy    67%  ▕
+▏   ·    28  Binary Search    ▏                                                          ▕                Medium  68%  ▕
+▏   ·    29  Search A 2d Matri▏                                                          ▕                Hard    69%  ▕
+▏   ·    30  Koko Eating Banan▏                                                          ▕                Easy    70%  ▕
+▏   ·    31  Find Minimum In R▏  space pick · enter apply · esc cancel                   ▕                Medium  71%  ▕
+▏                             ▏                                                          ▕                             ▕
+▏   1/5                       ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                             ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  ↑↓ move · enter open · / search · d difficulty · f status · t tags · ? help

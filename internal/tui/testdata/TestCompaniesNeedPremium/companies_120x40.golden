@@ -1,40 +1,40 @@
  leet   Home  NeetCode 150  Blind 75  Companies  All                                                         ● rohit △ 
-────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
-│ Amazon  2021 problems tagged                                                                                         │
-│ [  30 days   3 months   6 months   6+ months   All time  ]                                                           │
-│                                                                                                                      │
-│ LeetCode only shares company problem lists with Premium accounts.                                                    │
-│ Your LeetCode account does not have Premium.                                                                         │
-│                                                                                                                      │
-│ NeetCode 150 and Blind 75 cover the most-asked patterns (press 2 or 3).                                              │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-│                                                                                                                      │
-╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Amazon  2021 problems tagged                                                                                         ▕
+▏ [  30 days   3 months   6 months   6+ months   All time  ]                                                           ▕
+▏                                                                                                                      ▕
+▏ LeetCode only shares company problem lists with Premium accounts.                                                    ▕
+▏ Your LeetCode account does not have Premium.                                                                         ▕
+▏                                                                                                                      ▕
+▏ NeetCode 150 and Blind 75 cover the most-asked patterns (press 2 or 3).                                              ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  ↑↓ move · enter open · [ ] period · / search · t tags · esc back · ? help

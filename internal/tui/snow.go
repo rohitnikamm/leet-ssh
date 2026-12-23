@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 	"github.com/muesli/termenv"
@@ -23,7 +24,7 @@ import (
 const (
 	snowFPS     = 10
 	snowTick    = time.Second / snowFPS
-	pileMax     = 10 // eighths: a full row and a quarter above it
+	pileMax     = 18 // eighths: the ground row and more than a row above it
 	puffFrames  = 9
 	cellsPerFlk = 110 // one flake per this many cells
 )
@@ -43,7 +44,7 @@ type snowState struct {
 	on     bool
 	rng    *rand.Rand
 	flakes []flake
-	piles  map[[2]int]int // (x, y) → height in eighths of a cell
+	drifts []*drift // settled snow
 	t      float64
 	grid   [][]rune // the last frame without snow, cell by cell
 	inside [][]bool // cells inside a box
@@ -51,7 +52,7 @@ type snowState struct {
 }
 
 func newSnow(seed int64) *snowState {
-	return &snowState{rng: rand.New(rand.NewSource(seed)), piles: map[[2]int]int{}}
+	return &snowState{rng: rand.New(rand.NewSource(seed))}
 }
 
 // snowSeason: December 1 to January 6, local date.
@@ -95,7 +96,7 @@ func (m *Model) toggleSnow() tea.Cmd {
 		return tea.Batch(m.snowTickCmd(), m.setFlash("Snow on · * to stop it"+saved, false))
 	}
 	m.snow.flakes = nil
-	m.snow.piles = map[[2]int]int{}
+	m.snow.drifts = nil
 	return m.setFlash("Snow off · * to bring it back"+saved, false)
 }
 
@@ -158,20 +159,72 @@ func (s *snowState) open(x, y int) bool {
 	return s.blank(x, y) && (x == 0 || s.blank(x-1, y)) && (x+1 >= s.w || s.blank(x+1, y))
 }
 
-func isPlatform(r rune) bool {
-	switch r {
-	case '─', '━', '╭', '╮', '┬', '┌', '┐':
+// A drift is a pile of settled snow on one ground row: heights in eighths
+// rise from the ground as peak·sin(π(i+½)/l)^1.5 across its l columns.
+type drift struct {
+	y, x0, l int
+	peak     float64
+}
+
+// heights is each column's height in eighths.
+func (d *drift) heights() []int {
+	out := make([]int, d.l)
+	for i := range out {
+		out[i] = int(math.Round(d.peak * math.Pow(math.Sin(math.Pi*(float64(i)+0.5)/float64(d.l)), 1.5)))
+	}
+	return out
+}
+
+// ground reports whether snow can rest on cell (x, y): a box's top edge
+// (▁, the bottom of its cell), or an open blank cell just above the header
+// rule (▔, the top of the cell below). Never the last column or row.
+func (s *snowState) ground(x, y int) bool {
+	if y < 0 || y >= len(s.grid) || x < 0 || x >= len(s.grid[y]) || x >= s.w-1 || y >= s.h-1 || s.inside[y][x] {
+		return false
+	}
+	switch s.grid[y][x] {
+	case '▁':
 		return true
+	case ' ':
+		below := y + 1
+		return below < len(s.grid) && x < len(s.grid[below]) && s.grid[below][x] == '▔' && !s.inside[below][x] && s.open(x, y)
 	}
 	return false
 }
 
-func (s *snowState) platformBelow(x, y int) bool {
-	y++
-	if y < 0 || y >= len(s.grid) || x < 0 || x >= len(s.grid[y]) {
-		return false
+// run is the stretch of ground around (x, y): columns a..b.
+func (s *snowState) run(x, y int) (a, b int) {
+	a, b = x, x
+	for s.ground(a-1, y) {
+		a--
 	}
-	return isPlatform(s.grid[y][x]) && !s.inside[y][x]
+	for s.ground(b+1, y) {
+		b++
+	}
+	return a, b
+}
+
+// peakCap is how high a drift on row y may grow: the rows above it that
+// are blank, in eighths (the header's row 0 keeps below the text).
+func (s *snowState) peakCap(x, y int) float64 {
+	if y == 0 || s.grid[y][x] == ' ' {
+		return 6
+	}
+	rows := 1
+	for k := 1; k <= 2 && s.blank(x, y-k); k++ {
+		rows++
+	}
+	return math.Min(pileMax, float64(rows*8-2))
+}
+
+// fits reports whether every column of d is still ground.
+func (s *snowState) fits(d *drift) bool {
+	for x := d.x0; x < d.x0+d.l; x++ {
+		if !s.ground(x, d.y) {
+			return false
+		}
+	}
+	return d.l > 0
 }
 
 // step advances the snow by one tick.
@@ -181,14 +234,17 @@ func (s *snowState) step() {
 	}
 	s.t += 1.0 / snowFPS
 	// Snow on boxes that moved or went away falls again.
-	for k, lv := range s.piles {
-		if !s.blank(k[0], k[1]) || !s.platformBelow(k[0], k[1]) {
-			delete(s.piles, k)
-			for i := 0; i < (lv+3)/4; i++ {
-				s.flakes = append(s.flakes, s.newFlake(float64(k[0]), float64(k[1])))
-			}
+	kept := s.drifts[:0]
+	for _, d := range s.drifts {
+		if s.fits(d) {
+			kept = append(kept, d)
+			continue
+		}
+		for i := 0; i < min(int(d.peak)/3+1, 6); i++ {
+			s.flakes = append(s.flakes, s.newFlake(float64(d.x0+s.rng.Intn(max(d.l, 1))), float64(d.y-1)))
 		}
 	}
+	s.drifts = kept
 	want := max(s.w*s.h/cellsPerFlk, 6)
 	snowing := 0
 	for _, f := range s.flakes {
@@ -229,25 +285,59 @@ func (s *snowState) step() {
 	s.flakes = keep
 }
 
-// landsAt: a flake reaching (x, y) stops there if it is a blank cell just
-// above a box's top edge.
-func (s *snowState) landsAt(x, y int) bool {
-	return s.open(x, y) && s.platformBelow(x, y)
-}
+// landsAt: a flake reaching (x, y) stops there if it is ground.
+func (s *snowState) landsAt(x, y int) bool { return s.ground(x, y) }
 
-// settle adds an eighth of snow at (x, y), sliding off a peak to a lower
-// neighbour so the line stays lumpy rather than spiky.
+// settle adds snow where a flake landed: the drift it fell on grows a
+// little higher (and wider, to keep its slopes gentle: neighbouring
+// columns never differ by more than two eighths), or a new one starts.
 func (s *snowState) settle(x, y int) {
-	k := [2]int{x, y}
-	for _, dx := range []int{-1, 1} {
-		n := [2]int{x + dx, y}
-		if s.landsAt(n[0], n[1]) && s.piles[n]+2 < s.piles[k] && s.rng.Intn(2) == 0 {
-			k = n
+	a, b := s.run(x, y)
+	limit := s.peakCap(x, y)
+	var d *drift
+	for _, e := range s.drifts {
+		if e.y == y && x >= e.x0-1 && x <= e.x0+e.l {
+			d = e
 			break
 		}
 	}
-	if s.piles[k] < pileMax {
-		s.piles[k]++
+	if d == nil {
+		d = &drift{y: y, x0: max(x-1, a), peak: 1}
+		d.l = min(x+1, b) - d.x0 + 1
+		s.drifts = append(s.drifts, d)
+	} else {
+		d.peak = math.Min(d.peak+0.4, limit)
+		if x < d.x0 {
+			d.x0, d.l = x, d.l+1
+		} else if x >= d.x0+d.l {
+			d.l = x - d.x0 + 1
+		}
+	}
+	for need := int(math.Ceil(d.peak * 1.5)); d.l < need; {
+		grew := false
+		if d.x0 > a {
+			d.x0, d.l, grew = d.x0-1, d.l+1, true
+		}
+		if d.l < need && d.x0+d.l <= b {
+			d.l, grew = d.l+1, true
+		}
+		if !grew {
+			d.peak = float64(d.l) / 1.5
+			break
+		}
+	}
+	// Drifts that now touch become one.
+	for i := 0; i < len(s.drifts); i++ {
+		e := s.drifts[i]
+		if e == d || e.y != d.y || e.x0 > d.x0+d.l || d.x0 > e.x0+e.l {
+			continue
+		}
+		end := max(d.x0+d.l, e.x0+e.l)
+		d.x0 = min(d.x0, e.x0)
+		d.l = end - d.x0
+		d.peak = math.Min(math.Max(d.peak, e.peak)+0.3, limit)
+		s.drifts = append(s.drifts[:i], s.drifts[i+1:]...)
+		i = -1
 	}
 }
 
@@ -270,26 +360,29 @@ func (s *snowState) newFlake(x, y float64) flake {
 	}
 }
 
-// sweep is the mouse passing (x, y): settled snow near it puffs away.
+// sweep is the mouse passing (x, y): a drift under it puffs away.
 func (s *snowState) sweep(x, y, dir int) bool {
 	hit := false
-	for k, lv := range s.piles {
-		if abs(k[0]-x) <= 1 && k[1] >= y-1 && k[1] <= y+1 {
-			delete(s.piles, k)
-			hit = true
-			for i := 0; i < min(1+lv/4, 3); i++ {
-				side := float64(dir)
-				if side == 0 {
-					side = float64(s.rng.Intn(2)*2 - 1)
-				}
-				s.flakes = append(s.flakes, flake{
-					x: float64(k[0]), y: float64(k[1]),
-					vx: side * (3 + s.rng.Float64()*4), vy: -2 - s.rng.Float64()*2,
-					depth: s.rng.Intn(2), puff: puffFrames - s.rng.Intn(3),
-				})
+	kept := s.drifts[:0]
+	for _, d := range s.drifts {
+		if x < d.x0-1 || x > d.x0+d.l || y < d.y-2 || y > d.y+1 {
+			kept = append(kept, d)
+			continue
+		}
+		hit = true
+		for i := 0; i < min(1+int(d.peak)/4, 4); i++ {
+			side := float64(dir)
+			if side == 0 {
+				side = float64(s.rng.Intn(2)*2 - 1)
 			}
+			s.flakes = append(s.flakes, flake{
+				x: float64(x), y: float64(d.y - 1),
+				vx: side * (3 + s.rng.Float64()*4), vy: -2 - s.rng.Float64()*2,
+				depth: s.rng.Intn(2), puff: puffFrames - s.rng.Intn(3),
+			})
 		}
 	}
+	s.drifts = kept
 	return hit
 }
 
@@ -329,7 +422,7 @@ func (s *snowState) scan(lines []string, w, h int) {
 			switch r {
 			case '╭', '╰', '┌', '└', '╮', '╯', '┐', '┘':
 				open = -1
-			case '│', '├', '┃', '║':
+			case '│', '├', '┃', '║', '▏', '▕':
 				if open >= 0 && r != '├' {
 					for i := open + 1; i < x; i++ {
 						in[i] = true
@@ -371,6 +464,9 @@ func (m *Model) drawSnow(lines []string) []string {
 	near := st.r.NewStyle().Foreground(st.T.Snow)
 	cells := map[int]map[int]string{}
 	put := func(x, y int, v string) {
+		if x < 0 || y < 0 || x >= m.w-1 || y >= len(lines)-1 {
+			return // never the last column or row
+		}
 		if cells[y] == nil {
 			cells[y] = map[int]string{}
 		}
@@ -378,7 +474,7 @@ func (m *Model) drawSnow(lines []string) []string {
 	}
 	draw := m.pileRenderer
 	if draw == nil {
-		draw = columnPiles
+		draw = edgePiles
 	}
 	draw(st, s, put)
 	for _, f := range s.flakes {
@@ -405,30 +501,63 @@ func (m *Model) drawSnow(lines []string) []string {
 	for y, row := range cells {
 		if y >= 0 && y < len(lines) {
 			lines[y] = spliceCells(lines[y], row)
+			if ansi.StringWidth(lines[y]) > m.w {
+				lines[y] = ansi.Truncate(lines[y], m.w, "")
+			}
 		}
 	}
 	return lines
 }
 
-// A pileRenderer draws the settled snow (s.piles: heights in eighths at
-// cells just above a box edge or the header rule) by calling put for each
-// cell it covers; it must only put on cells s.blank reports free.
+// A pileRenderer draws the settled snow (s.drifts) by calling put for
+// each cell it covers.
 type pileRenderer func(st Styles, s *snowState, put func(x, y int, cell string))
 
-// columnPiles draws each pile cell as a column of eighth blocks.
-func columnPiles(st Styles, s *snowState, put func(x, y int, cell string)) {
-	pile := st.r.NewStyle().Foreground(st.T.Snow)
-	for k, lv := range s.piles {
-		if !s.blank(k[0], k[1]) {
-			continue
+const eighths = "▁▂▃▄▅▆▇█"
+
+// edgePiles draws drifts rising from the ground: the bottom of the ground
+// row is the box edge (▁) or the top of the header rule (▔), so a column h
+// eighths high is the h-th eighth block in the ground row (snow covering
+// the line), then h-8 and h-16 in the rows above. Lower snow is a cooler
+// grey-blue, the crest the brightest; the first eighths blend out of the
+// line's colour, so a drift's tips read as the line turning white.
+func edgePiles(st Styles, s *snowState, put func(x, y int, cell string)) {
+	snow := st.Hex(st.T.Snow)
+	slope := mix(st.Hex(st.T.Muted), snow, 0.6)
+	cache := map[string]lipgloss.Style{}
+	style := func(hex string) lipgloss.Style {
+		if c, ok := cache[hex]; ok {
+			return c
 		}
-		if lv <= 8 {
-			put(k[0], k[1], pile.Render(string([]rune("▁▂▃▄▅▆▇█")[lv-1])))
-			continue
+		c := st.r.NewStyle().Foreground(lipgloss.Color(hex))
+		cache[hex] = c
+		return c
+	}
+	for _, d := range s.drifts {
+		line := st.Hex(st.T.Border)
+		if d.y < len(s.grid) && d.x0 < len(s.grid[d.y]) && s.grid[d.y][d.x0] == ' ' {
+			line = st.Hex(st.T.Faint) // the header rule
 		}
-		put(k[0], k[1], pile.Render("█"))
-		if s.blank(k[0], k[1]-1) {
-			put(k[0], k[1]-1, pile.Render(string([]rune("▁▂▃▄▅▆▇█")[lv-9])))
+		for i, h := range d.heights() {
+			if h <= 0 {
+				continue
+			}
+			x := d.x0 + i
+			c := mix(slope, snow, math.Pow(math.Min(1, float64(h)/d.peak), 0.6))
+			if h <= 2 {
+				c = mix(line, c, 0.55+0.2*float64(h))
+			}
+			for k := 0; k < 3; k++ {
+				part := h - 8*k
+				y := d.y - k
+				if part <= 0 || y < 0 {
+					break
+				}
+				if k == 0 && !s.ground(x, y) || k > 0 && !s.blank(x, y) {
+					break
+				}
+				put(x, y, style(c).Render(string([]rune(eighths)[min(part, 8)-1])))
+			}
 		}
 	}
 }

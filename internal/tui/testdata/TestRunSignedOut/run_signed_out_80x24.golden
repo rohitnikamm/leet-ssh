@@ -1,24 +1,24 @@
  leet   NeetCode 150 › Two Pointers                             ○ signed out △ 
-────────────────────────────────────────────────────────────────────────────────
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · Sorting                 ◐ Attempted
-╭──────────────────────────────────────────────────────────────────────────────╮
-│ Given an integer array nums, return all the triplets [nums[i], nums[j],      │
-│ n╭────────────────────────────────────────────────────────────────────────╮  │
-│ n│                                                                        │  │
-│  │  ⚿ Signed out                                                          │  │
-│ N│                                                                        │  │
-│  │  Sign in to leetcode.com in Chrome, then press r again.                │  │
-│ E│                                                                        │  │
-│  │  Then press r here, or run ssh leet signin.                            │  │
-│  │  Your code is saved.                                                   │  │
-│  │                                                                        │  │
-│  │  Or paste the cookies by hand: set cookie_source = "manual" in         │  │
-│  │  ~/.config/leet/config.toml; the steps are in that file.               │  │
-│  │                                                                        │  │
-│  │  enter close · e edit · r run · s submit                               │  │
-│  │                                                                        │  │
-│  ╰────────────────────────────────────────────────────────────────────────╯  │
-│ not matter.                                                                  │
-╰──────────────────────────────────────────────────────────────────────────────╯
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Given an integer array nums, return all the triplets [nums[i], nums[j],      ▕
+▏ n▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▕
+▏ n▏                                                                        ▕  ▕
+▏  ▏  ⚿ Signed out                                                          ▕  ▕
+▏ N▏                                                                        ▕  ▕
+▏  ▏  Sign in to leetcode.com in Chrome, then press r again.                ▕  ▕
+▏ E▏                                                                        ▕  ▕
+▏  ▏  Then press r here, or run ssh leet signin.                            ▕  ▕
+▏  ▏  Your code is saved.                                                   ▕  ▕
+▏  ▏                                                                        ▕  ▕
+▏  ▏  Or paste the cookies by hand: set cookie_source = "manual" in         ▕  ▕
+▏  ▏  ~/.config/leet/config.toml; the steps are in that file.               ▕  ▕
+▏  ▏                                                                        ▕  ▕
+▏  ▏  enter close · e edit · r run · s submit                               ▕  ▕
+▏  ▏                                                                        ▕  ▕
+▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▕
+▏ not matter.                                                                  ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  Python 3 · ~/leet/solutions/3sum.py · run: examples                         0%
  e edit · r run · s submit · l lang · i input · o link · ? help · q back
