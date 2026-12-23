@@ -346,3 +346,11 @@ func scaleNearest(src *image.RGBA, w, h int) *image.RGBA {
 	}
 	return out
 }
+
+// KittyCell is the one placeholder cell at row r, column c of image id.
+func KittyCell(id uint32, r, c int) string {
+	if r >= len(diacritics) || c >= len(diacritics) {
+		return " "
+	}
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm\U0010EEEE%c%c\x1b[39m", (id>>16)&0xff, (id>>8)&0xff, id&0xff, diacritics[r], diacritics[c])
+}

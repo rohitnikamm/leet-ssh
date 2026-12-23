@@ -85,6 +85,7 @@ type Model struct {
 	advent        adventState
 	adventSetting string
 	lastFrame     []string          // the last frame before snow
+	plowSent      map[uint32]bool   // plow images the terminal has (kitty)
 	lastView      string            // the last frame drawn
 	quiet         bool              // nothing changed since lastView (a queued mouse move)
 	synced        map[string]string // statuses learned from LeetCode this session
@@ -158,6 +159,7 @@ func New(o Options) *Model {
 	m.snow = newSnow(seed)
 	m.snow.on = snowWanted(snowSetting, o.Now(), animSetting == "off")
 	m.lastMouseX = -1
+	m.plowSent = map[uint32]bool{}
 	m.spin = spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(st.Accent))
 	m.help = newHelp(st)
 	m.curated[0] = newCuratedView(m, lists.NeetCode150())
@@ -368,6 +370,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		m.snow.still = !m.anim
+		m.snow.noPlow = m.prob != nil || m.typing()
 		m.snow.sweepQueued()
 		m.snow.step()
 		return m, m.snowTickCmd()
@@ -508,6 +511,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		case "*":
 			return m.toggleSnow()
+		case "P":
+			if m.prob == nil {
+				return m.callPlow()
+			}
 		}
 	}
 	if m.prob != nil {

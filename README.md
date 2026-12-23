@@ -215,6 +215,15 @@ shows it without the animations.
 config.toml remembers: `snow = "off"`, `"auto"` (the season) or `"on"` (all year). The 🎄 is grey
 ▲ while the snow is off. `animations = "off"` stops it too. It costs a few kilobytes a second over ssh.
 
+When the snow on a box gets deep (three quarters of a row on average), a little snowplow drives in
+at the box's left end and clears it: the snow piles up ahead of its blade into a mound no taller
+than the plow, the excess sprays over the blade, and at the far end the mound tips off and falls,
+onto a box below or off the bottom of the screen. Snow settles on its roof as it works. One box a
+pass, then it rests a few minutes; `P` calls it now. In Ghostty, kitty and WezTerm it is a small
+picture with a flashing beacon; in Terminal.app and others it is drawn in half blocks. It never
+comes onto the problem screen or while you type, and with `animations = "off"` deep snow melts
+away slowly instead.
+
 Hover to sweep snow: set `snow_sweep = "on"` and the mouse carves a path through settled snow
 as wide as the pointer. Part of it is pushed ahead into a little heap that slumps into a slope; the
 rest is thrown in the direction you moved, as fast as you moved, and arcs down under gravity. It

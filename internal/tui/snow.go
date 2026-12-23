@@ -55,20 +55,25 @@ type particle struct {
 }
 
 type snowState struct {
-	on     bool
-	rng    *rand.Rand
-	flakes []flake
-	parts  []particle
-	piles  map[[2]int]int // settled snow: eighths on each ground cell
-	fallen int            // eighths that fell off the bottom (the only way snow leaves)
-	still  bool           // reduced motion: sweeping throws no particles
-	moves  []move         // mouse moves since the last tick
-	lastX  int            // the last swept column (-1: none)
-	lastT  time.Time
-	t      float64
-	grid   [][]rune // the last frame without snow, cell by cell
-	inside [][]bool // cells inside a box
-	w, h   int
+	on       bool
+	rng      *rand.Rand
+	flakes   []flake
+	parts    []particle
+	piles    map[[2]int]int // settled snow: eighths on each ground cell
+	fallen   int            // eighths that fell off the bottom (the only way snow leaves)
+	still    bool           // reduced motion: sweeping throws no particles
+	moves    []move         // mouse moves since the last tick
+	plow     *plowState
+	plowNext float64 // when the plow may come again (s.t)
+	lastLook float64
+	lastMelt float64
+	noPlow   bool // the problem screen: no plow
+	lastX    int  // the last swept column (-1: none)
+	lastT    time.Time
+	t        float64
+	grid     [][]rune // the last frame without snow, cell by cell
+	inside   [][]bool // cells inside a box
+	w, h     int
 }
 
 func newSnow(seed int64) *snowState {
@@ -183,6 +188,11 @@ func (s *snowState) open(x, y int) bool {
 // (▁, the bottom of its cell), or an open blank cell just above the header
 // rule (▔, the top of the cell below). Never the last column or row.
 func (s *snowState) ground(x, y int) bool {
+	return s.edge(x, y) && !s.blocked(x, y)
+}
+
+// edge is ground whether or not the plow stands on it.
+func (s *snowState) edge(x, y int) bool {
 	if y < 0 || y >= len(s.grid) || x < 0 || x >= len(s.grid[y]) || x >= s.w-1 || y >= s.h-1 || s.inside[y][x] {
 		return false
 	}
@@ -211,6 +221,13 @@ func (s *snowState) run(x, y int) (a, b int) {
 // peakCap is how high snow on (x, y) may grow, in eighths: the rows above
 // it that are blank (the header's row 0 keeps below the text).
 func (s *snowState) peakCap(x, y int) int {
+	if p := s.plow; p != nil && y == p.y && x == p.blade()+1 {
+		return min(plowMound, s.peakCap0(x, y)) // the mound: no taller than the plow
+	}
+	return s.peakCap0(x, y)
+}
+
+func (s *snowState) peakCap0(x, y int) int {
 	if y == 0 || s.grid[y][x] == ' ' {
 		return 6
 	}
@@ -241,6 +258,7 @@ func (s *snowState) step() {
 		return
 	}
 	s.t += 1.0 / snowFPS
+	s.plowStep(1.0 / snowFPS)
 	// Snow on boxes that moved or went away falls again.
 	var gone [][2]int
 	for k := range s.piles {
@@ -267,6 +285,10 @@ func (s *snowState) step() {
 		f.x += (f.vx + f.amp*math.Sin(s.t*1.3+f.phase)) / snowFPS
 		x, y := int(math.Floor(f.x)), int(math.Floor(f.y))
 		if y >= s.h || x < -1 || x > s.w {
+			continue
+		}
+		if p := s.plow; p != nil && f.depth > 0 && x >= p.left() && x < p.left()+plowW && y == p.y-plowH+1 {
+			p.roof++ // it settles on the roof and hood
 			continue
 		}
 		if y > oy && y >= 0 && f.depth > 0 && s.landsAt(x, y) && s.rng.Float64() < 0.45 {
@@ -352,6 +374,9 @@ func (s *snowState) downhill(x, y, h, repose int) int {
 	best, bestH := 0, 1<<30
 	for _, d := range []int{-1, 1} {
 		nx := x + d
+		if s.blocked(nx, y) {
+			continue // the plow is a wall
+		}
 		nh, limit := 0, 1
 		switch {
 		case !s.ground(nx, y):
@@ -422,7 +447,7 @@ func (s *snowState) room(x, y int) (int, bool) {
 			return r, true
 		}
 	}
-	if x-a < b-x {
+	if x-a < b-x && !s.blocked(a-1, y) || s.blocked(b+1, y) {
 		return a - 1, false
 	}
 	return b + 1, false
@@ -761,6 +786,7 @@ func (m *Model) drawSnow(lines []string) []string {
 		draw = edgePiles
 	}
 	draw(st, s, put)
+	m.drawPlow(put)
 	for _, f := range s.flakes {
 		x, y := int(math.Floor(f.x)), int(math.Floor(f.y))
 		if !s.open(x, y) {
