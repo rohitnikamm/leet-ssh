@@ -62,7 +62,7 @@ func TestSnowStaysOffText(t *testing.T) {
 	for _, screen := range []string{"home", "problem"} {
 		m, _ := snowModel(t, termenv.Ascii, 100, 30)
 		if screen == "problem" {
-			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("2")})
+			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("3")})
 			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
 			m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("j")})
 			m.Update(tea.KeyMsg{Type: tea.KeyEnter})
@@ -206,7 +206,7 @@ func TestSnowLeavesTheMouseAlone(t *testing.T) {
 	m.SetProblems(fixtureProblems())
 	tm := teatest.NewTestModel(t, m, teatest.WithInitialTermSize(100, 30))
 	time.Sleep(300 * time.Millisecond)
-	send(tm, "2")
+	send(tm, "3")
 	time.Sleep(200 * time.Millisecond)
 	if err := tm.Quit(); err != nil {
 		t.Fatal(err)
@@ -229,7 +229,7 @@ func TestSnowLeavesTheMouseAlone(t *testing.T) {
 // nothing moves once they stop.
 func TestWheelBurstCoalesced(t *testing.T) {
 	m, _ := snowModel(t, termenv.Ascii, 100, 30)
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("5")}) // the All list
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("6")}) // the All list
 	clock := now
 	m.wheelClock = func() time.Time { return clock }
 	start := m.all.plist.Index()

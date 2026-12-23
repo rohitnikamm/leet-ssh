@@ -134,7 +134,7 @@ func TestAdventDailyAnimationOnce(t *testing.T) {
 		t.Error("still animating")
 	}
 	// Twinkling keeps going while the tree shows, and stops when it doesn't.
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("2")})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("3")})
 	if _, cmd := m.Update(adventTickMsg{}); cmd != nil {
 		t.Error("ticks with the tree off screen")
 	}

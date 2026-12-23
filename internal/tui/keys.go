@@ -14,7 +14,7 @@ var keys = struct {
 	Diff, Status, Tags, ClearTags, Search                                  key.Binding
 	Edit, Run, Submit, Lang, Input, Link, Scroll, Close, Period            key.Binding
 }{
-	Tabs:      kb("1-5", "tabs", "1", "2", "3", "4", "5"),
+	Tabs:      kb("1-6", "tabs", "1", "2", "3", "4", "5", "6"),
 	NextTab:   kb("tab", "next tab", "tab"),
 	Move:      kb("↑↓", "move", "up", "down", "k", "j"),
 	Up:        kb("↑/k", "up", "up", "k"),
@@ -25,7 +25,7 @@ var keys = struct {
 	Refresh:   kb("R", "refresh", "R"),
 	Help:      kb("?", "help", "?"),
 	Quit:      kb("q", "quit", "q", "ctrl+c"),
-	Diff:      kb("d", "difficulty", "d"),
+	Diff:      kb("D", "difficulty", "D"),
 	Status:    kb("f", "status", "f"),
 	Tags:      kb("t", "tags", "t"),
 	ClearTags: kb("T", "clear tags", "T"),
@@ -95,6 +95,7 @@ func (m *Model) contextKeys() helpKeys {
 			full: [][]key.Binding{
 				{keys.Edit, keys.Run, keys.Submit, keys.Input},
 				{keys.Lang, link, keys.Refresh, keys.Scroll, keys.Search},
+				{kb("d", "rate for Review", "d"), kb("A", "your attempts", "A")},
 				{kb(",", "theme", ","), keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
 			},
 		}
@@ -105,7 +106,7 @@ func (m *Model) contextKeys() helpKeys {
 	case tabHome:
 		hk := helpKeys{
 			short: []key.Binding{keys.Tabs, keys.Move, kb("enter", "open", "enter"), kb("/", "search", "/"), keys.Refresh, keys.Help, keys.Quit},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open recent", "enter")}, {kb("/ ctrl+f", "search every problem", "/")}, common, {keys.Quit}},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open recent", "enter")}, {kb("/ ctrl+f", "search every problem", "/"), kb("d", "rate solved problems", "d")}, common, {keys.Quit}},
 		}
 		if m.adventOn() {
 			t := kb("t", "advent tree", "t")
@@ -116,20 +117,25 @@ func (m *Model) contextKeys() helpKeys {
 			hk.full[1] = append(hk.full[1], t)
 		}
 		return hk
+	case tabReview:
+		return helpKeys{
+			short: []key.Binding{keys.Move, kb("←→", "patterns/problems", "left"), kb("enter", "practise", "enter"), kb("p", "session", "p"), keys.Tags, keys.Tabs, keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("← →", "patterns / problems", "left"), kb("enter", "practise again", "enter")}, {kb("p", "review session", "p"), keys.Tags, keys.ClearTags}, common},
+		}
 	case tabNeet, tabBlind:
 		return helpKeys{
 			short: []key.Binding{keys.Move, kb("enter/→", "open", "enter"), kb("←", "patterns", "left"), keys.Filter, keys.Tags, keys.Tabs, keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "patterns", "left")}, {keys.Filter, filterTags, keys.Tags, keys.ClearTags}, {keys.Search, kb("pgup/pgdn", "page", "pgup")}, common},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "patterns", "left")}, {keys.Filter, filterTags, keys.Tags, keys.ClearTags}, {keys.Search, kb("pgup/pgdn", "page", "pgup"), kb("d", "rate for Review", "d")}, common},
 		}
 	case tabCompanies:
 		return helpKeys{
 			short: []key.Binding{keys.Move, kb("enter", "open", "enter"), keys.Period, keys.Filter, keys.Tags, kb("esc", "back", "esc"), keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("esc", "companies", "esc")}, {keys.Period, keys.Filter, filterTags}, {keys.Tags, keys.ClearTags, keys.Search}, common},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("esc", "companies", "esc")}, {keys.Period, keys.Filter, filterTags}, {keys.Tags, keys.ClearTags, keys.Search, kb("d", "rate for Review", "d")}, common},
 		}
 	default:
 		return helpKeys{
 			short: []key.Binding{keys.Move, kb("enter", "open", "enter"), keys.Filter, keys.Diff, keys.Status, keys.Tags, keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("pgup/pgdn", "page", "pgup")}, {keys.Filter, filterTags, keys.Search}, {keys.Diff, keys.Status, keys.Tags, keys.ClearTags}, common},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("pgup/pgdn", "page", "pgup")}, {keys.Filter, filterTags, keys.Search}, {keys.Diff, keys.Status, keys.Tags, keys.ClearTags, kb("d", "rate for Review", "d")}, common},
 		}
 	}
 }

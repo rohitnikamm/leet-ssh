@@ -65,6 +65,8 @@ type verdictView struct {
 	retryIn  int // seconds to the next automatic retry (offline)
 	retryGen int // which countdown the ticks belong to
 	attempt  int // retries so far (backoff)
+
+	rate *ratingBox // "How hard was it for you?" after an Accepted submit
 }
 
 type verdictMsg struct {
@@ -597,6 +599,10 @@ func (v *verdictView) body(w int) []string {
 			if l := v.listLine(); l != "" {
 				add("", l)
 			}
+			if v.rate != nil {
+				add("", st.Faint.Render(strings.Repeat("┄", max(w, 4))), "")
+				add(v.rate.view(v.m, w)...)
+			}
 		} else {
 			if r.Runtime != "" {
 				add(st.Muted.Render(r.Runtime))
@@ -767,6 +773,8 @@ func (v *verdictView) view() string {
 	case v.state == rsOffline:
 		hint = st.Key.Render("enter") + st.KeyDesc.Render(" close") + st.Faint.Render(" · ") +
 			st.Key.Render("e") + st.KeyDesc.Render(" edit")
+	case v.rate != nil && !v.rate.done:
+		hint = v.rate.hint(st)
 	default:
 		hint = st.Key.Render("enter") + st.KeyDesc.Render(" close") + st.Faint.Render(" · ") +
 			st.Key.Render("e") + st.KeyDesc.Render(" edit") + st.Faint.Render(" · ") +

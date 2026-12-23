@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/key"
 	"github.com/charmbracelet/bubbles/list"
@@ -26,6 +27,7 @@ const (
 	modalLang
 	modalInput
 	modalImages
+	modalAttempts
 )
 
 // problemView shows one problem: statement, status line, and the judge.
@@ -34,6 +36,13 @@ type problemView struct {
 	slug    string
 	crumb   string
 	retries int // the next judge is retry number retries (backoff)
+
+	// For the rating after an Accepted (spaced repetition).
+	opened  time.Time // when the problem was opened
+	submits int       // submissions this visit, the Accepted one included
+	helped  bool      // hints, solutions or Ask were opened
+	fresh   bool      // practising from Review: start over in a fresh file
+	attempt *attemptsView
 
 	q       *leetcode.Question
 	err     error
@@ -68,7 +77,7 @@ type questionMsg struct {
 }
 
 func newProblemView(m *Model, slug, crumb string) *problemView {
-	p := &problemView{m: m, slug: slug, crumb: crumb, loading: true,
+	p := &problemView{m: m, slug: slug, crumb: crumb, loading: true, opened: m.o.Now(),
 		placed: map[int]placed{}, kittySent: map[uint32]placed{}, overlayCache: map[string]string{}}
 	p.vp = viewport.New(40, 10)
 	p.vp.KeyMap.Left.SetEnabled(false)
@@ -135,6 +144,10 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 			p.refs = images.Refs(p.q.Content)
 			p.imgs = nil
 			p.render()
+			if p.fresh {
+				p.fresh = false
+				return tea.Batch(p.loadImages(), p.startFresh())
+			}
 			return tea.Batch(p.loadImages(), p.prefill())
 		}
 		return nil
@@ -181,10 +194,14 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 		}
 		return nil
 	}
+	if msg, ok := msg.(freshMsg); ok {
+		return p.freshDone(msg)
+	}
 	if p.verdict != nil {
 		cmd, solved := p.verdict.update(msg)
 		if solved {
 			slug := p.slug
+			p.askRating()
 			return tea.Batch(cmd, func() tea.Msg { return solvedMsg{slug} })
 		}
 		return cmd
@@ -202,7 +219,14 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	switch p.modal {
 	case modalImages:
 		return p.imagesKey(msg), false
+	case modalAttempts:
+		return p.attempt.key(p, msg), false
 	case modalVerdict:
+		if v := p.verdict; v != nil && v.rate != nil && !v.judging {
+			if cmd, handled := v.rate.key(p.m, msg); handled {
+				return cmd, false
+			}
+		}
 		switch msg.String() {
 		case "enter", "esc", "q":
 			if p.verdict != nil && p.verdict.judging {
@@ -319,6 +343,11 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	case "l":
 		p.openLangs()
 		return nil, false
+	case "d":
+		p.m.openRater(p.slug, p.lang)
+		return nil, false
+	case "A":
+		return p.openAttempts(), false
 	case "i":
 		p.openInput()
 		return textarea.Blink, false
@@ -407,6 +436,7 @@ func (p *problemView) submit() tea.Cmd {
 		return cmd
 	}
 	q, lang, b := p.q, p.lang, p.m.o.Backend
+	p.submits++
 	return p.startJudge(leetcode.KindSubmit, func(ctx context.Context) (leetcode.Verdict, error) {
 		return b.Submit(ctx, q, lang, code)
 	})
@@ -575,6 +605,8 @@ func (p *problemView) view() string {
 		return p.overlay(body, card)
 	case modalImages:
 		return p.overlay(body, p.imagesCard())
+	case modalAttempts:
+		return p.overlay(body, p.attempt.view(p))
 	case modalInput:
 		head := st.Section.Render("Run input") + "  " + st.Muted.Render("one argument per line; cases follow each other") + "\n" +
 			st.Muted.Render("esc save & close · ctrl+r reset to the examples") + "\n\n"
@@ -644,4 +676,17 @@ func (p *problemView) prefill() tea.Cmd {
 		}
 		return prefillMsg{slug: slug, path: path, written: written}
 	}
+}
+
+// askRating puts "How hard was it for you?" under an Accepted submit: in
+// the card, or in a card of its own over the split view (the strip has no
+// room for it).
+func (p *problemView) askRating() {
+	secs := int(p.m.o.Now().Sub(p.opened).Seconds())
+	b := p.m.newRatingBox(p.slug, p.lang, secs, max(p.submits, 1), p.helped, true)
+	if p.verdict.split {
+		p.m.openRaterAfterAccepted(b)
+		return
+	}
+	p.verdict.rate = b
 }

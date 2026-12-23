@@ -13,6 +13,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/help"
 	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -58,13 +59,14 @@ type tabID int
 
 const (
 	tabHome tabID = iota
+	tabReview
 	tabNeet
 	tabBlind
 	tabCompanies
 	tabAll
 )
 
-var tabNames = []string{"Home", "NeetCode 150", "Blind 75", "Companies", "All"}
+var tabNames = []string{"Home", "Review", "NeetCode 150", "Blind 75", "Companies", "All"}
 
 // Model is the root of the TUI.
 type Model struct {
@@ -105,11 +107,16 @@ type Model struct {
 	spin spinner.Model
 	help help.Model
 
-	home      homeView
-	curated   [2]*curatedView
-	companies *companiesView
-	all       *allView
-	prob      *problemView
+	home        homeView
+	review      reviewView
+	rater       *rater         // the d card: rate a problem for Review
+	session     *session       // a Review session (p), while one runs
+	confirm     *confirmGiveUp // "Leave it unrated?" in a session
+	unratedSeen bool           // the one-time "N solved problems aren't in Review" notice was shown
+	curated     [2]*curatedView
+	companies   *companiesView
+	all         *allView
+	prob        *problemView
 
 	showHelp bool
 	picker   *tagPicker // the t key's tag picker, over the current list
@@ -327,7 +334,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.setFlash("Could not fetch problems: "+msg.err.Error(), true)
 		}
 		m.SetProblems(msg.ps)
-		return m, nil
+		return m, m.unratedNotice()
 	case profileMsg:
 		m.profileLoading = false
 		m.profile, m.profileErr = msg.p, msg.err
@@ -339,7 +346,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case msg.err != nil && errors.Is(msg.err, leetcode.ErrRejected):
 			return m, m.setFlash("LeetCode did not accept your cookies; copy them again into ~/.config/leet/config.toml", true)
 		}
-		return m, tea.Batch(m.noticeSignIn(false), dials)
+		return m, tea.Batch(m.noticeSignIn(false), dials, m.unratedNotice())
 	case adventTickMsg:
 		return m, m.adventTickUpdate()
 	case dialTickMsg:
@@ -371,6 +378,11 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tea.Batch(cmds...)
 	case openProblemMsg:
 		return m, m.openProblem(msg.slug, msg.crumb)
+	case sessionNextMsg:
+		if m.session != nil && m.session.rated {
+			return m, m.sessionAdvance()
+		}
+		return m, nil
 	case solvedMsg:
 		if p, ok := m.bySlug[msg.slug]; ok {
 			p.Status = "ac"
@@ -441,6 +453,14 @@ func (m *Model) typing() bool {
 }
 
 func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
+	// The rating card takes keys even over a focused editor (an Accepted
+	// in the split view opens it there).
+	if m.confirm != nil && msg.String() != "ctrl+c" {
+		return m.confirm.key(m, msg)
+	}
+	if m.rater != nil && msg.String() != "ctrl+c" {
+		return m.rater.key(m, msg)
+	}
 	if m.prob != nil && m.prob.editorFocused() && !m.showHelp {
 		return m.prob.editorKey(msg) // everything goes to vim but ctrl+\
 	}
@@ -488,20 +508,30 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if m.prob != nil {
 		cmd, closed := m.prob.handleKey(msg)
 		if closed {
+			if s := m.session; s != nil && s.current() == m.prob.slug && !s.rated {
+				m.confirm = &confirmGiveUp{slug: m.prob.slug}
+				return cmd
+			}
 			m.closeProblem()
 		}
 		return cmd
 	}
 	if !m.typing() {
 		switch {
-		case msg.String() >= "1" && msg.String() <= "5" && len(msg.String()) == 1:
+		case len(msg.String()) == 1 && msg.String() >= "1" && msg.String() <= fmt.Sprint(len(tabNames)):
 			return m.switchTab(tabID(msg.String()[0] - '1'))
 		case key.Matches(msg, keys.NextTab):
-			return m.switchTab((m.tab + 1) % 5)
+			return m.switchTab((m.tab + 1) % tabID(len(tabNames)))
 		case msg.String() == "shift+tab":
-			return m.switchTab((m.tab + 4) % 5)
+			return m.switchTab((m.tab + tabID(len(tabNames)) - 1) % tabID(len(tabNames)))
 		case msg.String() == "R":
 			return m.refresh()
+		}
+	}
+	if msg.String() == "d" && !m.typing() {
+		if p, ok := m.selectedProblem(); ok {
+			m.openRater(p.Slug, m.o.Backend.Lang(p.Slug))
+			return nil
 		}
 	}
 	switch m.tab {
@@ -509,7 +539,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		if msg.String() == "/" {
 			return m.globalSearch()
 		}
+		if msg.String() == "d" {
+			return m.openRateQueue()
+		}
 		return m.home.handleKey(m, msg)
+	case tabReview:
+		return m.review.handleKey(m, msg)
 	case tabNeet, tabBlind:
 		return m.curated[m.tab-tabNeet].handleKey(msg)
 	case tabCompanies:
@@ -575,12 +610,12 @@ func (m *Model) resize() {
 // The smallest window leet draws its screens in.
 const (
 	minWidth  = 60
-	minHeight = 16
+	minHeight = 20
 )
 
 // tooSmall asks for a bigger window, centred, in whatever room there is.
 func (m *Model) tooSmall() string {
-	msg := m.st.Bold.Render("Make the window a bit bigger") + "\n" +
+	msg := m.st.Bold.Render("Make the window a little bigger") + "\n" +
 		m.st.Muted.Render(fmt.Sprintf("leet needs %d×%d; this is %d×%d", minWidth, minHeight, m.w, m.h))
 	if m.w < 30 {
 		msg = m.st.Muted.Render(fmt.Sprintf("%d×%d: too small", m.w, m.h))
@@ -608,6 +643,8 @@ func (m *Model) View() string {
 		switch m.tab {
 		case tabHome:
 			body = m.home.view(m)
+		case tabReview:
+			body = m.review.view(m)
 		case tabNeet, tabBlind:
 			body = m.curated[m.tab-tabNeet].view()
 		case tabCompanies:
@@ -630,6 +667,12 @@ func (m *Model) View() string {
 			reset = ""
 		}
 		body = overlay(body, m.treeCard(m.bodyHeight()), m.w, m.bodyHeight(), reset)
+	}
+	if m.rater != nil && !m.showHelp {
+		body = overlay(body, m.rater.view(m), m.w, m.bodyHeight(), m.reset())
+	}
+	if m.confirm != nil && !m.showHelp {
+		body = overlay(body, m.confirm.view(m), m.w, m.bodyHeight(), m.reset())
 	}
 	if m.themes != nil && !m.showHelp {
 		reset := "\x1b[0m"
@@ -675,11 +718,16 @@ func (m *Model) headerView() string {
 		left += st.Muted.Render(" " + crumb)
 	} else {
 		for i, name := range tabNames {
+			style := st.Tab
 			if tabID(i) == m.tab {
-				left += st.TabActive.Render(name)
-			} else {
-				left += st.Tab.Render(name)
+				style = st.TabActive
 			}
+			if n := m.dueCount(); tabID(i) == tabReview && n > 0 {
+				// The gold due count sits outside the (underlined) tab style.
+				left += style.PaddingRight(0).Render(name) + " " + st.r.NewStyle().Background(st.T.Medium).Foreground(st.T.OnAccent).Bold(true).Render(" "+fmt.Sprint(n)+" ") + " "
+				continue
+			}
+			left += style.Render(name)
 		}
 	}
 	right := ""
@@ -768,3 +816,42 @@ func modTime(path string) time.Time {
 
 // View0 is the last frame as it was before the snow went on.
 func (m *Model) View0() []string { return append([]string(nil), m.lastFrame...) }
+
+// reset ends an overlay line's styles (nothing to end in plain text).
+func (m *Model) reset() string {
+	if m.o.Renderer.ColorProfile() == termenv.Ascii {
+		return ""
+	}
+	return "\x1b[0m"
+}
+
+// selectedProblem is the problem under the cursor of the current list.
+func (m *Model) selectedProblem() (leetcode.Problem, bool) {
+	var it list.Item
+	switch m.tab {
+	case tabNeet, tabBlind:
+		it = m.curated[m.tab-tabNeet].plist.SelectedItem()
+	case tabCompanies:
+		it = m.companies.plist.SelectedItem()
+	case tabAll:
+		it = m.all.plist.SelectedItem()
+	}
+	if p, ok := it.(problemItem); ok {
+		return p.p, true
+	}
+	return leetcode.Problem{}, false
+}
+
+// unratedNotice says once, while Review is empty, that solved problems can
+// be rated into it.
+func (m *Model) unratedNotice() tea.Cmd {
+	if m.unratedSeen || m.loading || m.profile == nil || len(m.o.Backend.Review().Cards()) > 0 || m.tab != tabHome || m.prob != nil {
+		return nil
+	}
+	n := len(m.unrated())
+	if n == 0 {
+		return nil
+	}
+	m.unratedSeen = true
+	return m.setFlash(fmt.Sprintf("%d solved problems aren't in Review yet · d on Home rates them, 2 opens Review", n), false)
+}

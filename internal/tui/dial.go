@@ -330,6 +330,9 @@ func titledBox(st Styles, title string, lines []string, w, h int) string {
 	for len(lines) < h-2 {
 		lines = append(lines, "")
 	}
+	if h > 2 && len(lines) > h-2 {
+		lines = lines[:h-2]
+	}
 	out := []string{top}
 	for _, l := range lines {
 		l = ansi.Truncate(l, w-4, "")

@@ -132,8 +132,8 @@ password; never commit or share it.
 
 ## Using it
 
-Tabs: **1** Home · **2** NeetCode 150 · **3** Blind 75 · **4** Companies · **5** All (or `tab` /
-`shift+tab`).
+Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5** Companies · **6** All
+(or `tab` / `shift+tab`).
 
 | key            | where          | does                                                       |
 |----------------|----------------|------------------------------------------------------------|
@@ -142,7 +142,11 @@ Tabs: **1** Home · **2** NeetCode 150 · **3** Blind 75 · **4** Companies · *
 | `←` / `esc`    | lists          | back to the patterns / companies                           |
 | `/`            | lists          | search the list (words in the title, or the number; `#tag`) |
 | `/` `ctrl+f`   | Home / anywhere| search every problem (opens All with no filters)           |
-| `d` / `f`      | All            | cycle the difficulty / status filter                       |
+| `D` / `f`      | All            | cycle the difficulty / status filter                       |
+| `d`            | lists, problem | rate the problem for Review (how hard it was)              |
+| `d`            | Home           | rate your solved problems that are not in Review yet       |
+| `p`            | Review         | start a session of everything due                          |
+| `A`            | problem        | your earlier attempts at it, with the code                 |
 | `t`            | lists          | pick tags: problems must have every tag picked             |
 | `T`            | lists          | clear the tags                                             |
 | `[` `]`        | a company      | switch period: 30 days, 3 months, 6 months, 6+ months, all |
@@ -276,6 +280,22 @@ connection drops while the editor is open, leet hangs up on it.
 
 The badge pops in, error cards give one small shake, and the judging card spins while LeetCode
 works. `animations = "off"` (or reduced motion) shows each card as it ends up, with no ticks.
+
+**Review (spaced repetition).** After an Accepted submit the card asks "How hard was it for you?":
+`1` Again, `2` Hard, `3` Good, `4` Easy, each showing when the problem comes back. leet suggests one
+from how long you took and how many submissions it needed (`enter` takes it, `s` skips). Ratings are
+scheduled with FSRS, the algorithm Anki uses now (go-fsrs, retention 0.9 by default:
+`review_retention` in config.toml), except that Again always brings a problem back tomorrow. Your
+code is kept as `attempt-N` beside the solution, and `A` on the problem shows earlier attempts.
+
+The **Review** tab (2, with a gold count of what is due) groups your deck by pattern: NeetCode 150's
+section for problems in it, otherwise the problem's first LeetCode topic, plus the technique most of
+them share ("Trees · DFS"). Weakest patterns come first; the memory bar is how likely you are to
+solve the pattern's problems today. `enter` practises a problem again in a fresh file (the old one is
+kept as an attempt), and `p` starts a session through everything due ("Review session · 2 of 4"),
+moving on after each rating; leaving one unrated asks whether to rate it Again. `d` anywhere rates a
+problem you solved elsewhere, and `d` on Home walks through every solved problem not in Review yet.
+The deck lives in `~/.config/leet/review.json` (with a `.bak` of the last good copy).
 
 ## Files
 

@@ -23,6 +23,7 @@ type Paths struct {
 	ConfigFile   string // ~/.config/leet/config.toml
 	CacheDir     string // ~/.config/leet/cache
 	StateFile    string // ~/.config/leet/state.json (per-problem language, custom input)
+	ReviewFile   string // ~/.config/leet/review.json (the spaced-repetition deck)
 	SignInFile   string // ~/.config/leet/signin.json (where the cookies came from, when they expire; no values)
 	HostKey      string // ~/.config/leet/host_ed25519
 	AuthKeys     string // ~/.config/leet/authorized_keys
@@ -40,6 +41,7 @@ func PathsFor(home string) Paths {
 		ConfigFile:   filepath.Join(cfg, "config.toml"),
 		CacheDir:     filepath.Join(cfg, "cache"),
 		StateFile:    filepath.Join(cfg, "state.json"),
+		ReviewFile:   filepath.Join(cfg, "review.json"),
 		SignInFile:   filepath.Join(cfg, "signin.json"),
 		HostKey:      filepath.Join(cfg, "host_ed25519"),
 		AuthKeys:     filepath.Join(cfg, "authorized_keys"),
@@ -97,6 +99,10 @@ type Config struct {
 	Animations string `toml:"animations"`
 	// Advent: "auto" (the December tree on Home) or "off".
 	Advent string `toml:"advent"`
+
+	// ReviewRetention is the share of reviews the Review deck aims for you
+	// to get right (FSRS desired retention); 0.9 when unset.
+	ReviewRetention float64 `toml:"review_retention"`
 }
 
 // Manual is the cookie_source value for hand-pasted cookies.
@@ -195,6 +201,10 @@ snow = "auto"
 snow_sweep = "off"
 animations = "on"
 advent = "auto"
+
+# Review (spaced repetition, FSRS like Anki): how likely you should be to
+# solve a problem when it comes back. Higher means more frequent reviews.
+review_retention = 0.9
 
 # How diagrams in problem statements are drawn. "auto" asks the terminal:
 # Ghostty and kitty get the kitty graphics protocol, iTerm2 and WezTerm inline

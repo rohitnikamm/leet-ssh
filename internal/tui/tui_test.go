@@ -29,6 +29,7 @@ import (
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
+	"github.com/rohitnikamm/leet/internal/review"
 )
 
 var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
@@ -65,6 +66,8 @@ type fakeBackend struct {
 	refreshOn     bool   // Run reports a sign-in refresh
 	mu            sync.Mutex
 	event         app.SignInEvent
+	deck          *review.Deck
+	attempts      map[string][]app.Attempt
 }
 
 func loadQuestion(t *testing.T, slug string) *leetcode.Question {
@@ -403,27 +406,27 @@ func TestHome(t *testing.T) {
 }
 
 func TestNeetCodeTwoPointers(t *testing.T) {
-	goldenScreens(t, "two_pointers", signedIn, step{keys: "2", wait: "Arrays & Hashing"}, step{keys: "j\r", wait: "Trapping"})
+	goldenScreens(t, "two_pointers", signedIn, step{keys: "3", wait: "Arrays & Hashing"}, step{keys: "j\r", wait: "Trapping"})
 }
 
 func TestBlind75(t *testing.T) {
-	goldenScreens(t, "blind75", signedIn, step{keys: "3", wait: "Dynamic Programming"})
+	goldenScreens(t, "blind75", signedIn, step{keys: "4", wait: "Dynamic Programming"})
 }
 
 func TestProblemView(t *testing.T) {
-	goldenScreens(t, "3sum", signedIn, step{keys: "2j\rjj\r", wait: "triplets"})
+	goldenScreens(t, "3sum", signedIn, step{keys: "3j\rjj\r", wait: "triplets"})
 }
 
 func TestSubmitAccepted(t *testing.T) {
 	goldenScreens(t, "submit_accepted", signedIn,
-		step{keys: "2j\rjj\r", wait: "triplets"},
+		step{keys: "3j\rjj\r", wait: "triplets"},
 		step{keys: "E", wait: "Saved"},
 		step{keys: "s", wait: "beats"})
 }
 
 func TestRunWrongAnswer(t *testing.T) {
 	goldenScreens(t, "run_wrong", signedIn,
-		step{keys: "2j\rjj\r", wait: "triplets"},
+		step{keys: "3j\rjj\r", wait: "triplets"},
 		step{keys: "E", wait: "Saved"},
 		step{keys: "r", wait: "Expected"})
 }
@@ -431,18 +434,18 @@ func TestRunWrongAnswer(t *testing.T) {
 func TestRunSignedOut(t *testing.T) {
 	// Chrome as cookie source: the backend tried Chrome and found no sign-in.
 	goldenScreens(t, "run_signed_out", signedOut,
-		step{keys: "2j\rjj\r", wait: "triplets"},
+		step{keys: "3j\rjj\r", wait: "triplets"},
 		step{keys: "E", wait: "Saved"},
 		step{keys: "r", wait: "ssh leet signin"})
 	// Hand-pasted cookies: the card shows before anything is sent.
-	goldenScreens(t, "run_signed_out_manual", signedOutManual, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "r", wait: "Not signed in"})
+	goldenScreens(t, "run_signed_out_manual", signedOutManual, step{keys: "3j\rjj\r", wait: "triplets"}, step{keys: "r", wait: "Not signed in"})
 }
 
 func TestSignInRefreshNotice(t *testing.T) {
 	f := newFake(t, true)
 	f.refreshOn = true
 	out := ansi.Strip(screen(t, newTestModel(f), 100, 30,
-		step{keys: "2j\rjj\r", wait: "triplets"},
+		step{keys: "3j\rjj\r", wait: "triplets"},
 		step{keys: "E", wait: "Saved"},
 		step{keys: "r", wait: "Refreshed sign-in from Chrome"}))
 	if !strings.Contains(out, "Refreshed sign-in from Chrome") {
@@ -456,7 +459,7 @@ func TestSubmitWrongAnswerCard(t *testing.T) {
 		f.sub = loadVerdict(t, "submit_wrong.json", leetcode.KindSubmit, "", 0)
 		return newTestModel(f)
 	}
-	goldenScreens(t, "submit_wrong", mk, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "E", wait: "Saved"}, step{keys: "s", wait: "Expected"})
+	goldenScreens(t, "submit_wrong", mk, step{keys: "3j\rjj\r", wait: "triplets"}, step{keys: "E", wait: "Saved"}, step{keys: "s", wait: "Expected"})
 }
 
 func TestCompileErrorCard(t *testing.T) {
@@ -465,16 +468,16 @@ func TestCompileErrorCard(t *testing.T) {
 		f.sub = loadVerdict(t, "submit_compile_error.json", leetcode.KindSubmit, "", 0)
 		return newTestModel(f)
 	}
-	goldenScreens(t, "compile_error", mk, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "E", wait: "Saved"}, step{keys: "s", wait: "Compile Error"})
+	goldenScreens(t, "compile_error", mk, step{keys: "3j\rjj\r", wait: "triplets"}, step{keys: "E", wait: "Saved"}, step{keys: "s", wait: "Compile Error"})
 }
 
 func TestAllTab(t *testing.T) {
-	goldenScreens(t, "all", signedIn, step{keys: "5", wait: "All problems"}, step{keys: "df", wait: "Solved"})
-	goldenScreens(t, "all_search", signedIn, step{keys: "5/two", wait: "two▏   7 found"})
+	goldenScreens(t, "all", signedIn, step{keys: "6", wait: "All problems"}, step{keys: "Df", wait: "Solved"})
+	goldenScreens(t, "all_search", signedIn, step{keys: "6/two", wait: "two▏   7 found"})
 }
 
 func TestCompaniesNeedPremium(t *testing.T) {
-	goldenScreens(t, "companies", signedIn, step{keys: "4", wait: "Bloomberg"}, step{keys: "\r", wait: "Premium"})
+	goldenScreens(t, "companies", signedIn, step{keys: "5", wait: "Bloomberg"}, step{keys: "\r", wait: "Premium"})
 }
 
 func TestCompaniesPremium(t *testing.T) {
@@ -488,17 +491,17 @@ func TestCompaniesPremium(t *testing.T) {
 		}
 		return newTestModel(f)
 	}
-	goldenScreens(t, "companies_premium", mk, step{keys: "4", wait: "Bloomberg"}, step{keys: "\r", wait: "LRU Cache"})
+	goldenScreens(t, "companies_premium", mk, step{keys: "5", wait: "Bloomberg"}, step{keys: "\r", wait: "LRU Cache"})
 }
 
 func TestHelp(t *testing.T) {
-	goldenScreens(t, "help_problem", signedIn, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "?", wait: "any key"})
+	goldenScreens(t, "help_problem", signedIn, step{keys: "3j\rjj\r", wait: "triplets"}, step{keys: "?", wait: "any key"})
 }
 
 func TestLanguagePicker(t *testing.T) {
 	f := newFake(t, true)
 	m := newTestModel(f)
-	out := screen(t, m, 80, 24, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "l", wait: "Language"}, step{keys: "k\r", wait: "Language: Java"})
+	out := screen(t, m, 80, 24, step{keys: "3j\rjj\r", wait: "triplets"}, step{keys: "l", wait: "Language"}, step{keys: "k\r", wait: "Language: Java"})
 	if f.langs["3sum"] != "java" {
 		t.Errorf("language not saved: %v", f.langs)
 	}
@@ -510,7 +513,7 @@ func TestLanguagePicker(t *testing.T) {
 func TestCustomInput(t *testing.T) {
 	f := newFake(t, true)
 	m := newTestModel(f)
-	screen(t, m, 80, 24, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "i", wait: "Run input"}, step{keys: "\r[5]\x1b", wait: "custom input"})
+	screen(t, m, 80, 24, step{keys: "3j\rjj\r", wait: "triplets"}, step{keys: "i", wait: "Run input"}, step{keys: "\r[5]\x1b", wait: "custom input"})
 	if !strings.HasSuffix(f.inputs["3sum"], "[5]") {
 		t.Errorf("custom input = %q", f.inputs["3sum"])
 	}
@@ -518,7 +521,7 @@ func TestCustomInput(t *testing.T) {
 
 func TestTinyWindow(t *testing.T) {
 	out := screen(t, signedIn(t), 40, 10)
-	if !strings.Contains(out, "Make the window a bit bigger") {
+	if !strings.Contains(out, "Make the window a little bigger") {
 		t.Errorf("tiny window: %q", out)
 	}
 }
@@ -587,10 +590,10 @@ func TestTagSearch(t *testing.T) {
 
 func TestTagPickerAll(t *testing.T) {
 	f := newFake(t, true)
-	goldenScreens(t, "picker", func(t *testing.T) *Model { return newTestModel(f) }, step{keys: "5", wait: "All problems"}, step{keys: "t", wait: "Clear all tags"})
+	goldenScreens(t, "picker", func(t *testing.T) *Model { return newTestModel(f) }, step{keys: "6", wait: "All problems"}, step{keys: "t", wait: "Clear all tags"})
 	var f2 *fakeBackend
 	goldenScreens(t, "applied", func(t *testing.T) *Model { f2 = newFake(t, true); return newTestModel(f2) },
-		step{keys: "5", wait: "All problems"},
+		step{keys: "6", wait: "All problems"},
 		step{keys: "t", wait: "Clear all tags"},
 		step{keys: "two", wait: "Two Pointers"},
 		step{keys: " \r", wait: "t  Two Pointers"})
@@ -667,7 +670,7 @@ func TestCuratedTags(t *testing.T) {
 		f.tags["neetcode150"] = []string{"Two Pointers"}
 		return newTestModel(f)
 	}
-	goldenScreens(t, "neetcode_two_pointers_tag", mk, step{keys: "2", wait: "t  Two Pointers"}, step{keys: "j\r", wait: "3Sum"})
+	goldenScreens(t, "neetcode_two_pointers_tag", mk, step{keys: "3", wait: "t  Two Pointers"}, step{keys: "j\r", wait: "3Sum"})
 }
 
 func TestGlobalSearch(t *testing.T) {
@@ -679,7 +682,7 @@ func TestGlobalSearch(t *testing.T) {
 	goldenScreens(t, "from_home", mk, step{keys: "/", wait: "found"}, step{keys: "#two", wait: "3Sum"})
 	// ctrl+f works from a problem too.
 	m := mk(t)
-	out := ansi.Strip(screen(t, m, 80, 24, step{keys: "2j\rjj\r", wait: "triplets"}))
+	out := ansi.Strip(screen(t, m, 80, 24, step{keys: "3j\rjj\r", wait: "triplets"}))
 	_ = out
 	m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlF})
 	if m.prob != nil || m.tab != tabAll || !m.all.plist.SettingFilter() {
@@ -748,20 +751,20 @@ func TestProblemImageBlocks(t *testing.T) {
 		withImages(t, f, 1)
 		return newTestModel(f)
 	}
-	goldenScreens(t, "image_blocks", mk, step{keys: "2j\rjj\r", wait: "1 image"})
+	goldenScreens(t, "image_blocks", mk, step{keys: "3j\rjj\r", wait: "1 image"})
 }
 
 func TestOpenImages(t *testing.T) {
 	f := newFake(t, true)
 	withImages(t, f, 1)
-	screen(t, newTestModel(f), 100, 30, step{keys: "2j\rjj\r", wait: "o to open"}, step{keys: "o", wait: "Preview"})
+	screen(t, newTestModel(f), 100, 30, step{keys: "3j\rjj\r", wait: "o to open"}, step{keys: "o", wait: "Preview"})
 	if len(f.opened) != 1 || filepath.Base(f.opened[0]) != "tree0.png" {
 		t.Errorf("opened %v", f.opened)
 	}
 	f2 := newFake(t, true)
 	withImages(t, f2, 2)
 	out := ansi.Strip(screen(t, newTestModel(f2), 100, 30,
-		step{keys: "2j\rjj\r", wait: "2 images · o to open"},
+		step{keys: "3j\rjj\r", wait: "2 images · o to open"},
 		step{keys: "o", wait: "Example tree 2"},
 		step{keys: "j\r", wait: "Opened"}))
 	if len(f2.opened) != 1 || filepath.Base(f2.opened[0]) != "tree1.png" {
@@ -793,7 +796,7 @@ func (s *syncBytes) all() string  { s.mu.Lock(); defer s.mu.Unlock(); return str
 func TestKittyImages(t *testing.T) {
 	sent := &syncBytes{}
 	m := imageModel(t, images.Kitty, sent)
-	out := screen(t, m, 100, 30, step{keys: "2j\rjj\r", wait: "o to open"})
+	out := screen(t, m, 100, 30, step{keys: "3j\rjj\r", wait: "o to open"})
 	if !strings.Contains(out, "\U0010EEEE") {
 		t.Error("no placeholder cells on screen")
 	}
@@ -813,7 +816,7 @@ func TestKittyImages(t *testing.T) {
 func TestITerm2Overlay(t *testing.T) {
 	sent := &syncBytes{}
 	m := imageModel(t, images.ITerm2, sent)
-	out := screen(t, m, 100, 30, step{keys: "2j\rjj\r", wait: "o to open"})
+	out := screen(t, m, 100, 30, step{keys: "3j\rjj\r", wait: "o to open"})
 	lines := strings.Split(out, "\n")
 	if len(lines) != 30 {
 		t.Fatalf("%d lines", len(lines))
@@ -857,8 +860,52 @@ func TestITerm2Overlay(t *testing.T) {
 
 func TestSixelOverlay(t *testing.T) {
 	m := imageModel(t, images.Sixel, &syncBytes{})
-	out := screen(t, m, 100, 30, step{keys: "2j\rjj\r", wait: "o to open"})
+	out := screen(t, m, 100, 30, step{keys: "3j\rjj\r", wait: "o to open"})
 	if !strings.Contains(out, "\x1bP0;1q") {
 		t.Error("no sixel image in the frame")
 	}
+}
+
+func (f *fakeBackend) Review() *review.Deck {
+	if f.deck == nil {
+		d, err := review.Open(filepath.Join(f.dir, "review.json"), 0)
+		if err != nil {
+			panic(err)
+		}
+		f.deck = d
+	}
+	return f.deck
+}
+
+func (f *fakeBackend) KeepAttempt(slug, lang string) (int, error) {
+	b, err := os.ReadFile(f.SolutionPath(slug, lang))
+	if err != nil {
+		return 0, err
+	}
+	if f.attempts == nil {
+		f.attempts = map[string][]app.Attempt{}
+	}
+	n := len(f.attempts[slug]) + 1
+	p := filepath.Join(f.dir, fmt.Sprintf("%s-attempt-%d.%s", slug, n, leetcode.LangBySlug(lang).Ext))
+	if err := os.WriteFile(p, b, 0o644); err != nil {
+		return 0, err
+	}
+	f.attempts[slug] = append(f.attempts[slug], app.Attempt{N: n, Lang: lang, Path: p, At: time.Date(2026, 12, 20, 9, 0, 0, 0, time.UTC)})
+	return n, nil
+}
+
+func (f *fakeBackend) FreshSolution(q *leetcode.Question, lang string) (string, int, error) {
+	n := 0
+	if _, err := os.Stat(f.SolutionPath(q.Slug, lang)); err == nil {
+		if n, err = f.KeepAttempt(q.Slug, lang); err != nil {
+			return "", 0, err
+		}
+		os.Remove(f.SolutionPath(q.Slug, lang))
+	}
+	p, _, err := f.EnsureSolution(q, lang)
+	return p, n, err
+}
+
+func (f *fakeBackend) Attempts(slug string) []app.Attempt {
+	return append([]app.Attempt(nil), f.attempts[slug]...)
 }

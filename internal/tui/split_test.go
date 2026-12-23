@@ -78,7 +78,7 @@ func (d *driver) done() *Model {
 	return m
 }
 
-const open3sum = "2j\rjj\r"
+const open3sum = "3j\rjj\r"
 
 func TestSplitGolden(t *testing.T) {
 	for _, sz := range []struct{ w, h int }{{120, 40}, {100, 30}} {

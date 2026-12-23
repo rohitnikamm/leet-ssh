@@ -76,7 +76,7 @@ func (a *allView) typing() bool { return a.plist.SettingFilter() }
 func (a *allView) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if !a.plist.SettingFilter() {
 		switch msg.String() {
-		case "d":
+		case "D":
 			a.diff = (a.diff + 1) % len(difficultyFilters)
 			a.plist.Select(0)
 			a.rebuild()
@@ -145,7 +145,7 @@ func (a *allView) chips() string {
 		}
 		return s + st.ChipActive.Render(opts[sel])
 	}
-	return chip("d", difficultyFilters, a.diff) + "  " + chip("f", statusFilters, a.status)
+	return chip("D", difficultyFilters, a.diff) + "  " + chip("f", statusFilters, a.status)
 }
 
 func (a *allView) view() string {

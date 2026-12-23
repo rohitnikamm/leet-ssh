@@ -3,37 +3,37 @@
  15. 3Sum   Medium   Array · Two Pointers · Sorting                                                            ✓ Solved
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
 ▏ Given an integer array nums, return all the triplets [nums[i], nums[j], nums[k]] such that i != j, i != k, and j     ▕
-▏ != k, and nums[i] + nums[j] + nums[k] == 0.                                                                          ▕
-▏                                                                                                                      ▕
-▏ Notice that the solution set must not contain duplicate triplets.                                                    ▕
-▏                                                                                                                      ▕
-▏ Example 1:                                                                                                           ▕
-▏                                                                                                                      ▕
-▏   Input: nums = [-1,0,1,2,-1,-4]                                                                                     ▕
-▏   Output: [[-1,-1,2],[-1,0,1]]                                                                                       ▕
-▏   Explanation:                                                                                                       ▕
-▏   nums[0] + nums[1▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                   ▕
-▏   nums[1] + nums[2▏                                                                              ▕                   ▕
-▏   nums[0] + nums[3▏  ✓ Accepted                                                                  ▕                   ▕
-▏   The distinct tri▏                                                                              ▕                   ▕
-▏   Notice that the ▏  315 / 315 testcases passed · Python3                                        ▕                   ▕
+▏ != k, and nums[i] ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                   ▕
+▏                   ▏                                                                              ▕                   ▕
+▏ Notice that the so▏  ✓ Accepted                                                                  ▕                   ▕
+▏                   ▏                                                                              ▕                   ▕
+▏ Example 1:        ▏  315 / 315 testcases passed · Python3                                        ▕                   ▕
 ▏                   ▏  Runtime 559 ms   ━━━━━━━━━━━━━━ beats 85.2%                                 ▕                   ▕
-▏ Example 2:        ▏  Memory  20.7 MB  ━━━━━━━━━━━━━━ beats 45.1%                                 ▕                   ▕
+▏   Input: nums = [-▏  Memory  20.7 MB  ━━━━━━━━━━━━━━ beats 45.1%                                 ▕                   ▕
+▏   Output: [[-1,-1,▏                                                                              ▕                   ▕
+▏   Explanation:    ▏  3/5 in Two Pointers · n next: Trapping Rain Water                           ▕                   ▕
+▏   nums[0] + nums[1▏                                                                              ▕                   ▕
+▏   nums[1] + nums[2▏  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄    ▕                   ▕
+▏   nums[0] + nums[3▏                                                                              ▕                   ▕
+▏   The distinct tri▏  How hard was it for you?                                                    ▕                   ▕
+▏   Notice that the ▏  You took under a minute — that usually means Easy.                          ▕                   ▕
 ▏                   ▏                                                                              ▕                   ▕
-▏   Input: nums = [0▏  3/5 in Two Pointers · n next: Trapping Rain Water                           ▕                   ▕
-▏   Output: []      ▏                                                                              ▕                   ▕
-▏   Explanation: The▏  enter close · e edit · r run · s submit                                     ▕                   ▕
-▏                   ▏                                                                              ▕                   ▕
-▏ Example 3:        ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                   ▕
-▏                                                                                                                      ▕
-▏   Input: nums = [0,0,0]                                                                                              ▕
-▏   Output: [[0,0,0]]                                                                                                  ▕
-▏   Explanation: The only possible triplet sums up to 0.                                                               ▕
-▏                                                                                                                      ▕
-▏ Constraints:                                                                                                         ▕
-▏                                                                                                                      ▕
-▏ • 3 <= nums.length <= 3000                                                                                           ▕
-▏ • -10^5 <= nums[i] <= 10^5                                                                                           ▕
+▏ Example 2:        ▏  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁    ▕                   ▕
+▏                   ▏  ▏ 1 Again                         ▕  ▏ 2 Hard                          ▕    ▕                   ▕
+▏   Input: nums = [0▏  ▏ needed help                     ▕  ▏ got it, struggled               ▕    ▕                   ▕
+▏   Output: []      ▏  ▏                                 ▕  ▏                                 ▕    ▕                   ▕
+▏   Explanation: The▏  ▏ ↻ tomorrow                      ▕  ▏ ↻ in 2 days                     ▕    ▕                   ▕
+▏                   ▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔    ▕                   ▕
+▏ Example 3:        ▏  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁    ▕                   ▕
+▏                   ▏  ▏ 3 Good                          ▕  ▏ 4 Easy                          ▕    ▕                   ▕
+▏   Input: nums = [0▏  ▏ some thinking                   ▕  ▏ knew it at once                 ▕    ▕                   ▕
+▏   Output: [[0,0,0]▏  ▏                                 ▕  ▏                                 ▕    ▕                   ▕
+▏   Explanation: The▏  ▏ ↻ in 3 days                     ▕  ▏ ↻ in 2 weeks                    ▕    ▕                   ▕
+▏                   ▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔    ▕                   ▕
+▏ Constraints:      ▏                                                                              ▕                   ▕
+▏                   ▏  1-4 rate · enter Easy · s skip · esc close                                  ▕                   ▕
+▏ • 3 <= nums.length▏                                                                              ▕                   ▕
+▏ • -10^5 <= nums[i]▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                   ▕
 ▏                                                                                                                      ▕
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  Python 3 · ~/leet/solutions/3sum.py · run: examples                                                                 0%

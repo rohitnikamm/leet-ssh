@@ -121,6 +121,15 @@ func (h *homeView) view(m *Model) string {
 			streak += st.Muted.Render(fmt.Sprintf(" · %d active days", p.TotalActiveDays))
 		}
 	}
+	if n := m.dueCount(); n > 0 {
+		rv := st.r.NewStyle().Foreground(st.T.Medium).Bold(true).Render(fmt.Sprintf("↻ Review · %d due", n)) + st.Faint.Render("  ·  ")
+		if lipgloss.Width(greet)+lipgloss.Width(rv)+lipgloss.Width(streak)+2 > inner {
+			streak = strings.SplitN(streak, " · ", 2)[0]
+		}
+		if lipgloss.Width(greet)+lipgloss.Width(rv)+lipgloss.Width(streak)+2 <= inner {
+			streak = rv + streak
+		}
+	}
 	top := greet + strings.Repeat(" ", max(1, inner-lipgloss.Width(greet)-lipgloss.Width(streak))) + streak
 
 	boxes := h.dials(m, inner, bh-3-1-3)
@@ -284,10 +293,10 @@ func (h *homeView) recentView(m *Model, w, rows int, note string) string {
 	}
 	rec := h.recent(m)
 	if !m.o.Backend.SignedIn() {
-		return out + "\n" + st.Muted.Render("Sign in to see what you solved lately. Meanwhile: press 2 for NeetCode 150.")
+		return out + "\n" + st.Muted.Render("Sign in to see what you solved lately. Meanwhile: press 3 for NeetCode 150.")
 	}
 	if len(rec) == 0 {
-		return out + "\n" + st.Muted.Render("Nothing yet. Press 2 for NeetCode 150 and start with Arrays & Hashing.")
+		return out + "\n" + st.Muted.Render("Nothing yet. Press 3 for NeetCode 150 and start with Arrays & Hashing.")
 	}
 	if h.cursor >= len(rec) {
 		h.cursor = len(rec) - 1

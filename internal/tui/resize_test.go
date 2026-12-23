@@ -12,7 +12,7 @@ import (
 // never more lines than it has, no panics, and a friendly note when the
 // window is too small.
 func TestResizeEveryScreen(t *testing.T) {
-	sizes := []struct{ w, h int }{{200, 60}, {80, 24}, {60, 16}, {120, 40}, {40, 10}, {101, 30}, {99, 30}}
+	sizes := []struct{ w, h int }{{200, 60}, {80, 24}, {60, 20}, {120, 36}, {131, 58}, {100, 30}, {60, 16}, {40, 10}, {101, 30}, {99, 30}}
 	screens := []struct {
 		name  string
 		split bool
@@ -20,12 +20,13 @@ func TestResizeEveryScreen(t *testing.T) {
 		steps []step
 	}{
 		{name: "home"},
-		{name: "neetcode", steps: []step{{keys: "2", wait: "Arrays"}}},
-		{name: "neetcode-open", steps: []step{{keys: "2", wait: "Arrays"}, {keys: "\r"}}},
-		{name: "blind", steps: []step{{keys: "3", wait: "Blind 75"}}},
-		{name: "companies", steps: []step{{keys: "4", wait: "Compan"}}},
-		{name: "all", steps: []step{{keys: "5", wait: "problems"}}},
-		{name: "tag-picker", steps: []step{{keys: "5t", wait: "Clear all tags"}}},
+		{name: "neetcode", steps: []step{{keys: "3", wait: "Arrays"}}},
+		{name: "neetcode-open", steps: []step{{keys: "3", wait: "Arrays"}, {keys: "\r"}}},
+		{name: "blind", steps: []step{{keys: "4", wait: "Blind 75"}}},
+		{name: "companies", steps: []step{{keys: "5", wait: "Compan"}}},
+		{name: "all", steps: []step{{keys: "6", wait: "problems"}}},
+		{name: "tag-picker", steps: []step{{keys: "6t", wait: "Clear all tags"}}},
+		{name: "review", steps: []step{{keys: "2", wait: "in your deck"}}},
 		{name: "help", steps: []step{{keys: "?", wait: "Keys"}}},
 		{name: "problem", steps: []step{{keys: open3sum, wait: "run: examples"}}},
 		{name: "problem-images", imgs: 2, steps: []step{{keys: open3sum, wait: "2 images"}}},
@@ -53,7 +54,7 @@ func TestResizeEveryScreen(t *testing.T) {
 				m.Update(tea.WindowSizeMsg{Width: sz.w, Height: sz.h})
 				view := m.View()
 				lines := strings.Split(view, "\n")
-				if len(lines) > sz.h {
+				if len(lines) != sz.h {
 					t.Errorf("%d×%d: %d lines", sz.w, sz.h, len(lines))
 				}
 				for i, l := range lines {
@@ -63,9 +64,23 @@ func TestResizeEveryScreen(t *testing.T) {
 					}
 				}
 				small := sz.w < minWidth || sz.h < minHeight
-				if got := strings.Contains(ansi.Strip(view), "Make the window a bit bigger"); got != small {
+				if got := strings.Contains(ansi.Strip(view), "Make the window a little bigger"); got != small {
 					t.Errorf("%d×%d: too-small note shown = %v", sz.w, sz.h, got)
 				}
+			}
+			// Big → small → big draws the same frame, and a size seen twice
+			// (bursts of WindowSizeMsg) changes nothing.
+			m.Update(tea.WindowSizeMsg{Width: 131, Height: 58})
+			first := m.View()
+			m.Update(tea.WindowSizeMsg{Width: 131, Height: 58})
+			if again := m.View(); again != first {
+				t.Error("the same size twice drew a different frame")
+			}
+			m.Update(tea.WindowSizeMsg{Width: 60, Height: 20})
+			m.View()
+			m.Update(tea.WindowSizeMsg{Width: 131, Height: 58})
+			if second := m.View(); second != first && !sc.split {
+				t.Error("131×58 → 60×20 → 131×58 drew a different frame")
 			}
 			if sc.split {
 				s := m.prob.split

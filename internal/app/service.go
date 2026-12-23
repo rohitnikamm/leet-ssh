@@ -19,6 +19,7 @@ import (
 	"github.com/rohitnikamm/leet/internal/config"
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
+	"github.com/rohitnikamm/leet/internal/review"
 	"github.com/rohitnikamm/leet/internal/state"
 )
 
@@ -90,6 +91,15 @@ type Backend interface {
 	SignInSource() string
 	// SignInStatus is the latest automatic sign-in refresh.
 	SignInStatus() SignInEvent
+
+	// Review is the spaced-repetition deck.
+	Review() *review.Deck
+	// KeepAttempt copies the solution to the next attempt-N file.
+	KeepAttempt(slug, lang string) (int, error)
+	// FreshSolution keeps the current file as an attempt and starts over.
+	FreshSolution(q *leetcode.Question, lang string) (path string, kept int, err error)
+	// Attempts lists the kept attempts, oldest first.
+	Attempts(slug string) []Attempt
 }
 
 // Service is the real Backend.
@@ -114,6 +124,8 @@ type Service struct {
 	synced       map[string]string // statuses learned by Sync this run
 	event        SignInEvent
 	imgs         *images.Store
+	deckOnce     sync.Once
+	deck         *review.Deck
 
 	refreshMu sync.Mutex // one browser read at a time
 	lastRead  time.Time

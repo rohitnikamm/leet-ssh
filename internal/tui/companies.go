@@ -304,7 +304,7 @@ func (c *companiesView) view() string {
 		}
 		body = "\n" + st.Text.Render("LeetCode only shares company problem lists with Premium accounts.") + "\n" +
 			st.Muted.Render(who) + "\n\n" +
-			st.Muted.Render("NeetCode 150 and Blind 75 cover the most-asked patterns (press 2 or 3).")
+			st.Muted.Render("NeetCode 150 and Blind 75 cover the most-asked patterns (press 3 or 4).")
 	case c.pload:
 		body = "\n" + c.m.spin.View() + st.Muted.Render(" Fetching "+c.company.Name+" · "+leetcode.Periods[c.period].Label+"…")
 	case c.perr != nil:
