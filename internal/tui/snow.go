@@ -781,8 +781,13 @@ func (m *Model) drawSnow(lines []string) []string {
 		}
 		cells[y][x] = v
 	}
+	pixels := m.snowArt() // kitty: snow is pictures
 	draw := m.pileRenderer
-	if draw == nil {
+	switch {
+	case draw != nil:
+	case pixels:
+		draw = func(_ Styles, s *snowState, put func(x, y int, cell string)) { m.kittyPiles(s, put) }
+	default:
 		draw = edgePiles
 	}
 	draw(st, s, put)
@@ -793,6 +798,10 @@ func (m *Model) drawSnow(lines []string) []string {
 			continue
 		}
 		if _, taken := cells[y][x]; taken {
+			continue
+		}
+		if pixels {
+			put(x, y, m.spriteCell(flakeSprite(f)))
 			continue
 		}
 		var g string
@@ -809,6 +818,10 @@ func (m *Model) drawSnow(lines []string) []string {
 	for _, p := range s.parts {
 		x, y := int(math.Floor(p.x)), int(math.Floor(p.y))
 		if !s.open(x, y) {
+			continue
+		}
+		if pixels {
+			put(x, y, m.spriteCell(partSprite(p)))
 			continue
 		}
 		sp := math.Hypot(p.vx, p.vy)
