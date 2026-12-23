@@ -67,6 +67,8 @@ type problemView struct {
 
 	split *splitView // the editor beside the statement; nil until e
 
+	viz *vizView // the visualizer (v); nil when closed
+
 	inputGood map[string]string // the last value of each input line that drew
 	heapTree  bool              // heap arrays drawn as trees
 
@@ -131,6 +133,10 @@ func (p *problemView) render() {
 }
 
 func (p *problemView) update(msg tea.Msg) tea.Cmd {
+	switch msg.(type) {
+	case vizMsg, vizTickMsg:
+		return p.vizUpdate(msg)
+	}
 	switch msg := msg.(type) {
 	case questionMsg:
 		if msg.slug != p.slug {
@@ -213,6 +219,9 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 
 // handleKey returns closed=true when the view should be popped.
 func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+	if p.viz != nil && p.modal == modalNone {
+		return p.vizKey(msg), false
+	}
 	if p.modal == modalNone && p.splitShown() {
 		if cmd, ok := p.statementKey(msg); ok {
 			return cmd, false
@@ -348,6 +357,8 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return p.saveThen(leetcode.KindRun), false
 	case "s":
 		return p.saveThen(leetcode.KindSubmit), false
+	case "v":
+		return p.openViz(), false
 	case "l":
 		p.openLangs()
 		return nil, false
@@ -596,7 +607,9 @@ func (p *problemView) view() string {
 		content = p.vp.View()
 	}
 	var body string
-	if p.splitShown() {
+	if p.viz != nil {
+		body = title + "\n" + p.vizBody(p.w, max(p.h-2, 3)) + "\n " + p.vizStatus()
+	} else if p.splitShown() {
 		body = title + "\n" + p.splitBody(content) + "\n " + p.splitStatus()
 	} else {
 		box := st.Pane.Width(p.w - 2).Height(p.vp.Height).Render(content)

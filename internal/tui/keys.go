@@ -69,11 +69,19 @@ func newHelp(st Styles) help.Model {
 }
 
 func (m *Model) contextKeys() helpKeys {
+	if m.prob != nil && m.prob.viz != nil {
+		vk := []key.Binding{kb("space", "play/pause", " "), kb("← →", "step", "left"), kb("home end", "first/last", "home"),
+			kb("+ -", "speed", "+"), kb("r", "run again", "r"), kb("esc", "back", "esc")}
+		if len(m.prob.viz.cases) > 1 {
+			vk = append(vk[:4:4], append([]key.Binding{kb("1-9", "test case", "1")}, vk[4:]...)...)
+		}
+		return helpKeys{short: vk, full: [][]key.Binding{vk[:4], vk[4:]}}
+	}
 	if m.prob != nil && m.prob.splitShown() {
 		L := leaderKey + " "
-		editorKeys := []key.Binding{kb(L+"tab", "statement", "tab"), kb(L+"r", "run", "r"), kb(L+"s", "submit", "s"),
+		editorKeys := []key.Binding{kb(L+"tab", "statement", "tab"), kb(L+"r", "run", "r"), kb(L+"s", "submit", "s"), kb(L+"v", "visualize", "v"),
 			kb(L+"x", "close result", "x"), kb(L+"q", "hide editor", "q"), kb(L+"< >", "resize", "<"), kb(L+"?", "help", "?")}
-		stmtKeys := []key.Binding{kb("tab/e", "editor", "tab"), kb("↑↓", "scroll", "up"), kb("r", "run", "r"), kb("s", "submit", "s"),
+		stmtKeys := []key.Binding{kb("tab/e", "editor", "tab"), kb("↑↓", "scroll", "up"), kb("r", "run", "r"), kb("s", "submit", "s"), kb("v", "visualize", "v"),
 			kb("< >", "resize", "<"), kb("x", "close result", "x"), kb("J K", "scroll result", "J"), kb("q", "hide editor", "q")}
 		full := [][]key.Binding{
 			{kb("in the editor:", "", "")}, editorKeys[:4], editorKeys[4:],
@@ -95,7 +103,7 @@ func (m *Model) contextKeys() helpKeys {
 			full: [][]key.Binding{
 				{keys.Edit, keys.Run, keys.Submit, keys.Input},
 				{keys.Lang, link, keys.Refresh, keys.Scroll, keys.Search},
-				{kb("d", "rate for Review", "d"), kb("A", "your attempts", "A")},
+				{kb("d", "rate for Review", "d"), kb("A", "your attempts", "A"), kb("v", "visualize your code", "v")},
 				{kb("[ ]", "prev/next in the list", "["), kb("L", "the list", "L"), kb("~", "random unsolved", "~")},
 				{kb(",", "theme", ","), keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
 			},

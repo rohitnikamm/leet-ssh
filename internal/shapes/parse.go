@@ -83,6 +83,7 @@ func isInt(s string) bool {
 type TreeNode struct {
 	Val         string
 	Left, Right *TreeNode
+	Cur         bool // drawn as the node a variable points at
 }
 
 // ParseTree reads LeetCode's level-order tree: "[1,2,3,null,4]". With

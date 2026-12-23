@@ -34,6 +34,7 @@ const (
 	Bar2
 	Bar3
 	EdgeDim
+	NodeCur // a node a variable points at (the visualizer)
 )
 
 // Cell is one character cell.
@@ -140,7 +141,7 @@ func (c *Canvas) dim() {
 		for i, cl := range row {
 			switch cl.K {
 			case Blank:
-			case Node, NodeHot, Land, Water, ToneA, ToneB, Bar0, Bar1, Bar2, Bar3:
+			case Node, NodeHot, NodeCur, Land, Water, ToneA, ToneB, Bar0, Bar1, Bar2, Bar3:
 				row[i].K, row[i].Bold = NodeDim, false
 			default:
 				row[i].K, row[i].Bold = EdgeDim, false

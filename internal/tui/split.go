@@ -75,7 +75,7 @@ func (p *problemView) splitShown() bool { return p.split != nil && p.split.shown
 
 // editorFocused: keys go to the editor.
 func (p *problemView) editorFocused() bool {
-	return p.splitShown() && p.split.focus == focusEditor && p.split.pane != nil && p.modal == modalNone
+	return p.splitShown() && p.split.focus == focusEditor && p.split.pane != nil && p.modal == modalNone && p.viz == nil
 }
 
 // openSplit is the e key.
@@ -232,6 +232,8 @@ func (p *problemView) editorKey(msg tea.KeyMsg) tea.Cmd {
 		return p.saveThen(leetcode.KindRun)
 	case "s":
 		return p.saveThen(leetcode.KindSubmit)
+	case "v":
+		return p.openViz()
 	case "x":
 		s.result = false
 		p.layout()
@@ -285,6 +287,8 @@ func (p *problemView) statementKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return p.saveThen(leetcode.KindRun), true
 	case "s":
 		return p.saveThen(leetcode.KindSubmit), true
+	case "v":
+		return p.openViz(), true
 	case leaderKey:
 		return nil, true
 	}

@@ -404,3 +404,14 @@ func (q *Question) ReturnType() string {
 	}
 	return md.Return.Type
 }
+
+// MethodName is the method the solution defines ("twoSum"), or "".
+func (q *Question) MethodName() string {
+	var md struct {
+		Name string `json:"name"`
+	}
+	if json.Unmarshal([]byte(q.MetaDataJSON), &md) != nil {
+		return ""
+	}
+	return md.Name
+}

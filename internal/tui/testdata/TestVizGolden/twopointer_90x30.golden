@@ -1,0 +1,30 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                     ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                           ◐ Attempted
+▁▁ Visualization ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ ⇤ ‹ ▶ › ⇥  ━━━━━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  7/26  1×  ▕
+▏ Input  numbers = [1,3,4,6,8,11], target = 10                                           ▕
+▏                            numbers   len 6                                             ▕
+▏                            ┌────┬────┬────┬────┬────┬────┐                             ▕
+▏                            │ 1  │ 3  │ 4  │ 6  │ 8  │ 11 │                             ▕
+▏                            └────┴────┴────┴────┴────┴────┘                             ▕
+▏                               0    1    2    3    4    5                               ▕
+▏                               l                   r                                    ▕
+▏                                                                                        ▕
+▏                          target = 10   l = 0   r = 4   s = 12                          ▕
+▏                                                                                        ▕
+▏                                                                                        ▕
+▏                                                                                        ▕
+▏                                                                                        ▕
+▏ r moved to 4                                                                           ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+▁▁ Your code ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ Python ▁▁
+▏    2      def twoSum(self, numbers: List[int], target: int) -> List[int]:              ▕
+▏    3          l, r = 0, len(numbers) - 1                                               ▕
+▏ ▶  4          while l < r:                                                             ▕
+▏    5              s = numbers[l] + numbers[r]                                          ▕
+▏    6              if s == target:                                                      ▕
+▏    7                  return [l + 1, r + 1]                                            ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python · ~/leet/solutions/3sum.py · case 1 of 1                   traced on this machine
+ space play/pause · ← → step · home end first/last · + - speed · r run again · esc back

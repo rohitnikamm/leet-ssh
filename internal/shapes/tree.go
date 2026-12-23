@@ -18,6 +18,7 @@ type tnode struct {
 	left  bool // a binary node's only child on the left (or not)
 	x, d  int  // centre column, depth
 	hot   bool
+	cur   bool
 	ghost bool // present on the other side of a diff only
 }
 
@@ -34,7 +35,7 @@ func fromBinary(t *TreeNode, d int) *tnode {
 	if t == nil {
 		return nil
 	}
-	n := &tnode{val: t.Val, d: d}
+	n := &tnode{val: t.Val, d: d, cur: t.Cur}
 	if l := fromBinary(t.Left, d+1); l != nil {
 		l.left = true
 		n.kids = append(n.kids, l)
@@ -199,6 +200,8 @@ func render(root *tnode, w, h, lw int, dim bool) *Canvas {
 			k = NodeDim
 		case n.hot:
 			k = NodeHot
+		case n.cur:
+			k = NodeCur
 		}
 		label := n.val
 		pad := lw - runewidth.StringWidth(label)

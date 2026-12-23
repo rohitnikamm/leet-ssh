@@ -253,6 +253,7 @@ func (m *Model) paintCanvas(c *shapes.Canvas) []string {
 		shapes.EdgeDim: {fg: mix(faint, base, 0.45)},
 		shapes.Node:    {fg: text, bg: mix(base, hex(st.T.Accent), 0.24), bold: true},
 		shapes.NodeHot: {fg: text, bg: mix(base, hex(st.T.Bad), 0.5), bold: true},
+		shapes.NodeCur: {fg: text, bg: mix(base, hex(st.T.Medium), 0.5), bold: true},
 		shapes.NodeDim: {fg: mix(faint, base, 0.3), bg: mix(base, text, 0.06)},
 		shapes.Gold:    {fg: hex(st.T.Medium)},
 		shapes.Bad:     {fg: hex(st.T.Bad)},

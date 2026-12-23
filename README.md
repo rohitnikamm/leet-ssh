@@ -160,6 +160,7 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `r`            | problem        | run the sample cases (or your custom input)                |
 | `i`            | problem        | edit the custom input (`esc` saves, `ctrl+r` resets)       |
 | `ctrl+t`       | custom input   | a heap problem's array as a tree, and back                 |
+| `v`            | problem, split | visualize your code (Python) on the test cases             |
 | `s`            | problem        | submit                                                     |
 | `l`            | problem        | pick the language (remembered per problem)                 |
 | `o`            | problem        | open the statement's images in Preview (a list if several); with none, show the leetcode.com link |
@@ -185,6 +186,20 @@ stack of chains; heap problems can show their array as a tree (`ctrl+t`). It red
 showing what's complete so far; a mistake is underlined and explained ("empty value at position
 4") with the last good drawing dimmed behind it. Big values show their top levels or corner and
 say how much is left out. The drawings are text, so they look the same in every terminal.
+
+**Visualizer.** `v` (on a problem, in the split view's statement, or `ctrl+\ v` from vim) runs
+your Python solution on the first test case under a tracer and replays it a line at a time. The
+left pane shows what the variables hold: arrays and strings as joined cells with their indices and
+the pointer variables (`i`, `j`, `l`, `r`, `mid`, `slow`, `fast`…) under their cells, linked lists
+as boxed nodes with the variables pointing at them, trees with the current node lit, dicts as a
+key → value table, sets as a row, and the call stack once there's recursion; a line under it says
+what just changed ("r moved to 4; seen now holds 7"). The right pane is your code with the line
+about to run marked ▶. `space` plays and pauses, `←` `→` step, `home` `end` jump, `+` `-` change the
+speed, `1`–`9` pick a test case (your custom input if you have one), `r` runs it again after you
+edit, `esc` goes back. The trace stops at 2,000 steps or 10 seconds and keeps at most 64 KB of
+state per step. Your code runs on the machine leet runs on (macOS: in a sandbox with no network
+and no writes outside a temporary folder) and is never sent anywhere. It needs Python 3
+(Homebrew's, or set `LEET_PYTHON`); other languages aren't traced yet.
 
 **Working through a list.** Open a problem from a filtered list (say All with the Depth-First
 Search tag and Easy) and the header becomes that list: "▦ Depth-First Search · Easy ▾ ‹ › ⤨ 2 / 39".

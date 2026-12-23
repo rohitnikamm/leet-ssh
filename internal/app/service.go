@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/rohitnikamm/leet/internal/viz"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -109,6 +110,8 @@ type Backend interface {
 	// Playlist is the filtered list the last problem was opened from.
 	Playlist() *state.Playlist
 	SetPlaylist(p *state.Playlist)
+	// Visualize traces a Python solution on one test case, locally.
+	Visualize(ctx context.Context, j viz.Job) (*viz.Trace, error)
 }
 
 // Service is the real Backend.
@@ -532,3 +535,8 @@ func (s *Service) Playlist() *state.Playlist { return s.State.Playlist() }
 
 // SetPlaylist remembers it (state.json).
 func (s *Service) SetPlaylist(p *state.Playlist) { _ = s.State.SetPlaylist(p) }
+
+// Visualize runs the tracer here, sandboxed, with the default limits.
+func (s *Service) Visualize(ctx context.Context, j viz.Job) (*viz.Trace, error) {
+	return viz.Run(ctx, j, 0)
+}

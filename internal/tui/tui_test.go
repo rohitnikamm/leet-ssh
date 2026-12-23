@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/rohitnikamm/leet/internal/viz"
 	"image"
 	"image/color"
 	"image/png"
@@ -37,15 +38,16 @@ var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
 
 // fakeBackend serves fixtures; nothing touches the network.
 type fakeBackend struct {
-	frosted  bool
-	signedIn bool
-	premium  bool
-	dir      string
-	q        *leetcode.Question
-	run, sub leetcode.Verdict
-	langs    map[string]string
-	inputs   map[string]string
-	company  []leetcode.Problem
+	visualize func(viz.Job) (*viz.Trace, error)
+	frosted   bool
+	signedIn  bool
+	premium   bool
+	dir       string
+	q         *leetcode.Question
+	run, sub  leetcode.Verdict
+	langs     map[string]string
+	inputs    map[string]string
+	company   []leetcode.Problem
 
 	tags          map[string][]string
 	imgs          []*images.Image // what Images returns
@@ -184,6 +186,12 @@ func (f *fakeBackend) SetTagFilter(list string, tags []string) {
 }
 
 func (f *fakeBackend) SignedIn() bool { return f.signedIn }
+func (f *fakeBackend) Visualize(_ context.Context, j viz.Job) (*viz.Trace, error) {
+	if f.visualize != nil {
+		return f.visualize(j)
+	}
+	return nil, fmt.Errorf("no trace fixture")
+}
 func (f *fakeBackend) Problems(context.Context, bool, func(int, int)) ([]leetcode.Problem, error) {
 	return fixtureProblems(), nil
 }

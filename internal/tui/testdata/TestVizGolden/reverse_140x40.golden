@@ -1,0 +1,40 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                                                                       ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                                                                             ◐ Attempted
+▁▁ Visualization ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ▁▁ Your code ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ Python ▁▁
+▏ ⇤ ‹ ▶ › ⇥  ━━━━━━━━━━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  16/38  1×  ▕ ▏    1  class Solution:                                     ▕
+▏                                                                            ▕ ▏    2      def reverseList(self, head):                    ▕
+▏ Input  head = [1,2,3,4,5]                                                  ▕ ▏    3          if not head:                                ▕
+▏                                                                            ▕ ▏    4              return None                             ▕
+▏                Linked list   5 nodes                                       ▕ ▏    5          newHead = head                              ▕
+▏                ╭───╮   ╭───╮   ╭───╮   ╭───╮   ╭───╮                       ▕ ▏    6          if head.next:                               ▕
+▏                │ 1 │ → │ 2 │ → │ 3 │ → │ 4 │ → │ 5 │ → null                ▕ ▏ ▶  7              newHead = self.reverseList(head.next)   ▕
+▏                ╰───╯   ╰───╯   ╰───╯   ╰───╯   ╰───╯                       ▕ ▏    8              head.next.next = head                   ▕
+▏                                        head                                ▕ ▏    9          head.next = None                            ▕
+▏                                        newHead                             ▕ ▏   10          return newHead                              ▕
+▏                                                                            ▕ ▏   11                                                      ▕
+▏                          Call stack   4 calls                              ▕ ▏                                                           ▕
+▏                          ( reverseList(head=1) )                           ▕ ▏                                                           ▕
+▏                          │                                                 ▕ ▏                                                           ▕
+▏                          ( reverseList(head=2) )                           ▕ ▏                                                           ▕
+▏                          │                                                 ▕ ▏                                                           ▕
+▏                          ( reverseList(head=3) )                           ▕ ▏                                                           ▕
+▏                          │                                                 ▕ ▏                                                           ▕
+▏                          ╭─────────────────────╮                           ▕ ▏                                                           ▕
+▏                          │ reverseList(head=4) │                           ▕ ▏                                                           ▕
+▏                          ╰─────────────────────╯                           ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏                                                                            ▕ ▏                                                           ▕
+▏ line 7: newHead = self.reverseList(head.next)                              ▕ ▏                                                           ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python · ~/leet/solutions/3sum.py · case 1 of 1                                                                     traced on this machine
+ space play/pause · ← → step · home end first/last · + - speed · r run again · esc back

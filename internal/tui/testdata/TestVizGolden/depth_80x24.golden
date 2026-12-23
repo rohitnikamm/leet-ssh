@@ -1,0 +1,24 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5           ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                 ◐ Attempted
+▁▁ Visualization ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ ⇤ ‹ ▶ › ⇥  ━━━━━━━━━━━━━━━━━●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  15/43  1×  ▕
+▏ Input  root = [3,9,20,null,null,15,7]                                        ▕
+▏                           Tree   5 nodes · depth 3                           ▕
+▏                                [ 3]                                          ▕
+▏                             ╭────┴────╮                                      ▕
+▏                           [ 9]      [20]                                     ▕
+▏                                                                              ▕
+▏                           root → 20                                          ▕
+▏                                                                              ▕
+▏                                                                              ▕
+▏ calls maxDepth(root=20)                                                      ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+▁▁ Your code ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ Python ▁▁
+▏   2      def maxDepth(self, root):                                           ▕
+▏ ▶ 3          if not root:                                                    ▕
+▏   4              return 0                                                    ▕
+▏   5          left = self.maxDepth(root.left)                                 ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python · ~/leet/solutions/3sum.py · case 1 of 1         traced on this machine
+ space play/pause · ← → step · home end first/last · + - speed · r run again …
