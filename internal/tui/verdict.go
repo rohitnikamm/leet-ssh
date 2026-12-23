@@ -45,7 +45,7 @@ const tickFrames = 14
 func newVerdictView(m *Model, kind leetcode.Kind) *verdictView {
 	v := &verdictView{m: m, kind: kind, judging: true, started: m.o.Now()}
 	mk := func() progress.Model {
-		from, to := m.st.Hex(cMedium), m.st.Hex(cEasy)
+		from, to := m.st.Hex(m.st.T.Medium), m.st.Hex(m.st.T.Easy)
 		return progress.New(
 			progress.WithGradient(from, to),
 			progress.WithoutPercentage(),
@@ -56,7 +56,7 @@ func newVerdictView(m *Model, kind leetcode.Kind) *verdictView {
 	v.rt, v.mem = mk(), mk()
 	v.rt.Empty, v.mem.Empty = '━', '━'
 	v.rt.Full, v.mem.Full = '━', '━'
-	v.rt.EmptyColor, v.mem.EmptyColor = m.st.Hex(cFaint), m.st.Hex(cFaint)
+	v.rt.EmptyColor, v.mem.EmptyColor = m.st.Hex(m.st.T.Faint), m.st.Hex(m.st.T.Faint)
 	v.vp = viewport.New(40, 10)
 	return v
 }
@@ -356,16 +356,16 @@ func (v *verdictView) view() string {
 		body = v.vp.View()
 		hint += st.Faint.Render(" · ") + st.Muted.Render(fmt.Sprintf("↑↓ scroll %3.0f%%", v.vp.ScrollPercent()*100))
 	}
-	border := cAccent
+	border := st.T.Accent
 	switch {
 	case v.judging:
-		border = cAccent
+		border = st.T.Accent
 	case ok && v.frame >= 6:
-		border = cEasy
+		border = st.T.Good
 	case ok:
-		border = cFaint
+		border = st.T.Faint
 	default:
-		border = cHard
+		border = st.T.Bad
 	}
 	return st.Card.BorderForeground(border).Padding(1, 2).Width(cw - 2).Render(body + "\n\n" + hint)
 }

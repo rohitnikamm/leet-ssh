@@ -44,11 +44,11 @@ type companyProblemsMsg struct {
 
 func newCompaniesView(m *Model) *companiesView {
 	c := &companiesView{m: m, probs: map[string][]leetcode.Problem{}, period: len(leetcode.Periods) - 1}
-	c.clist = list.New(nil, companyDelegate{m.st}, 40, 10)
+	c.clist = list.New(nil, companyDelegate{&m.st}, 40, 10)
 	styleList(m.st, &c.clist)
 	c.clist.SetStatusBarItemName("company", "companies")
-	c.plist = newProblemList(m.st, nil, 40, 10, true)
-	c.plist.SetDelegate(problemDelegate{st: m.st, showRate: true, showFreq: true})
+	c.plist = newProblemList(&m.st, nil, 40, 10, true)
+	c.plist.SetDelegate(problemDelegate{st: &m.st, showRate: true, showFreq: true})
 	c.tags = m.o.Backend.TagFilter("companies")
 	return c
 }

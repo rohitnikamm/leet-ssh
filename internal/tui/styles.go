@@ -4,23 +4,10 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
-// Palette: calm and warm. Each colour has a light- and a dark-background value.
-var (
-	cText    = lipgloss.AdaptiveColor{Light: "#3B3228", Dark: "#EAE0D3"}
-	cMuted   = lipgloss.AdaptiveColor{Light: "#857A6E", Dark: "#968A7C"}
-	cFaint   = lipgloss.AdaptiveColor{Light: "#C9BEB1", Dark: "#4F453C"}
-	cAccent  = lipgloss.AdaptiveColor{Light: "#B5651D", Dark: "#EBA866"}
-	cAccent2 = lipgloss.AdaptiveColor{Light: "#9C4A2E", Dark: "#F0C28A"}
-	cSelBg   = lipgloss.AdaptiveColor{Light: "#F2E6D6", Dark: "#382E27"}
-	cEasy    = lipgloss.AdaptiveColor{Light: "#3E7D4F", Dark: "#9CC59A"}
-	cMedium  = lipgloss.AdaptiveColor{Light: "#A06A12", Dark: "#E7BD62"}
-	cHard    = lipgloss.AdaptiveColor{Light: "#B1432F", Dark: "#E5826F"}
-	cOnPill  = lipgloss.AdaptiveColor{Light: "#FFF9F1", Dark: "#2A221C"}
-)
-
 // Styles are built from the session's renderer, so colours match the client's terminal.
 type Styles struct {
 	r *lipgloss.Renderer
+	T Theme
 
 	Text, Muted, Faint, Accent, Bold lipgloss.Style
 	Brand                            lipgloss.Style
@@ -40,10 +27,12 @@ type Styles struct {
 	Chip, ChipActive                 lipgloss.Style
 }
 
-// NewStyles makes the styles for a renderer.
-func NewStyles(r *lipgloss.Renderer) Styles {
+// NewStyles makes the styles for a renderer in a theme.
+func NewStyles(r *lipgloss.Renderer, t Theme) Styles {
 	ns := r.NewStyle
-	s := Styles{r: r}
+	s := Styles{r: r, T: t}
+	cText, cMuted, cFaint, cAccent, cAccent2 := t.Text, t.Muted, t.Faint, t.Accent, t.Accent2
+	cSelBg, cEasy, cMedium, cHard, cOnPill := t.Highlight, t.Easy, t.Medium, t.Hard, t.OnAccent
 	s.Text = ns().Foreground(cText)
 	s.Muted = ns().Foreground(cMuted)
 	s.Faint = ns().Foreground(cFaint)
@@ -53,7 +42,7 @@ func NewStyles(r *lipgloss.Renderer) Styles {
 	s.Tab = ns().Foreground(cMuted).Padding(0, 1)
 	s.TabActive = ns().Foreground(cAccent).Bold(true).Padding(0, 1).Underline(true)
 	s.Rule = ns().Foreground(cFaint)
-	s.Pane = ns().Border(lipgloss.RoundedBorder()).BorderForeground(cFaint).Padding(0, 1)
+	s.Pane = ns().Border(lipgloss.RoundedBorder()).BorderForeground(t.Border).Padding(0, 1)
 	s.PaneFocused = s.Pane.BorderForeground(cAccent)
 	s.Card = ns().Border(lipgloss.RoundedBorder()).BorderForeground(cAccent).Padding(1, 2)
 	s.Title = ns().Foreground(cText).Bold(true)
@@ -65,8 +54,8 @@ func NewStyles(r *lipgloss.Renderer) Styles {
 	s.Easy = ns().Foreground(cEasy)
 	s.Medium = ns().Foreground(cMedium)
 	s.Hard = ns().Foreground(cHard)
-	s.Good = ns().Foreground(cEasy).Bold(true)
-	s.Bad = ns().Foreground(cHard).Bold(true)
+	s.Good = ns().Foreground(t.Good).Bold(true)
+	s.Bad = ns().Foreground(t.Bad).Bold(true)
 	s.Warn = ns().Foreground(cMedium).Bold(true)
 	s.Flash = ns().Foreground(cAccent2)
 	s.FlashErr = ns().Foreground(cHard)
@@ -94,19 +83,25 @@ func (s Styles) Pill(d string) string {
 	var bg lipgloss.AdaptiveColor
 	switch d {
 	case "Easy":
-		bg = cEasy
+		bg = s.T.Easy
 	case "Medium":
-		bg = cMedium
+		bg = s.T.Medium
 	case "Hard":
-		bg = cHard
+		bg = s.T.Hard
 	default:
-		bg = cMuted
+		bg = s.T.Muted
 	}
-	return s.r.NewStyle().Foreground(cOnPill).Background(bg).Bold(true).Padding(0, 1).Render(d)
+	return s.r.NewStyle().Foreground(s.T.OnAccent).Background(bg).Bold(true).Padding(0, 1).Render(d)
 }
 
-// Dark reports whether the client's terminal has a dark background.
-func (s Styles) Dark() bool { return s.r.HasDarkBackground() }
+// Dark reports whether to use dark-background colours: the terminal's own
+// for leet's adaptive palette, the palette's for the others.
+func (s Styles) Dark() bool {
+	if s.T.Name == "leet" || s.T.Name == "" {
+		return s.r.HasDarkBackground()
+	}
+	return !s.T.Light
+}
 
 // Hex resolves an adaptive colour for this terminal.
 func (s Styles) Hex(c lipgloss.AdaptiveColor) string {

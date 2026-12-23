@@ -47,6 +47,9 @@ type Options struct {
 	CellW     int            // cell size in pixels (sixel)
 	CellH     int            //
 	Send      func(b []byte) // writes straight to the terminal (kitty images)
+
+	// Theme overrides config.toml's theme for this session (leet --theme).
+	Theme string
 }
 
 type tabID int
@@ -63,9 +66,12 @@ var tabNames = []string{"Home", "NeetCode 150", "Blind 75", "Companies", "All"}
 
 // Model is the root of the TUI.
 type Model struct {
-	o   Options
-	st  Styles
-	ctx context.Context
+	o  Options
+	st Styles
+
+	background string       // config.toml's background setting
+	themes     *themePicker // the , screen, when open
+	ctx        context.Context
 
 	w, h int
 	tab  tabID
@@ -107,11 +113,16 @@ func New(o Options) *Model {
 	if o.Renderer == nil {
 		o.Renderer = lipgloss.DefaultRenderer()
 	}
-	st := NewStyles(o.Renderer)
+	name, bg := o.Backend.ThemeSetting()
+	if o.Theme != "" {
+		name = o.Theme
+	}
+	theme, _ := LookupTheme(name)
+	st := NewStyles(o.Renderer, theme)
 	if o.Context == nil {
 		o.Context = context.Background()
 	}
-	m := &Model{o: o, st: st, ctx: o.Context, bySlug: map[string]leetcode.Problem{}, w: 80, h: 24}
+	m := &Model{o: o, st: st, ctx: o.Context, bySlug: map[string]leetcode.Problem{}, w: 80, h: 24, background: bg}
 	m.spin = spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(st.Accent))
 	m.help = newHelp(st)
 	m.curated[0] = newCuratedView(m, lists.NeetCode150())
@@ -384,6 +395,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		m.showHelp = false
 		return nil
 	}
+	if m.themes != nil {
+		return m.themeKey(msg)
+	}
 	if m.picker != nil {
 		cmd, done := m.picker.handleKey(msg)
 		if done {
@@ -401,6 +415,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		switch msg.String() {
 		case "?":
 			m.showHelp = true
+			return nil
+		case ",":
+			m.openThemes()
 			return nil
 		}
 	}
@@ -543,12 +560,20 @@ func (m *Model) View() string {
 		}
 		body = overlay(body, m.picker.view(), m.w, m.bodyHeight(), reset)
 	}
-	lines := strings.Split(header+"\n"+body+"\n"+m.footerView(), "\n")
-	if m.prob != nil && len(m.prob.imgs) > 0 {
-		if seq := m.imageOverlay(lines); seq != "" {
-			lines[len(lines)-1] += seq
+	if m.themes != nil && !m.showHelp {
+		reset := "\x1b[0m"
+		if m.o.Renderer.ColorProfile() == termenv.Ascii {
+			reset = ""
 		}
+		body = overlay(body, m.themesView(m.bodyHeight()), m.w, m.bodyHeight(), reset)
 	}
+	lines := strings.Split(header+"\n"+body+"\n"+m.footerView(), "\n")
+	var imgSeq string
+	if m.prob != nil && len(m.prob.imgs) > 0 && m.themes == nil {
+		imgSeq = m.imageOverlay(lines)
+	}
+	lines = m.paintBackground(lines)
+	lines[len(lines)-1] += imgSeq
 	return strings.Join(lines, "\n")
 }
 

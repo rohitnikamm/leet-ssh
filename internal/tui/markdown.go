@@ -86,25 +86,25 @@ func glamourStyle(st Styles) ansi.StyleConfig {
 	c.Document.Margin = up(0)
 	c.Document.BlockPrefix = ""
 	c.Document.BlockSuffix = ""
-	c.Document.Color = sp(st.Hex(cText))
-	c.Heading.Color = sp(st.Hex(cAccent))
+	c.Document.Color = sp(st.Hex(st.T.Text))
+	c.Heading.Color = sp(st.Hex(st.T.Accent))
 	c.H1.BackgroundColor = nil
-	c.H1.Color = sp(st.Hex(cAccent))
+	c.H1.Color = sp(st.Hex(st.T.Accent))
 	c.H1.Prefix = ""
 	c.H1.Suffix = ""
-	c.Strong.Color = sp(st.Hex(cAccent2))
+	c.Strong.Color = sp(st.Hex(st.T.Accent2))
 	c.Strong.Bold = bp(true)
-	c.Code.Color = sp(st.Hex(cAccent))
-	c.Code.BackgroundColor = sp(st.Hex(cSelBg))
+	c.Code.Color = sp(st.Hex(st.T.Code))
+	c.Code.BackgroundColor = sp(st.Hex(st.T.CodeBg))
 	c.Code.Prefix = ""
 	c.Code.Suffix = ""
 	c.CodeBlock.Margin = up(2)
 	c.CodeBlock.Chroma = nil
 	c.CodeBlock.Theme = ""
-	c.CodeBlock.Color = sp(st.Hex(cText))
-	c.Link.Color = sp(st.Hex(cMuted))
-	c.LinkText.Color = sp(st.Hex(cAccent))
-	c.HorizontalRule.Color = sp(st.Hex(cFaint))
+	c.CodeBlock.Color = sp(st.Hex(st.T.Text))
+	c.Link.Color = sp(st.Hex(st.T.Link))
+	c.LinkText.Color = sp(st.Hex(st.T.Accent))
+	c.HorizontalRule.Color = sp(st.Hex(st.T.Faint))
 	c.Item.BlockPrefix = "• "
 	return c
 }

@@ -80,6 +80,12 @@ type Config struct {
 	// Images is how problem diagrams are drawn: "auto" (ask the terminal),
 	// "kitty", "iterm2", "sixel", "blocks" or "off".
 	Images string `toml:"images"`
+
+	// Theme is the colour theme ("leet", "rose-pine", "tokyo-night", …).
+	Theme string `toml:"theme"`
+	// Background: "auto" (the terminal's own, unless the theme is light on a
+	// dark terminal or the other way round), "terminal", or "theme".
+	Background string `toml:"background"`
 }
 
 // Manual is the cookie_source value for hand-pasted cookies.
@@ -161,6 +167,14 @@ editor = ""
 # python3, cpp, java, golang, rust, javascript, typescript, ...).
 default_language = "python3"
 
+# Colours: leet, rose-pine, rose-pine-moon, rose-pine-dawn, tokyo-night,
+# tokyo-night-storm, catppuccin-mocha, catppuccin-latte, gruvbox-dark, nord,
+# kanagawa, everforest. Pick one live with , in leet.
+theme = "leet"
+# background: "auto", "terminal" (your terminal's own, see-through like a
+# transparent nvim) or "theme" (paint the theme's base colour).
+background = "auto"
+
 # How diagrams in problem statements are drawn. "auto" asks the terminal:
 # Ghostty and kitty get the kitty graphics protocol, iTerm2 and WezTerm inline
 # images, sixel terminals sixel, everything else (Terminal.app included)
@@ -202,6 +216,19 @@ func Parse(data []byte) (Config, error) {
 // SetCookies writes new cookie values into config.toml, keeping everything
 // else in the file (comments included), and leaves it mode 0600.
 func SetCookies(p Paths, session, csrf string) error {
+	err := SetValues(p, []string{"leetcode_session", "csrftoken"}, map[string]string{"leetcode_session": session, "csrftoken": csrf})
+	if errors.Is(err, errWouldNotParse) {
+		// Not the TOML error itself: it quotes the line, which may hold a cookie.
+		return errors.New("config.toml would not parse with the new cookies in it; left it as it was")
+	}
+	return err
+}
+
+var errWouldNotParse = errors.New("config.toml would not parse with the new values in it; left it as it was")
+
+// SetValues sets top-level string keys in config.toml, in place (comments
+// and other lines stay), adding missing ones in the order of keys.
+func SetValues(p Paths, keys []string, set map[string]string) error {
 	if _, err := Load(p); err != nil {
 		return err
 	}
@@ -210,7 +237,6 @@ func SetCookies(p Paths, session, csrf string) error {
 		return err
 	}
 	lines := strings.Split(string(data), "\n")
-	set := map[string]string{"leetcode_session": session, "csrftoken": csrf}
 	done := map[string]bool{}
 	for i, l := range lines {
 		k, _, ok := strings.Cut(strings.TrimSpace(l), "=")
@@ -221,7 +247,7 @@ func SetCookies(p Paths, session, csrf string) error {
 		}
 	}
 	var extra []string
-	for _, k := range []string{"leetcode_session", "csrftoken"} {
+	for _, k := range keys {
 		if !done[k] {
 			extra = append(extra, k+" = "+tomlString(set[k]))
 		}
@@ -237,8 +263,7 @@ func SetCookies(p Paths, session, csrf string) error {
 		}
 	}
 	if _, err := Parse([]byte(out)); err != nil {
-		// Not err itself: a TOML error quotes the line, which may hold a cookie.
-		return errors.New("config.toml would not parse with the new cookies in it; left it as it was")
+		return errWouldNotParse
 	}
 	tmp, err := os.CreateTemp(p.ConfigDir, ".config-*.toml")
 	if err != nil {

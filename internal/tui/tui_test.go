@@ -44,14 +44,16 @@ type fakeBackend struct {
 	inputs   map[string]string
 	company  []leetcode.Problem
 
-	tags      map[string][]string
-	imgs      []*images.Image // what Images returns
-	opened    []string        // OpenFile calls
-	editor    string          // the editor command; "" is true(1)
-	source    string          // SignInSource: "Chrome", or "" for hand-pasted cookies
-	refreshOn bool            // Run reports a sign-in refresh
-	mu        sync.Mutex
-	event     app.SignInEvent
+	tags       map[string][]string
+	imgs       []*images.Image // what Images returns
+	opened     []string        // OpenFile calls
+	editor     string          // the editor command; "" is true(1)
+	theme, bg  string
+	themeSaves int
+	source     string // SignInSource: "Chrome", or "" for hand-pasted cookies
+	refreshOn  bool   // Run reports a sign-in refresh
+	mu         sync.Mutex
+	event      app.SignInEvent
 }
 
 func loadQuestion(t *testing.T, slug string) *leetcode.Question {
@@ -113,6 +115,12 @@ func (f *fakeBackend) Images(_ context.Context, refs []images.Ref) []*images.Ima
 func (f *fakeBackend) OpenFile(p string) error { f.opened = append(f.opened, p); return nil }
 
 func (f *fakeBackend) TagFilter(list string) []string { return f.tags[list] }
+func (f *fakeBackend) ThemeSetting() (string, string) { return f.theme, f.bg }
+func (f *fakeBackend) SetTheme(t, bg string) error {
+	f.theme, f.bg = t, bg
+	f.themeSaves++
+	return nil
+}
 func (f *fakeBackend) SetTagFilter(list string, tags []string) {
 	if len(tags) == 0 {
 		delete(f.tags, list)

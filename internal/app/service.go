@@ -60,6 +60,11 @@ type Backend interface {
 	// OpenFile opens a file on the Mac with its default app (Preview for images).
 	OpenFile(path string) error
 
+	// ThemeSetting is config.toml's theme and background.
+	ThemeSetting() (theme, background string)
+	// SetTheme saves them to config.toml.
+	SetTheme(theme, background string) error
+
 	// SignInSource is the browser the cookies come from ("Chrome"), or ""
 	// when they are pasted by hand.
 	SignInSource() string
@@ -352,6 +357,17 @@ func (s *Service) OpenFile(path string) error {
 		return s.Open(path)
 	}
 	return exec.Command("/usr/bin/open", path).Run()
+}
+
+// ThemeSetting reads theme and background from config.toml.
+func (s *Service) ThemeSetting() (string, string) {
+	c := s.Config()
+	return c.Theme, c.Background
+}
+
+// SetTheme writes theme and background to config.toml.
+func (s *Service) SetTheme(theme, background string) error {
+	return config.SetValues(s.Paths, []string{"theme", "background"}, map[string]string{"theme": theme, "background": background})
 }
 
 // SolutionPath is ~/leet/solutions/<slug>.<ext>.

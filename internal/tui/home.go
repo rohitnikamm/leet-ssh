@@ -273,15 +273,6 @@ func indent(s string, n int) string {
 	return strings.Join(lines, "\n")
 }
 
-// activity colours, from no submissions to many.
-var heat = []lipgloss.AdaptiveColor{
-	cFaint,
-	{Light: "#E9C9A3", Dark: "#6B4B2E"},
-	{Light: "#D9A066", Dark: "#9C6A3A"},
-	{Light: "#C27A35", Dark: "#D08C4C"},
-	{Light: "#9C5A1E", Dark: "#F0B474"},
-}
-
 func heatLevel(n int) int {
 	switch {
 	case n <= 0:
@@ -305,8 +296,8 @@ func (h *homeView) activityView(m *Model, p *leetcode.Progress, w int) string {
 	// Start on the Monday weeks-1 weeks ago.
 	offset := (int(today.Weekday()) + 6) % 7
 	start := today.AddDate(0, 0, -offset-7*(weeks-1))
-	cells := make([]lipgloss.Style, len(heat))
-	for i, c := range heat {
+	cells := make([]lipgloss.Style, len(st.T.Heat))
+	for i, c := range st.T.Heat {
 		cells[i] = st.r.NewStyle().Foreground(c)
 	}
 	days := []string{"Mon", "   ", "Wed", "   ", "Fri", "   ", "Sun"}

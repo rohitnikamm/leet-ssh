@@ -31,7 +31,7 @@ const tagSep = "\x1f"
 //
 //	▌ ✓   15  3Sum                                   Medium  40%
 type problemDelegate struct {
-	st       Styles
+	st       *Styles // the model's, so a theme change shows at once
 	showRate bool
 	showFreq bool
 }
@@ -45,7 +45,7 @@ func (d problemDelegate) Render(w io.Writer, m list.Model, index int, item list.
 	if !ok {
 		return
 	}
-	fmt.Fprint(w, problemRow(d.st, it.p, m.Width(), index == m.Index(), d.showRate && m.Width() >= 70, d.showFreq))
+	fmt.Fprint(w, problemRow(*d.st, it.p, m.Width(), index == m.Index(), d.showRate && m.Width() >= 70, d.showFreq))
 }
 
 func statusIcon(st Styles, status string) string {
@@ -97,10 +97,10 @@ func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, sh
 }
 
 // newProblemList makes a bubbles list of problems with leet's keys and look.
-func newProblemList(st Styles, items []list.Item, w, h int, showRate bool) list.Model {
+func newProblemList(st *Styles, items []list.Item, w, h int, showRate bool) list.Model {
 	d := problemDelegate{st: st, showRate: showRate}
 	l := list.New(items, d, w, h)
-	styleList(st, &l)
+	styleList(*st, &l)
 	return l
 }
 
@@ -273,7 +273,7 @@ type companyItem struct{ c leetcode.Company }
 
 func (i companyItem) FilterValue() string { return i.c.Name }
 
-type companyDelegate struct{ st Styles }
+type companyDelegate struct{ st *Styles }
 
 func (d companyDelegate) Height() int                         { return 1 }
 func (d companyDelegate) Spacing() int                        { return 0 }

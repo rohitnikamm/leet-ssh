@@ -29,7 +29,7 @@ type curatedView struct {
 
 func newCuratedView(m *Model, l lists.List) *curatedView {
 	c := &curatedView{m: m, list: l}
-	c.plist = newProblemList(m.st, nil, 40, 10, true)
+	c.plist = newProblemList(&m.st, nil, 40, 10, true)
 	c.tags = m.o.Backend.TagFilter(c.key())
 	c.rebuild()
 	return c

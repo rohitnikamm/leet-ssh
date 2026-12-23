@@ -395,7 +395,7 @@ func (p *problemView) openLangs() {
 	d.SetSpacing(0)
 	st := p.m.st
 	d.Styles.NormalTitle = st.Text.PaddingLeft(2)
-	d.Styles.SelectedTitle = st.Accent.Bold(true).Border(lipgloss.ThickBorder(), false, false, false, true).BorderForeground(cAccent).PaddingLeft(1)
+	d.Styles.SelectedTitle = st.Accent.Bold(true).Border(lipgloss.ThickBorder(), false, false, false, true).BorderForeground(st.T.Accent).PaddingLeft(1)
 	d.Styles.DimmedTitle = st.Muted.PaddingLeft(2)
 	d.Styles.FilterMatch = st.r.NewStyle().Underline(true)
 	p.langs = list.New(items, d, 30, min(p.h-6, 14))
@@ -418,7 +418,7 @@ func (p *problemView) openInput() {
 	ta.SetHeight(max(min(p.h-9, 14), 3))
 	fs, bs := textarea.DefaultStyles()
 	fs.Base = st.r.NewStyle()
-	fs.CursorLine = st.r.NewStyle().Background(cSelBg)
+	fs.CursorLine = st.r.NewStyle().Background(st.T.Highlight)
 	fs.LineNumber = st.Faint
 	fs.CursorLineNumber = st.Accent
 	fs.Text = st.Text

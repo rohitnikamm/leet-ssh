@@ -352,7 +352,7 @@ func (p *problemView) splitBody(content string) string {
 	border := func(f focusPane) lipgloss.Style {
 		b := st.Pane
 		if s.focus == f {
-			b = b.BorderForeground(cAccent)
+			b = b.BorderForeground(st.T.Accent)
 		}
 		return b
 	}

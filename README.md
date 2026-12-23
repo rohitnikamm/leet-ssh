@@ -154,6 +154,7 @@ Tabs: **1** Home · **2** NeetCode 150 · **3** Blind 75 · **4** Companies · *
 | `s`            | problem        | submit                                                     |
 | `l`            | problem        | pick the language (remembered per problem)                 |
 | `o`            | problem        | open the statement's images in Preview (a list if several); with none, show the leetcode.com link |
+| `,`            | anywhere       | pick a colour theme (live preview; `enter` keeps it)       |
 | `?`            | anywhere       | all keys                                                   |
 | `q`            | anywhere       | back; quits from Home                                      |
 | `ctrl+c`       | anywhere       | quit                                                       |
@@ -169,6 +170,17 @@ Blind 75 the filter applies to the open pattern, and patterns with no match are 
 `#hash`, `#two-pointers`, `#dp #bit`. Short names: `#dfs` `#bfs` `#dp` `#bst` `#ll` (linked list), `#uf`
 (union find), `#bit` (bit manipulation). `/` on Home or `ctrl+f` anywhere jumps to All with the search
 open over every problem (it clears All's filters first).
+
+**Themes.** `,` opens the theme list; moving through it recolours the whole screen at once, `enter`
+keeps the theme (saved as `theme = "…"` in config.toml, so `ssh leet` uses it next time), `esc` goes
+back. Built in: leet (warm, the default), Rosé Pine (`rose-pine`, `rose-pine-moon`, `rose-pine-dawn`),
+Tokyo Night (`tokyo-night`, `tokyo-night-storm`), Catppuccin (`catppuccin-mocha`, `catppuccin-latte`),
+`gruvbox-dark`, `nord`, `kanagawa` and `everforest`, each from its published palette, with Easy, Medium
+and Hard on the palette's green, yellow and red. The background is your terminal's own (see-through,
+like a transparent Neovim); `b` in the list or `background = "theme"` in config.toml paints the
+theme's base colour instead, and on `auto` (the default) leet paints it only when a light theme meets
+a dark terminal or the other way round. `leet --theme NAME` tries one for a single local run.
+Terminals without 24-bit colour get the nearest of the 256 colours.
 
 **Images.** Tree, graph and grid diagrams in a statement are drawn where they are in the text, as
 wide as the pane allows and at most about 60% of its height. How depends on the terminal, which leet

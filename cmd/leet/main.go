@@ -14,6 +14,7 @@ import (
 	"os/signal"
 	"os/user"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -30,7 +31,7 @@ import (
 
 const usage = `leet: LeetCode in your terminal, over SSH.
 
-  leet             run the TUI here
+  leet             run the TUI here (--theme NAME for this run; , in leet picks one)
   leet serve       run the SSH server (then: ssh leet)
   leet signin      sign in to LeetCode with Chrome's cookies
                    (--profile "Profile 1" to pick a Chrome profile)
@@ -50,13 +51,17 @@ func run(args []string) error {
 	if err != nil {
 		return err
 	}
+	theme, args, err := themeFlag(args)
+	if err != nil {
+		return err
+	}
 	cmd := ""
 	if len(args) > 0 {
 		cmd = args[0]
 	}
 	switch cmd {
 	case "":
-		return runLocal(paths)
+		return runLocal(paths, theme)
 	case "serve":
 		return serve(paths)
 	case "signin":
@@ -71,14 +76,40 @@ func run(args []string) error {
 	return fmt.Errorf("unknown command %q", cmd)
 }
 
-func runLocal(paths config.Paths) error {
+// themeFlag takes --theme NAME (or --theme=NAME) out of args.
+func themeFlag(args []string) (string, []string, error) {
+	var out []string
+	theme := ""
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		switch {
+		case a == "--theme" || a == "-theme":
+			if i+1 >= len(args) {
+				return "", nil, fmt.Errorf("--theme needs a name: %s", strings.Join(tui.ThemeNames(), ", "))
+			}
+			theme = args[i+1]
+			i++
+		case strings.HasPrefix(a, "--theme="):
+			theme = strings.TrimPrefix(a, "--theme=")
+		default:
+			out = append(out, a)
+			continue
+		}
+		if _, ok := tui.LookupTheme(theme); !ok {
+			return "", nil, fmt.Errorf("no theme %q; there are: %s", theme, strings.Join(tui.ThemeNames(), ", "))
+		}
+	}
+	return theme, out, nil
+}
+
+func runLocal(paths config.Paths, theme string) error {
 	svc, err := app.NewService(paths)
 	if err != nil {
 		return err
 	}
 	img := images.Detect(svc.Config().Images, os.Getenv("TERM"), os.Environ(), nil)
 	out := tui.NewSyncOutput(os.Stdout)
-	m := tui.New(tui.Options{Backend: svc, Images: img.Protocol, TrueColor: img.TrueColor, Send: out.Send})
+	m := tui.New(tui.Options{Backend: svc, Images: img.Protocol, TrueColor: img.TrueColor, Send: out.Send, Theme: theme})
 	_, err = tea.NewProgram(m, tea.WithAltScreen(), tea.WithOutput(out)).Run()
 	return err
 }
