@@ -24,6 +24,7 @@ import (
 	"github.com/charmbracelet/wish/logging"
 	"github.com/muesli/termenv"
 	gossh "golang.org/x/crypto/ssh"
+	"golang.org/x/term"
 
 	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/config"
@@ -142,7 +143,7 @@ func New(p config.Paths, svc *app.Service, addr string) (*Server, error) {
 		ssh.AllocatePty(),
 		wish.WithIdleTimeout(12*time.Hour),
 		wish.WithMiddleware(
-			bubbletea.MiddlewareWithProgramHandler(s.programHandler, termenv.Ascii),
+			s.teaMiddleware,
 			activeterm.Middleware(),
 			s.commandMiddleware, // runs before activeterm: commands need no terminal
 			logging.Middleware(),
@@ -244,5 +245,83 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 			return nil
 		}
 		return err
+	}
+}
+
+// teaMiddleware runs the TUI for a session and keeps it told the window size.
+//
+// It replaces wish's bubbletea middleware, which reads window changes from
+// the same channel as the ssh library's own pty-resizing goroutine. Each
+// change went to one reader or the other, so about half of all resizes never
+// reached the TUI and the screen was drawn at a stale width: lines wrapped,
+// and kitty images came out in stripes.
+//
+// Here every change this goroutine receives resizes the pty and goes to the
+// TUI; a short poll of the pty's size catches the ones the library took.
+func (s *Server) teaMiddleware(next ssh.Handler) ssh.Handler {
+	return func(sess ssh.Session) {
+		program := s.programHandler(sess)
+		if program == nil {
+			next(sess)
+			return
+		}
+		pty, winch, ok := sess.Pty()
+		if !ok {
+			wish.Fatalln(sess, "no active terminal, skipping")
+			return
+		}
+		ctx, cancel := context.WithCancel(sess.Context())
+		go watchWindow(ctx, program, pty, winch, sess.EmulatedPty())
+		if _, err := program.Run(); err != nil {
+			log.Error("app exit with error", "error", err)
+		}
+		program.Kill()
+		cancel()
+		next(sess)
+	}
+}
+
+// sizeSender is the part of *tea.Program watchWindow needs.
+type sizeSender interface {
+	Send(tea.Msg)
+	Quit()
+}
+
+// watchWindow sends the TUI the window size whenever it changes, until ctx ends.
+func watchWindow(ctx context.Context, p sizeSender, pty ssh.Pty, winch <-chan ssh.Window, emulated bool) {
+	last := ssh.Window{}
+	send := func(w, h int) {
+		if w <= 0 || h <= 0 || (w == last.Width && h == last.Height) {
+			return
+		}
+		last.Width, last.Height = w, h
+		p.Send(tea.WindowSizeMsg{Width: w, Height: h})
+	}
+	real := pty.Slave != nil && !emulated
+	var tick <-chan time.Time
+	if real {
+		t := time.NewTicker(250 * time.Millisecond)
+		defer t.Stop()
+		tick = t.C
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			p.Quit()
+			return
+		case w, ok := <-winch:
+			if !ok {
+				winch = nil
+				continue
+			}
+			if real {
+				_ = pty.Resize(w.Width, w.Height)
+			}
+			send(w.Width, w.Height)
+		case <-tick:
+			if w, h, err := term.GetSize(int(pty.Slave.Fd())); err == nil {
+				send(w, h)
+			}
+		}
 	}
 }
