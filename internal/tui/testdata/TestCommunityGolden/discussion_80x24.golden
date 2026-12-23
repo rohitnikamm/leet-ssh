@@ -1,0 +1,24 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5           ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                 ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions  ·  Discussion            H S D ctrl+← → ▕
+▏  Discussion · 3 comments  O top                                              ▕
+▏                                                                              ▕
+▏ ▌ ▲ 312   barbara · May 2021 · 2 replies                                     ▕
+▏     The trick is that sorting makes duplicates [;1madjacent[0m, so skipping         ▕
+▏     them is one comparison.                                                  ▕
+▏                                                                              ▕
+▏   ▲ 18    ken · Feb 2024                                                     ▕
+▏     Is there a way to do this in O(n)?                                       ▕
+▏                                                                              ▕
+▏     I tried a hash map of pairs and it was slower.                           ▕
+▏                                                                              ▕
+▏   ▲ 0     [deleted] · Nov 2025                                               ▕
+▏     deleted                                                                  ▕
+▏                                                                              ▕
+▏                                                                              ▕
+▏                                                                              ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                 100%
+ ↑↓ move · enter replies · O top / newest · ctrl+← → tabs · esc description

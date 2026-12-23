@@ -25,10 +25,11 @@ const (
 	tabDesc stmtTab = iota
 	tabHints
 	tabSols
+	tabDisc
 	nStmtTabs
 )
 
-var stmtTabNames = [nStmtTabs]string{"Description", "Hints", "Solutions"}
+var stmtTabNames = [nStmtTabs]string{"Description", "Hints", "Solutions", "Discussion"}
 
 type hintItem struct{ title, text string }
 
@@ -59,6 +60,11 @@ type sideState struct {
 	itemTop  int  // the focused item's first line and height, to keep it in view
 	itemLen  int
 
+	cs     community   // the community's solutions
+	post   *postView   // a community solution open, full pane
+	disc   discussion  // the discussion
+	thread *threadView // a comment open with its replies
+
 	hits hits     // the open tab's clickable lines, in the viewport's content
 	tabX [][2]int // where each tab's name sits on the tab row
 }
@@ -84,6 +90,9 @@ type videoTitleMsg struct{ slug, title string }
 func (p *problemView) tabKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	s := &p.side
 	k := msg.String()
+	if s.cs.searching {
+		return p.searchKey(msg), true
+	}
 	if s.confirm {
 		s.confirm = false
 		if k == "y" || k == "enter" {
@@ -97,6 +106,8 @@ func (p *problemView) tabKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return p.switchTab(toggle(s.tab, tabHints)), true
 	case "S":
 		return p.switchTab(toggle(s.tab, tabSols)), true
+	case "D":
+		return p.switchTab(toggle(s.tab, tabDisc)), true
 	case "ctrl+right", "alt+right":
 		return p.switchTab((s.tab + 1) % nStmtTabs), true
 	case "ctrl+left", "alt+left":
@@ -115,6 +126,8 @@ func (p *problemView) tabKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		}
 	case tabSols:
 		return p.solsKey(k)
+	case tabDisc:
+		return p.discKey(k)
 	}
 	return nil, false
 }
@@ -152,7 +165,9 @@ func (p *problemView) switchTab(t stmtTab) tea.Cmd {
 		cmd = p.loadHints()
 	case tabSols:
 		p.helped = true
-		cmd = p.loadNeetCode(false)
+		cmd = tea.Batch(p.loadNeetCode(false), p.loadSolutions(false))
+	case tabDisc:
+		cmd = p.loadDiscussion(false)
 	}
 	p.render()
 	p.vp.SetYOffset(s.offsets[t])
@@ -283,7 +298,7 @@ func (p *problemView) tabRow(w int) string {
 			parts = append(parts, st.Muted.Render(label))
 		}
 	}
-	keys := st.Faint.Render("H S ctrl+← →")
+	keys := st.Faint.Render("H S D ctrl+← →")
 	sep := "  ·  "
 	row := strings.Join(parts, st.Faint.Render(sep))
 	if lipgloss.Width(row)+lipgloss.Width(keys)+2 <= w {
@@ -309,10 +324,18 @@ func (p *problemView) renderTab(w int) string {
 	case tabHints:
 		return p.hintsContent(w)
 	case tabSols:
-		if p.side.reading {
+		switch {
+		case p.side.post != nil:
+			return p.postReader(w)
+		case p.side.reading:
 			return p.neetReader(w)
 		}
 		return p.solsList(w)
+	case tabDisc:
+		if p.side.thread != nil {
+			return p.threadView(w)
+		}
+		return p.discList(w)
 	}
 	return ""
 }
@@ -368,22 +391,30 @@ func (p *problemView) hintsContent(w int) string {
 // ---- Solutions ----------------------------------------------------------------
 
 // solItem is one focusable entry of the Solutions list.
-type solItem int
+type solItem struct {
+	kind int
+	i    int // the community post, for itemPost
+}
 
 const (
-	itemWriteup solItem = iota // NeetCode's write-up and code
-	itemVideo                  // NeetCode's video
+	itemWriteup = iota // NeetCode's write-up and code
+	itemVideo          // NeetCode's video
+	itemPost           // a community solution
 )
 
-// solItems lists what the Solutions tab offers, in order.
+// solItems lists what the Solutions tab offers, in order: NeetCode's
+// first, then the community's as loaded.
 func (p *problemView) solItems() []solItem {
 	nc := p.side.nc
 	var items []solItem
 	if nc.Has() {
-		items = append(items, itemWriteup)
+		items = append(items, solItem{kind: itemWriteup})
 	}
 	if p.hasVideo() {
-		items = append(items, itemVideo)
+		items = append(items, solItem{kind: itemVideo})
+	}
+	for i := range p.side.cs.posts {
+		items = append(items, solItem{kind: itemPost, i: i})
 	}
 	return items
 }
@@ -396,6 +427,9 @@ func (p *problemView) hasVideo() bool {
 func (p *problemView) solsKey(k string) (tea.Cmd, bool) {
 	s := &p.side
 	items := p.solItems()
+	if s.post != nil {
+		return p.postKey(k)
+	}
 	if s.reading {
 		switch k {
 		case "esc", "q":
@@ -423,9 +457,19 @@ func (p *problemView) solsKey(k string) (tea.Cmd, bool) {
 			}
 			p.render()
 			p.showSelected()
-			return nil, true
+			return p.moreSolutions(), true
 		case "enter":
 			return p.openItem(s.cur), true
+		case "/":
+			s.cs.searching = true
+			s.cs.typed = s.cs.query
+			p.render()
+			p.showHead()
+			return nil, true
+		case "O":
+			return p.solutionsOrder(), true
+		case "t":
+			return p.solutionsLangs(), true
 		}
 	}
 	switch k {
@@ -449,7 +493,7 @@ func (p *problemView) openItem(i int) tea.Cmd {
 		return nil
 	}
 	s.cur = i
-	switch items[i] {
+	switch items[i].kind {
 	case itemWriteup:
 		s.reading = true
 		p.render()
@@ -457,6 +501,8 @@ func (p *problemView) openItem(i int) tea.Cmd {
 	case itemVideo:
 		p.render()
 		return p.watch(false)
+	case itemPost:
+		return p.openPost(items[i].i)
 	}
 	return nil
 }
@@ -564,20 +610,30 @@ func (p *problemView) solsList(w int) string {
 	items := p.solItems()
 	switch {
 	case s.ncLoading && s.nc == nil:
-		return strings.Join(append(out, "", p.stateLine("loading", "Fetching NeetCode's solution…")), "\n")
+		out = append(out, "", p.stateLine("loading", "Fetching NeetCode's solution…"), "")
 	case s.ncErr != nil && s.nc == nil:
-		return strings.Join(append(out, "", p.stateLine("error", "Could not reach NeetCode's repository: "+s.ncErr.Error()), p.stateLine("", "R tries again")), "\n")
-	case len(items) == 0:
-		return strings.Join(append(out, "", p.stateLine("", "No NeetCode solution for this one.")), "\n")
+		out = append(out, "", p.stateLine("error", "Could not reach NeetCode's repository: "+s.ncErr.Error()), p.stateLine("", "R tries again"), "")
+	case !s.nc.Has() && !p.hasVideo():
+		out = append(out, "", p.stateLine("", "No NeetCode solution for this one."), "")
 	}
-	s.cur = min(s.cur, len(items)-1)
+	s.cur = min(s.cur, max(len(items)-1, 0))
+	credited := false
 	for i, it := range items {
 		var card []string
-		switch it {
+		if it.kind == itemPost && !credited {
+			if s.nc.Has() || p.hasVideo() {
+				out = append(out, p.attributionLine(w))
+			}
+			out = append(out, p.communityHead(w, len(out))...)
+			credited = true
+		}
+		switch it.kind {
 		case itemWriteup:
 			card = p.writeupCard(w, s.cur == i)
 		case itemVideo:
 			card = p.videoCard(w, s.cur == i)
+		case itemPost:
+			card = p.postRow(w, it.i, s.cur == i)
 		}
 		if s.cur == i {
 			s.itemTop, s.itemLen = len(out), len(card)
@@ -586,7 +642,19 @@ func (p *problemView) solsList(w int) string {
 		s.hits.click(0, len(out), w, len(card), func() tea.Cmd { return p.openItem(i) })
 		out = append(out, card...)
 	}
-	return strings.Join(append(out, " "+p.m.st.Faint.Render(neetcode.Attribution)), "\n")
+	if !credited {
+		if s.nc.Has() || p.hasVideo() {
+			out = append(out, p.attributionLine(w))
+		}
+		out = append(out, p.communityHead(w, len(out))...)
+	}
+	out = append(out, p.communityTail(w)...)
+	return strings.Join(out, "\n")
+}
+
+// attributionLine credits NeetCode under its cards.
+func (p *problemView) attributionLine(w int) string {
+	return " " + p.m.st.Faint.Render(ansi.Truncate(neetcode.Attribution, w-1, "…"))
 }
 
 func (p *problemView) confirmBar(w int) string {
@@ -889,7 +957,9 @@ func (p *problemView) refreshSide() tea.Cmd {
 		s.hintsLoaded = false
 		return p.loadHints()
 	case tabSols:
-		return p.loadNeetCode(true)
+		return tea.Batch(p.loadNeetCode(true), p.loadSolutions(true))
+	case tabDisc:
+		return p.loadDiscussion(true)
 	}
 	return nil
 }

@@ -129,6 +129,14 @@ type Backend interface {
 
 	// NeetCodeSolution, NeetCodeHints, VideoTitle, HasMPV, OpenVideo and
 	// ReplaceSolution are in neetcode.go.
+	// CommunitySolutions is a page of the community's solutions (15 a
+	// page from skip), cached; Solution is one in full.
+	CommunitySolutions(ctx context.Context, slug, order, query, lang string, skip int, force bool) (leetcode.SolutionsPage, error)
+	CommunitySolution(ctx context.Context, topicID string) (leetcode.Post, string, error)
+	// Discussion is page pageNo of a problem's comments (20 a page);
+	// Replies a comment's replies.
+	Discussion(ctx context.Context, slug, order string, pageNo int, force bool) (leetcode.Discussion, error)
+	Replies(ctx context.Context, commentID int) ([]leetcode.Comment, error)
 	NeetCodeSolution(ctx context.Context, slug, lang string, force bool) (*neetcode.Solution, error)
 	NeetCodeHints(ctx context.Context, slug string) ([]neetcode.Hint, error)
 	VideoTitle(ctx context.Context, id string) string
@@ -166,6 +174,8 @@ type Service struct {
 	imgs         *images.Store
 	deckOnce     sync.Once
 	deck         *review.Deck
+
+	slowUntil time.Time // LeetCode asked for fewer community requests until then
 
 	refreshMu sync.Mutex // one browser read at a time
 	lastRead  time.Time

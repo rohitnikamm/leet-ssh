@@ -112,7 +112,7 @@ func (p *problemView) busy() bool {
 }
 
 func (p *problemView) typing() bool {
-	return p.modal == modalInput || (p.modal == modalLang && p.langs.SettingFilter())
+	return p.modal == modalInput || (p.modal == modalLang && p.langs.SettingFilter()) || p.side.cs.searching
 }
 
 func (p *problemView) resize(w, h int) {
@@ -146,6 +146,14 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 		return p.vizUpdate(msg)
 	case hintsMsg, ncMsg, thumbMsg, videoTitleMsg:
 		return p.sideUpdate(msg)
+	case solutionsMsg, postMsg, discMsg, repliesMsg:
+		p.communityUpdate(msg)
+		if p.q != nil {
+			y := p.vp.YOffset
+			p.render()
+			p.vp.SetYOffset(y)
+		}
+		return nil
 	}
 	switch msg := msg.(type) {
 	case questionMsg:
@@ -311,7 +319,7 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 					p.m.o.Backend.SetLang(p.slug, it.slug)
 					p.modal = modalNone
 					path := p.m.o.Backend.DisplayPath(p.m.o.Backend.SolutionPath(p.slug, it.slug))
-					flash := tea.Batch(p.m.setFlash("Language: "+it.name+" · "+path, false), p.prefill())
+					flash := tea.Batch(p.m.setFlash("Language: "+it.name+" · "+path, false), p.prefill(), p.langChanged())
 					if p.split != nil && p.split.pane != nil {
 						// The editor has the old language's file: save it, open the new one.
 						shown := p.splitShown()

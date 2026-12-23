@@ -115,9 +115,14 @@ func TestSideTabKeys(t *testing.T) {
 		t.Fatalf("ctrl+→ twice is Solutions, which counts as help (tab %d)", p.side.tab)
 	}
 	pressKey(m, tea.KeyCtrlRight)
+	if p.side.tab != tabDisc {
+		t.Fatal("ctrl+→ then Discussion")
+	}
+	pressKey(m, tea.KeyCtrlRight)
 	if p.side.tab != tabDesc {
 		t.Fatal("ctrl+→ wraps")
 	}
+	pressKey(m, tea.KeyCtrlLeft)
 	pressKey(m, tea.KeyCtrlLeft)
 	if p.side.tab != tabSols {
 		t.Fatal("ctrl+← wraps back")

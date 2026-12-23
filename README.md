@@ -161,13 +161,17 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `i`            | problem        | edit the custom input (`esc` saves, `ctrl+r` resets)       |
 | `ctrl+t`       | custom input   | a heap problem's array as a tree, and back                 |
 | `v`            | problem, split | visualize your code (Python) on the test cases             |
-| `H` / `S`      | problem, split | the Hints / Solutions tab over the statement (again: back) |
+| `H` `S` `D`    | problem, split | the Hints / Solutions / Discussion tab over the statement (again: back) |
 | `ctrl+←` `→`   | problem, split | the previous / next statement tab                          |
 | `space`        | Hints          | show the next hint                                         |
 | `enter`        | Solutions      | read NeetCode's write-up, or play the focused video        |
 | `← →`          | a write-up     | the previous / next approach                               |
 | `y`            | Solutions      | copy NeetCode's solution into your file (asks first over your code) |
 | `w` / `W`      | Solutions      | watch NeetCode's video in the browser / in a small mpv window |
+| `/`            | Solutions      | search the community's solutions (`enter` searches, `esc` cancels) |
+| `O`            | Solutions, Discussion | most votes / newest first                           |
+| `t`            | Solutions      | the community's solutions in your language / in every language |
+| `enter`        | Discussion     | a comment with its replies (`esc` back)                    |
 | `s`            | problem        | submit                                                     |
 | `l`            | problem        | pick the language (remembered per problem)                 |
 | `o`            | problem        | open the statement's images in Preview (a list if several); with none, show the leetcode.com link |
@@ -208,8 +212,8 @@ state per step. Your code runs on the machine leet runs on (macOS: in a sandbox 
 and no writes outside a temporary folder) and is never sent anywhere. It needs Python 3
 (Homebrew's, or set `LEET_PYTHON`); other languages aren't traced yet.
 
-**Hints and solutions.** A problem's statement pane has tabs: Description · Hints · Solutions
-(`H`, `S`, or `ctrl+←` `→`; `esc` comes back). Hints show one at a time, `space` for the next, so
+**Hints and solutions.** A problem's statement pane has tabs: Description · Hints · Solutions ·
+Discussion (`H`, `S`, `D`, or `ctrl+←` `→`; `esc` comes back). Hints show one at a time, `space` for the next, so
 they never spoil more than you ask for: NeetCode's when it has them, else LeetCode's own. Solutions
 pins NeetCode's write-up first, marked "NeetCode · recommended": its pattern, every approach from
 brute force to the best with its time and space, and `enter` reads them one approach at a time
@@ -224,10 +228,18 @@ leet fetches them from GitHub when you first open the tab, pinned to one commit 
 and keeps them under `~/.config/leet/cache/neetcode/`; it looks for a newer commit once a day, and
 `R` on the tab looks now.
 
+**Community.** Under NeetCode's cards the Solutions tab lists LeetCode's community solutions, most
+votes first (`O` for newest), cut to the ones tagged with your language (`t` for every language);
+`/` searches them and `enter` reads one in the pane. The Discussion tab is the problem's comments,
+top first (`O` for newest), with their votes and reply counts; `enter` opens a comment with its
+replies. Both come from leetcode.com with your session (they work signed out too), 15 solutions or
+20 comments a page as you scroll, and are kept for a few hours under `~/.config/leet/cache/`. If
+LeetCode asks leet to slow down it waits a minute and shows what it already has.
+
 **Mouse.** Off by default, because when leet takes the mouse your trackpad scrolls leet instead of the
 terminal's history, and selecting text takes Option (Shift in some terminals) while you drag. Turn it
 on in Settings (Problems › Mouse, or `mouse = "on"`) and the statement tabs, the next hint, the
-solution and video cards, a write-up's approaches, the list header's buttons, the 🎄 and the Settings
+solution and video cards, a write-up's approaches, community solutions and their switches, comments, the list header's buttons, the 🎄 and the Settings
 rows all click, and the wheel scrolls the pane under the pointer. leet lets go of the mouse while
 the split editor is open, so selecting text in vim works as before. Every click has a key.
 

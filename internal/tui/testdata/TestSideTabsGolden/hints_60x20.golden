@@ -2,7 +2,7 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · S…  ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-▏ Description  ·  Hints 2/4  ·  Solutions     H S ctrl+← → ▕
+▏ Description  ·  Hints 2/4  ·  Solutions  ·  Discussion   ▕
 ▏ ▏ You should aim for a solution with [;mO(n)[0m time and ▕     ▕
 ▏ ▏ [;m[0m[;m[0m[;mO(n)[0m space, where [;mn[0m is the size of the input     ▕     ▕
 ▏ ▏ array.                                           ▕     ▕

@@ -1,0 +1,40 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                                                   ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                                                         ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions  ·  Discussion                                                    H S D ctrl+← → ▕
+▏  Discussion · a comment and its replies                                                                              ▕
+▏                                                                                                                      ▕
+▏ ▌ ▲ 312   barbara · May 2021 · 2 replies                                                                             ▕
+▏     The trick is that sorting makes duplicates [;1madjacent[0m, so skipping them is one comparison.                         ▕
+▏                                                                                                                      ▕
+▏     │  ▲ 40    dennis · May 2021                                                                                     ▕
+▏     │    And it lets you stop early once nums[i] > 0.                                                                ▕
+▏     │                                                                                                                ▕
+▏     │  ▲ 3     ada · Jun 2021                                                                                        ▕
+▏     │    Same reason two pointers work at all.                                                                       ▕
+▏     │                                                                                                                ▕
+▏                                                                                                                      ▕
+▏  esc back to the comments · ↑↓ scroll                                                                                ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                                                         100%
+ ↑↓ scroll · ctrl+← → tabs · esc back

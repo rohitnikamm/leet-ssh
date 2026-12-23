@@ -1,0 +1,5 @@
+{"data":{"topicComments":{"totalNum":3,"data":[
+{"id":7001,"numChildren":2,"post":{"voteCount":88,"content":"Remember the complement, not the number.","creationDate":1710000000,"author":{"username":"linus"}}},
+{"id":7002,"numChildren":0,"post":{"voteCount":5,"content":"Why does sorting lose the indices?","creationDate":1720000000,"author":{"username":"barbara"}}},
+{"id":7003,"numChildren":0,"post":{"voteCount":0,"content":"Deleted.","creationDate":1730000000,"author":null}}
+]}}}

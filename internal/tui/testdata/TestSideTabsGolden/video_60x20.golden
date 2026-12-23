@@ -2,7 +2,7 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · S…  ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-▏ Description  ·  Hints  ·  Solutions         H S ctrl+← → ▕
+▏ Description  ·  Hints  ·  Solutions  ·  Discussion       ▕
 ▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▕
 ▏  ▁▁ Video ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ YouTube ▁▁  ▕
 ▏ ▌▏ ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                                 ▕  ▕
@@ -16,5 +16,5 @@
 ▏ ▌▏ Contains Duplicate - Leetcode 217 - Python         ▕  ▕
 ▏ ▌▏                                                    ▕  ▕
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
- Python 3 · ~/leet/solutions/3sum.py (new) · run: exa…  67%
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: exa…  44%
  ↑↓ move · enter open · w watch the video …

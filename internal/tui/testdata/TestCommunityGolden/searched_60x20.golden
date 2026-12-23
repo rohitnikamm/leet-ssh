@@ -1,0 +1,20 @@
+ leet   ▦ NeetCode 150 › T… ▾   ‹   ›   ⤨  3 / 5 ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · S…  ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions  ·  Discussion       ▕
+▏  ▏   ]8;;https://www.youtube.com/watch?v=3OamzN90kPghttps://www.youtube.com/watch?v=3OamzN90kPg]8;;      ▕  ▕
+▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▕
+▏  Solution from NeetCode (neetcode-gh/leetcode, MIT)      ▕
+▏                                                          ▕
+▏  Community · 1 solution  O most votes                    ▕
+▏  t Python 3 only                                         ▕
+▏  / hash  / to change it                                  ▕
+▏                                                          ▕
+▏   Hash set per anchor, O(n²) wit…  ▲ 530 · 9 comments    ▕
+▏   grace · Aug 2023 · Python 3                            ▕
+▏   A set of seen values turns 3Sum into n rounds of 2…    ▕
+▏                                                          ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: exa… 100%
+ ↑↓ move · enter open · w watch the video …

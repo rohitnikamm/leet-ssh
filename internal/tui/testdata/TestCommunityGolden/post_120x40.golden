@@ -1,0 +1,40 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                                                   ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                                                         ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions  ·  Discussion                                                    H S D ctrl+← → ▕
+▏  Sort, then two pointers for each anchor                                                                             ▕
+▏  ▲ 2,412 · by ada on LeetCode · Mar 4, 2022                                                                          ▕
+▏                                                                                                                      ▕
+▏  [;1m[0m[;1m[0m[;1mIntuition[0m                                                                                                           ▕
+▏                                                                                                                      ▕
+▏  Sort the array, then fix one number and look for the other two with [;1mtwo pointers[0m.                                   ▕
+▏                                                                                                                      ▕
+▏  [;1m[0m[;1m[0m[;1mComplexity[0m                                                                                                          ▕
+▏                                                                                                                      ▕
+▏  • Time: O(n^2)                                                                                                      ▕
+▏  • Space: O(1)                                                                                                       ▕
+▏                                                                                                                      ▕
+▏  [;1m[0m[;1m[0m[;1mCode[0m                                                                                                                ▕
+▏                                                                                                                      ▕
+▏    class Solution:                                                                                                   ▕
+▏        def threeSum(self, nums):                                                                                     ▕
+▏            nums.sort()                                                                                               ▕
+▏            return []                                                                                                 ▕
+▏                                                                                                                      ▕
+▏  esc back to the list · ↑↓ scroll                                                                                    ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▏                                                                                                                      ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                                                         100%
+ ↑↓ scroll · ctrl+← → tabs · esc back

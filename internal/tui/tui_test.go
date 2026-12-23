@@ -14,6 +14,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -40,6 +41,15 @@ var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
 
 // fakeBackend serves fixtures; nothing touches the network.
 type fakeBackend struct {
+	cs        []leetcode.Post   // community solutions
+	csBody    map[string]string // their content by topic id
+	csErr     error
+	csPer     int
+	csCalls   []string
+	disc      []leetcode.Comment
+	discErr   error
+	discCalls []string
+	replies   map[int][]leetcode.Comment
 	visualize func(viz.Job) (*viz.Trace, error)
 	settings  map[string]string // Settings over the defaults below
 	saves     []string          // SetSetting calls, "key=value"
@@ -209,6 +219,67 @@ func (f *fakeBackend) SetSetting(k, v string) error {
 	return nil
 }
 func (f *fakeBackend) SignInInfo() app.SignInInfo { return f.info }
+func (f *fakeBackend) CommunitySolutions(_ context.Context, slug, order, query, lang string, skip int, force bool) (leetcode.SolutionsPage, error) {
+	f.csCalls = append(f.csCalls, fmt.Sprintf("%s|%s|%s|%d", order, query, lang, skip))
+	if f.csErr != nil {
+		return leetcode.SolutionsPage{}, f.csErr
+	}
+	var posts []leetcode.Post
+	for _, x := range f.cs {
+		if query != "" && !strings.Contains(strings.ToLower(x.Title), strings.ToLower(query)) {
+			continue
+		}
+		if lang != "" && !slices.Contains(x.Tags, lang) {
+			continue
+		}
+		posts = append(posts, x)
+	}
+	if order == leetcode.MostRecent {
+		slices.SortFunc(posts, func(a, b leetcode.Post) int { return b.Created.Compare(a.Created) })
+	}
+	page := leetcode.SolutionsPage{Total: len(posts)}
+	if skip < len(posts) {
+		posts = posts[skip:]
+	} else {
+		posts = nil
+	}
+	per := f.csPer
+	if per == 0 {
+		per = 15
+	}
+	if len(posts) > per {
+		posts, page.More = posts[:per], true
+	}
+	page.Posts = posts
+	return page, nil
+}
+func (f *fakeBackend) CommunitySolution(_ context.Context, id string) (leetcode.Post, string, error) {
+	for _, x := range f.cs {
+		if x.TopicID == id {
+			return x, f.csBody[id], f.csErr
+		}
+	}
+	return leetcode.Post{}, "", fmt.Errorf("no such post")
+}
+func (f *fakeBackend) Discussion(_ context.Context, slug, order string, pageNo int, force bool) (leetcode.Discussion, error) {
+	f.discCalls = append(f.discCalls, fmt.Sprintf("%s|%d", order, pageNo))
+	if f.discErr != nil {
+		return leetcode.Discussion{}, f.discErr
+	}
+	cs := slices.Clone(f.disc)
+	if order == leetcode.CommentsNewest {
+		slices.SortFunc(cs, func(a, b leetcode.Comment) int { return b.Created.Compare(a.Created) })
+	}
+	d := leetcode.Discussion{TopicID: 1, Total: len(cs)}
+	from := (pageNo - 1) * 20
+	if from < len(cs) {
+		d.Comments = cs[from:min(from+20, len(cs))]
+	}
+	return d, nil
+}
+func (f *fakeBackend) Replies(_ context.Context, id int) ([]leetcode.Comment, error) {
+	return f.replies[id], nil
+}
 func (f *fakeBackend) NeetCodeSolution(_ context.Context, slug, lang string, force bool) (*neetcode.Solution, error) {
 	f.ncCalls++
 	return f.nc, f.ncErr

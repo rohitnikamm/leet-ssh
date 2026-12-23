@@ -423,7 +423,7 @@ func TestClicksWideAndBothTerminals(t *testing.T) {
 		if len(f.videos) != 1 {
 			t.Fatalf("%v: the video card at 260 columns", proto)
 		}
-		x, _ := cell(t, m.View(), "H S ctrl+")
+		x, _ := cell(t, m.View(), "H S D ctrl+")
 		if x < 224 {
 			t.Fatalf("the tab keys are at %d, not past 223", x)
 		}

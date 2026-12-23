@@ -1,0 +1,4 @@
+{"data":{"ugcArticleSolutionArticles":{"totalNum":2,"pageInfo":{"hasNextPage":false},"edges":[
+{"node":{"title":" Hash map, one pass ","summary":"Keep what you have seen in a map.","topicId":101,"hitCount":5400,"createdAt":"2024-03-01T10:00:00.000000+00:00","author":{"userName":"ada"},"topic":{"id":101,"topLevelCommentCount":12},"reactions":[{"count":420,"reactionType":"UPVOTE"},{"count":3,"reactionType":"THUMBS_UP"}],"tags":[{"slug":"array"},{"slug":"hash-table"},{"slug":"python3"}]}},
+{"node":{"title":"Sort and two pointers","summary":"Sort pairs, then walk in from both ends.","topicId":"102","hitCount":900,"createdAt":"2025-07-15T08:30:00+00:00","author":{"userName":"grace"},"topic":{"id":102,"topLevelCommentCount":2},"reactions":[{"count":37,"reactionType":"UPVOTE"}],"tags":[{"slug":"two-pointers"},{"slug":"cpp"}]}}
+]}}}

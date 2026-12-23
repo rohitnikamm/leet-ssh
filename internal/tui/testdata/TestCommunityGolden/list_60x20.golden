@@ -1,0 +1,20 @@
+ leet   ▦ NeetCode 150 › T… ▾   ‹   ›   ⤨  3 / 5 ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · S…  ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions  ·  Discussion       ▕
+▏  Solution from NeetCode (neetcode-gh/leetcode, MIT)      ▕
+▏                                                          ▕
+▏  Community · 3 solutions  O most votes                   ▕
+▏  t Python 3 only                                         ▕
+▏  / search the solutions                                  ▕
+▏                                                          ▕
+▏ ▌ Sort, then two pointers for…  ▲ 2,412 · 48 comments    ▕
+▏   ada · Mar 2022 · Python 3, C++                         ▕
+▏   Sort once. For each i, walk l and r inwards and sk…    ▕
+▏                                                          ▕
+▏   Hash set per anchor, O(n²) wit…  ▲ 530 · 9 comments    ▕
+▏   grace · Aug 2023 · Python 3                            ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: exa…  79%
+ ↑↓ move · enter open · w watch the video …
