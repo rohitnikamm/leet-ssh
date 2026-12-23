@@ -1050,6 +1050,11 @@ func (m *Model) snowMouse(msg tea.MouseMsg) tea.Cmd {
 	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && m.treeIconHit(msg.X, msg.Y) {
 		return m.toggleSnow()
 	}
+	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && m.prob != nil {
+		if cmd, ok := m.headerClick(msg.X, msg.Y); ok {
+			return cmd
+		}
+	}
 	if m.snow.on && msg.Action == tea.MouseActionMotion {
 		// Moves are swept at the next tick: a fast drag over SSH sends
 		// hundreds a second, and each would otherwise redraw the screen.

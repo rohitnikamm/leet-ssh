@@ -501,6 +501,17 @@ func (v *verdictView) listLine() string {
 // Pointers"): how many are solved (counting slug), and the next unsolved
 // problem after slug in it (then in the sections after) with its crumb.
 func (m *Model) listNext(slug, crumb string) (done, total int, group, next, nextCrumb string) {
+	if done, total, group, next, nextCrumb = m.curatedNext(slug, crumb); total > 0 {
+		return
+	}
+	// Otherwise the playlist it came from ("Depth-First Search · Easy").
+	if done, total, group, next = m.playlistNext(slug); total > 0 {
+		nextCrumb = m.playlist.Name
+	}
+	return
+}
+
+func (m *Model) curatedNext(slug, crumb string) (done, total int, group, next, nextCrumb string) {
 	for _, l := range lists.All() {
 		if !strings.HasPrefix(crumb, l.Name+" › ") {
 			continue

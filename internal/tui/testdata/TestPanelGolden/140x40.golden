@@ -1,0 +1,40 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                                                                       ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+                                           ▕Sorting                                                                             ◐ Attempted
+  ▦ NeetCode 150 › Two Poin…  5 questions  ▕▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+                                           ▕e triplets [nums[i], nums[j], nums[k]] such that i != j, i != k, and j != k, and nums[i] +     ▕
+   / search questions                   ⇅  ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+  ✓   10. Valid Palindrome       ● Medium  ▕ain duplicate triplets.                                                                        ▕
+      11. Two Sum Ii Input Arra… ● Hard    ▕                                                                                               ▕
+ ▎▶   15. 3Sum                   ● Medium  ▕                                                                                               ▕
+  ✓   13. Container With Most W… ● Medium  ▕                                                                                               ▕
+      14. Trapping Rain Water    ● Hard    ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕ 1 = 0.                                                                                        ▕
+                                           ▕1) = 0.                                                                                        ▕
+                                           ▕ (-1) = 0.                                                                                     ▕
+                                           ▕-1,-1,2].                                                                                      ▕
+                                           ▕the order of the triplets does not matter.                                                     ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕oes not sum up to 0.                                                                           ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕ums up to 0.                                                                                   ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
+  ✓ solved  ↻ due for review  ⚿ Premium    ▕                                                                                               ▕
+  enter open  [ ] prev/next  L close       ▕▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+                                           ▕ run: examples                                                                               0%
+ e edit · r run · s submit · l lang · i input · o link · ? help · q back

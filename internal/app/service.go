@@ -104,6 +104,10 @@ type Backend interface {
 	// SubmissionStats is the runtime and memory distribution of an
 	// accepted submission (cached).
 	SubmissionStats(ctx context.Context, id string) (*leetcode.SubmissionStats, error)
+
+	// Playlist is the filtered list the last problem was opened from.
+	Playlist() *state.Playlist
+	SetPlaylist(p *state.Playlist)
 }
 
 // Service is the real Backend.
@@ -519,3 +523,9 @@ func (s *Service) DisplayPath(path string) string {
 	}
 	return path
 }
+
+// Playlist is the filtered list the last problem was opened from.
+func (s *Service) Playlist() *state.Playlist { return s.State.Playlist() }
+
+// SetPlaylist remembers it (state.json).
+func (s *Service) SetPlaylist(p *state.Playlist) { _ = s.State.SetPlaylist(p) }

@@ -58,7 +58,7 @@ func (h *homeView) handleKey(m *Model, msg tea.KeyMsg) tea.Cmd {
 		}
 	case "enter":
 		if h.cursor < len(rec) {
-			return func() tea.Msg { return openProblemMsg{rec[h.cursor].Slug, "Home › Recently solved"} }
+			return func() tea.Msg { return openProblemMsg{rec[h.cursor].Slug, "Home › Recently solved", nil} }
 		}
 	}
 	return nil

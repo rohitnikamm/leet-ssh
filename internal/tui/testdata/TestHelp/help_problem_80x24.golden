@@ -1,22 +1,22 @@
- leet   NeetCode 150 › Two Pointers                                  ● rohit △ 
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5           ● rohit △ 
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
                                                                                 
                                                                                 
                                                                                 
                                                                                 
- ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ 
- ▏                                                                            ▕ 
- ▏  Keys                                                                      ▕ 
- ▏                                                                            ▕ 
- ▏  e edit      l            lang          d rate for Review    ,      theme  ▕ 
- ▏  r run       o            link          A your attempts      ?      help   ▕ 
- ▏  s submit    R            refresh                            q      back   ▕ 
- ▏  i input     ↑↓ pgup pgdn scroll                             ctrl+c quit   ▕ 
- ▏              ctrl+f       search all                                       ▕ 
- ▏                                                                            ▕ 
- ▏  Press any key to close.                                                   ▕ 
- ▏                                                                            ▕ 
- ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ 
+        ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁        
+        ▏                                                              ▕        
+        ▏  Keys                                                        ▕        
+        ▏                                                              ▕        
+        ▏  e edit      l            lang          d rate for Review …  ▕        
+        ▏  r run       o            link          A your attempts      ▕        
+        ▏  s submit    R            refresh                            ▕        
+        ▏  i input     ↑↓ pgup pgdn scroll                             ▕        
+        ▏              ctrl+f       search all                         ▕        
+        ▏                                                              ▕        
+        ▏  Press any key to close.                                     ▕        
+        ▏                                                              ▕        
+        ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔        
                                                                                 
                                                                                 
                                                                                 

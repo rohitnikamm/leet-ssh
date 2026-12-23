@@ -97,7 +97,8 @@ func (a *allView) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return nil
 		case "enter", "right":
 			if it, ok := a.plist.SelectedItem().(problemItem); ok {
-				return func() tea.Msg { return openProblemMsg{it.p.Slug, "All problems"} }
+				pl := a.playlist()
+				return func() tea.Msg { return openProblemMsg{it.p.Slug, "All problems", pl} }
 			}
 			return nil
 		case "q":

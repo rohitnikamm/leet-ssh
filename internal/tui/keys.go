@@ -96,6 +96,7 @@ func (m *Model) contextKeys() helpKeys {
 				{keys.Edit, keys.Run, keys.Submit, keys.Input},
 				{keys.Lang, link, keys.Refresh, keys.Scroll, keys.Search},
 				{kb("d", "rate for Review", "d"), kb("A", "your attempts", "A")},
+				{kb("[ ]", "prev/next in the list", "["), kb("L", "the list", "L"), kb("~", "random unsolved", "~")},
 				{kb(",", "theme", ","), keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
 			},
 		}

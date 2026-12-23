@@ -1,4 +1,4 @@
- leet   NeetCode 150 › Two Pointers                                                                          ● rohit △ 
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                                                   ● rohit △ 
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
                                                                                                                         
                                                                                                                         
@@ -12,19 +12,19 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                     ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                     
-                     ▏                                                                            ▕                     
-                     ▏  Keys                                                                      ▕                     
-                     ▏                                                                            ▕                     
-                     ▏  e edit      l            lang          d rate for Review    ,      theme  ▕                     
-                     ▏  r run       o            link          A your attempts      ?      help   ▕                     
-                     ▏  s submit    R            refresh                            q      back   ▕                     
-                     ▏  i input     ↑↓ pgup pgdn scroll                             ctrl+c quit   ▕                     
-                     ▏              ctrl+f       search all                                       ▕                     
-                     ▏                                                                            ▕                     
-                     ▏  Press any key to close.                                                   ▕                     
-                     ▏                                                                            ▕                     
-                     ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                     
+      ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁       
+      ▏                                                                                                         ▕       
+      ▏  Keys                                                                                                   ▕       
+      ▏                                                                                                         ▕       
+      ▏  e edit      l            lang          d rate for Review    [ ] prev/next in the list    ,      theme  ▕       
+      ▏  r run       o            link          A your attempts      L   the list                 ?      help   ▕       
+      ▏  s submit    R            refresh                            ~   random unsolved          q      back   ▕       
+      ▏  i input     ↑↓ pgup pgdn scroll                                                          ctrl+c quit   ▕       
+      ▏              ctrl+f       search all                                                                    ▕       
+      ▏                                                                                                         ▕       
+      ▏  Press any key to close.                                                                                ▕       
+      ▏                                                                                                         ▕       
+      ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔       
                                                                                                                         
                                                                                                                         
                                                                                                                         

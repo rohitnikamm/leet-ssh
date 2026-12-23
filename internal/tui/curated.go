@@ -137,7 +137,8 @@ func (c *curatedView) handleKey(msg tea.KeyMsg) tea.Cmd {
 		case "enter", "right", "l":
 			if it, ok := c.plist.SelectedItem().(problemItem); ok {
 				crumb := c.list.Name + " › " + c.list.Groups[c.group].Name
-				return func() tea.Msg { return openProblemMsg{it.p.Slug, crumb} }
+				pl := c.playlist()
+				return func() tea.Msg { return openProblemMsg{it.p.Slug, crumb, pl} }
 			}
 			return nil
 		case "left", "h", "q":

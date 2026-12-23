@@ -29,6 +29,27 @@ type file struct {
 	AcceptedSince string          `json:"accepted_since,omitempty"`
 	// TreeShown is the last date whose tree animation has played.
 	TreeShown string `json:"tree_shown,omitempty"`
+	// Playlist is the filtered list the last problem was opened from, so
+	// [ and ] still walk it after a restart.
+	Playlist *Playlist `json:"playlist,omitempty"`
+}
+
+// Playlist is a list of problems as it was filtered and sorted when one
+// of them was opened.
+type Playlist struct {
+	Name   string   `json:"name"`   // "Depth-First Search", "NeetCode 150 › Trees"
+	Source string   `json:"source"` // "all", "list:<key>:<section>", "company"
+	Chips  []Chip   `json:"chips,omitempty"`
+	Sort   string   `json:"sort,omitempty"` // "", "number", "difficulty", "acceptance"
+	Slugs  []string `json:"slugs"`          // as filtered and sorted
+	From   []string `json:"from,omitempty"` // the list before its filters, when Source can't rebuild it
+}
+
+// Chip is one filter of a playlist: Kind is "diff" (Easy), "status"
+// (Solved, Attempted, To do), "tag" or "q" (a search).
+type Chip struct {
+	Kind  string `json:"kind"`
+	Value string `json:"value"`
 }
 
 // Store is a small JSON file, shared by all sessions.
@@ -174,5 +195,27 @@ func (s *Store) SetTreeShown(date string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.data.TreeShown = date
+	return s.save()
+}
+
+// Playlist is the last list a problem was opened from (nil: none).
+func (s *Store) Playlist() *Playlist {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.data.Playlist == nil {
+		return nil
+	}
+	p := *s.data.Playlist
+	p.Chips = append([]Chip(nil), p.Chips...)
+	p.From = append([]string(nil), p.From...)
+	p.Slugs = append([]string(nil), p.Slugs...)
+	return &p
+}
+
+// SetPlaylist remembers the list a problem was opened from.
+func (s *Store) SetPlaylist(p *Playlist) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.data.Playlist = p
 	return s.save()
 }

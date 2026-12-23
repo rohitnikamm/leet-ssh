@@ -232,7 +232,8 @@ func (c *companiesView) handleKey(msg tea.KeyMsg) tea.Cmd {
 		case "enter":
 			if it, ok := c.plist.SelectedItem().(problemItem); ok {
 				crumb := "Companies › " + c.company.Name + " › " + leetcode.Periods[c.period].Label
-				return func() tea.Msg { return openProblemMsg{it.p.Slug, crumb} }
+				pl := c.playlist()
+				return func() tea.Msg { return openProblemMsg{it.p.Slug, crumb, pl} }
 			}
 			return nil
 		case "q":

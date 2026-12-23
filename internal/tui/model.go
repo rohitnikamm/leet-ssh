@@ -24,6 +24,7 @@ import (
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
+	"github.com/rohitnikamm/leet/internal/state"
 )
 
 // Options configure a TUI session.
@@ -86,6 +87,9 @@ type Model struct {
 	adventSetting string
 	lastFrame     []string          // the last frame before snow
 	plowSent      map[uint32]bool   // plow images the terminal has (kitty)
+	playlist      *state.Playlist   // the list the problem was opened from
+	panel         *panelState       // L: that list over the left side
+	hdrHits       []hit             // the header's playlist buttons
 	lastView      string            // the last frame drawn
 	quiet         bool              // nothing changed since lastView (a queued mouse move)
 	synced        map[string]string // statuses learned from LeetCode this session
@@ -160,6 +164,7 @@ func New(o Options) *Model {
 	m.snow.on = snowWanted(snowSetting, o.Now(), animSetting == "off")
 	m.lastMouseX = -1
 	m.plowSent = map[uint32]bool{}
+	m.playlist = o.Backend.Playlist()
 	m.spin = spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(st.Accent))
 	m.help = newHelp(st)
 	m.curated[0] = newCuratedView(m, lists.NeetCode150())
@@ -385,6 +390,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return m, tea.Batch(cmds...)
 	case openProblemMsg:
+		if msg.pl != nil {
+			m.setPlaylist(msg.pl)
+		}
+		m.panel = nil
 		return m, m.openProblem(msg.slug, msg.crumb)
 	case sessionNextMsg:
 		if m.session != nil && m.session.rated {
@@ -434,7 +443,10 @@ func (m *Model) busy() bool {
 
 func (m *Model) startSpin() tea.Cmd { return m.spin.Tick }
 
-type openProblemMsg struct{ slug, crumb string }
+type openProblemMsg struct {
+	slug, crumb string
+	pl          *state.Playlist // the list it was opened from, as filtered
+}
 type solvedMsg struct{ slug string }
 
 func (m *Model) openProblem(slug, crumb string) tea.Cmd {
@@ -468,6 +480,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	if m.rater != nil && msg.String() != "ctrl+c" {
 		return m.rater.key(m, msg)
+	}
+	if m.panel != nil && m.prob != nil && !m.showHelp && msg.String() != "ctrl+c" {
+		return m.panelKey(msg)
 	}
 	if m.prob != nil && m.prob.editorFocused() && !m.showHelp {
 		return m.prob.editorKey(msg) // everything goes to vim but ctrl+\
@@ -515,6 +530,18 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			if m.prob == nil {
 				return m.callPlow()
 			}
+		}
+	}
+	if m.prob != nil && !m.typing() && m.prob.modal == modalNone {
+		switch msg.String() {
+		case "[":
+			return m.stepPlaylist(-1)
+		case "]":
+			return m.stepPlaylist(1)
+		case "L":
+			return m.openPanel()
+		case "~":
+			return m.shuffle()
 		}
 	}
 	if m.prob != nil {
@@ -580,6 +607,7 @@ func (m *Model) closeProblem() {
 		m.prob.closeEditor(false)
 	}
 	m.prob = nil
+	m.panel = nil
 }
 
 func (m *Model) switchTab(t tabID) tea.Cmd {
@@ -683,6 +711,9 @@ func (m *Model) View() string {
 		}
 		body = overlay(body, m.treeCard(m.bodyHeight()), m.w, m.bodyHeight(), reset)
 	}
+	if m.panel != nil && m.prob != nil && m.playlist != nil && !m.showHelp {
+		body = m.panelOverlay(body, m.w, m.bodyHeight())
+	}
 	if m.rater != nil && !m.showHelp {
 		body = overlay(body, m.rater.view(m), m.w, m.bodyHeight(), m.reset())
 	}
@@ -698,7 +729,7 @@ func (m *Model) View() string {
 	}
 	lines := strings.Split(header+"\n"+body+"\n"+m.footerView(), "\n")
 	var imgSeq string
-	if m.prob != nil && len(m.prob.imgs) > 0 && m.themes == nil {
+	if m.prob != nil && len(m.prob.imgs) > 0 && m.themes == nil && m.panel == nil {
 		imgSeq = m.imageOverlay(lines)
 	}
 	m.lastFrame = append(m.lastFrame[:0], lines...)
@@ -729,7 +760,10 @@ func fit(s string, w, h int) string {
 func (m *Model) headerView() string {
 	st := m.st
 	left := st.Brand.Render("leet") + " "
-	if m.prob != nil {
+	m.hdrHits = nil
+	if m.prob != nil && m.playlistIndex(m.prob.slug) >= 0 {
+		left += "\x00crumb" // after the right side is known
+	} else if m.prob != nil {
 		crumb := m.prob.crumb
 		left += st.Muted.Render(" " + crumb)
 	} else {
@@ -764,6 +798,11 @@ func (m *Model) headerView() string {
 	}
 	if icon := m.treeIcon(); icon != "" {
 		right += " " + icon
+	}
+	if before, ok := strings.CutSuffix(left, "\x00crumb"); ok {
+		x0 := lipgloss.Width(before)
+		crumb, hits := m.playlistCrumb(x0, max(m.w-x0-lipgloss.Width(right)-2, 8))
+		left, m.hdrHits = before+crumb, hits
 	}
 	gap := m.w - lipgloss.Width(left) - lipgloss.Width(right) - 1
 	if gap < 1 {

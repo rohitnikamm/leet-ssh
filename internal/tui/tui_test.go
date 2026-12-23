@@ -30,6 +30,7 @@ import (
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
 	"github.com/rohitnikamm/leet/internal/review"
+	"github.com/rohitnikamm/leet/internal/state"
 )
 
 var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
@@ -69,6 +70,7 @@ type fakeBackend struct {
 	deck          *review.Deck
 	attempts      map[string][]app.Attempt
 	statsErr      error // SubmissionStats fails with it
+	playlist      *state.Playlist
 }
 
 func loadQuestion(t *testing.T, slug string) *leetcode.Question {
@@ -921,3 +923,6 @@ func (f *fakeBackend) SubmissionStats(_ context.Context, id string) (*leetcode.S
 	}
 	return leetcode.ParseSubmissionStats(b)
 }
+
+func (f *fakeBackend) Playlist() *state.Playlist     { return f.playlist }
+func (f *fakeBackend) SetPlaylist(p *state.Playlist) { f.playlist = p }

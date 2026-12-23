@@ -150,6 +150,10 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `t`            | lists          | pick tags: problems must have every tag picked             |
 | `T`            | lists          | clear the tags                                             |
 | `[` `]`        | a company      | switch period: 30 days, 3 months, 6 months, 6+ months, all |
+| `[` `]`        | problem        | the previous / next problem in the list you opened it from |
+| `L`            | problem        | that list in a side panel (search, filters, sort)          |
+| `~`            | problem        | a random unsolved problem from that list                   |
+| `P`            | anywhere       | call the snowplow (while it snows)                         |
 | `R`            | anywhere       | refresh from LeetCode (ignores the cache)                  |
 | `e`            | problem        | edit the solution in the split view (vim beside the statement; see below) |
 | `E`            | problem        | edit the solution with the editor full screen              |
@@ -170,6 +174,16 @@ pick, `enter` to apply, `esc` to cancel; the top row clears them. With several t
 to have all of them. The tags show as chips in the list's header, work together with the difficulty and
 status filters and with `/`, and each list remembers its own tags between sessions. On NeetCode 150 and
 Blind 75 the filter applies to the open pattern, and patterns with no match are dimmed.
+
+**Working through a list.** Open a problem from a filtered list (say All with the Depth-First
+Search tag and Easy) and the header becomes that list: "▦ Depth-First Search · Easy ▾ ‹ › ⤨ 2 / 39".
+`[` and `]` go to the previous and next problem in it (a NeetCode or Blind section runs on into the
+next section), `~` picks a random unsolved one, and after an Accepted `n` opens the next unsolved
+one. `L` opens the list in a panel over the left of the screen (the whole screen below 100
+columns): ✓ solved, ↻ due for review, ⚿ Premium, ▶ the one you're on. `/` searches it, `x` drops
+its last filter, `s` sorts by list order, number, difficulty or acceptance, `enter` opens, `L` or
+`esc` closes. The panel's empty space lets the problem show through faintly. With the mouse on, the
+header's buttons click. leet remembers the list, so `]` carries on after a restart.
 
 **Search.** In `/`, plain words match the title or number; words starting with `#` match tags:
 `#hash`, `#two-pointers`, `#dp #bit`. Short names: `#dfs` `#bfs` `#dp` `#bst` `#ll` (linked list), `#uf`

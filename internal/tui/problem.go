@@ -243,7 +243,7 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		case "n":
 			if v := p.verdict; v != nil && !v.judging && v.state == rsAccepted {
 				if _, _, _, next, crumb := p.m.listNext(p.slug, p.crumb); next != "" {
-					return func() tea.Msg { return openProblemMsg{next, crumb} }, false
+					return func() tea.Msg { return openProblemMsg{next, crumb, nil} }, false
 				}
 			}
 		case "i":
