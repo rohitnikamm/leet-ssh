@@ -401,3 +401,153 @@ func TestHeatBlocksUnchanged(t *testing.T) {
 		}
 	}
 }
+
+// The Go dial draws the mockup's pixels (ghd_blend ui_final, v2 polished)
+// in Rosé Pine Moon's colours, for the mockup's counts and a few more.
+func TestDialImageMatchesMockup(t *testing.T) {
+	raw, err := os.ReadFile("testdata/art/dial_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases map[string][][3]any
+	if err := json.Unmarshal(raw, &cases); err != nil {
+		t.Fatal(err)
+	}
+	dc := dialColours{arcs: []pix{hexPix("9ccfd8"), hexPix("f6c177"), hexPix("eb6f92")}, base: hexPix("232136"), text: hexPix("e0def4")}
+	for name, rows := range cases {
+		var cs []diffCount
+		for _, r := range rows {
+			cs = append(cs, diffCount{name: r[0].(string), solved: int(r[1].(float64)), total: int(r[2].(float64))})
+		}
+		got := dialImage(cs, dc, dialGeomFor(22, 11))
+		want := loadPNG(t, "testdata/art/dial_"+name+".png")
+		solved, _ := sums(cs)
+		if solved >= 100 {
+			// Three digits do not fit where the mockup's two sit; only the
+			// ring has to match.
+			text := color.NRGBA{0xe0, 0xde, 0xf4, 255}
+			ring := image.NewNRGBA(want.Bounds())
+			for y := 0; y < 125; y++ {
+				for x := 0; x < 110; x++ {
+					w := color.NRGBAModel.Convert(want.At(x, y)).(color.NRGBA)
+					if w == text || got.NRGBAAt(x, y) == text {
+						got.SetNRGBA(x, y, color.NRGBA{})
+						continue
+					}
+					ring.SetNRGBA(x, y, w)
+				}
+			}
+			want = ring
+		}
+		sameNRGBA(t, name, got, want)
+	}
+}
+
+// Every count from 0 to 4 digits finds a place inside the ring at both
+// gauge sizes, clear of the ring and of the text rows under it.
+func TestDialNumberFits(t *testing.T) {
+	for _, sz := range [][2]int{{22, 11}, {18, 9}} {
+		g := dialGeomFor(sz[0], sz[1])
+		hi := midpointHalfWidths(g.ri)
+		for _, n := range []string{"0", "7", "26", "88", "150", "888", "1000", "4152", "8888"} {
+			pts, ok := dialNumber(n, g, hi)
+			if !ok {
+				t.Errorf("%dx%d: %s does not fit", sz[0], sz[1], n)
+				continue
+			}
+			textTop := g.ph * (g.gh/2 + 1) / g.gh
+			for _, p := range pts {
+				if p.Y >= textTop {
+					t.Errorf("%dx%d: %s runs into the text rows", sz[0], sz[1], n)
+					break
+				}
+			}
+		}
+	}
+}
+
+// Home in kitty: each gauge is a picture with the total and "Solved" as
+// text cells in it, sent once per look; the opening animation and a
+// resize send new looks; Terminal.app keeps the character dial.
+func TestDialKitty(t *testing.T) {
+	sent := &sentLog{}
+	m := artModel(t, images.Kitty, sent)
+	m.Update(tea.WindowSizeMsg{Width: 180, Height: 50})
+	v := m.View()
+	ids := map[uint32]kittyImage{}
+	for _, k := range decodeKitty(t, sent.take()) {
+		if k.id >= artDialID && k.id < artDialID+3 {
+			ids[k.id] = k
+		}
+	}
+	if len(ids) != 3 {
+		t.Fatalf("%d dial images at 180 columns, want 3", len(ids))
+	}
+	for id, k := range ids {
+		if k.cols != 22 || k.rows != 11 {
+			t.Errorf("dial %x: %dx%d cells", id, k.cols, k.rows)
+		}
+		px := unscale(t, k.img, 110, 125)
+		if px.NRGBAAt(0, 0).A != 0 {
+			t.Error("the dial lost its transparency")
+		}
+	}
+	plain := ansi.Strip(v)
+	if !strings.Contains(plain, "/4152") || strings.Count(plain, "Solved") < 3 {
+		t.Errorf("the totals are not text on the dials:\n%s", plain)
+	}
+	m.View()
+	if n := len(decodeKitty(t, sent.take())); n != 0 {
+		t.Errorf("%d images sent again for an unchanged screen", n)
+	}
+	checkResizes(t, m)
+	// 94 columns: one 18×9 gauge beside the split bars.
+	sent.take()
+	m.Update(tea.WindowSizeMsg{Width: 94, Height: 30})
+	m.View()
+	small := false
+	for _, k := range decodeKitty(t, sent.take()) {
+		small = small || k.id == artDialID && k.cols == 18 && k.rows == 9
+	}
+	if !small {
+		t.Error("the small gauge was not sent at 94 columns")
+	}
+	// Too short for a gauge: no dial image placeholders at all.
+	m.Update(tea.WindowSizeMsg{Width: 70, Height: 20})
+	if strings.Count(m.View(), "\U0010EEEE") > 0 && strings.Contains(ansi.Strip(m.View()), "Solved\n") {
+		t.Error("a dial image in a window too small for one")
+	}
+
+	b := artModel(t, images.Blocks, nil)
+	c := artModel(t, images.Kitty, nil)
+	for _, x := range []*Model{b, c} {
+		x.Update(tea.WindowSizeMsg{Width: 180, Height: 50})
+	}
+	if b.View() != c.View() {
+		t.Error("kitty with no way to send differs from Terminal.app")
+	}
+}
+
+// The opening sweep sends at most five looks of each pixel dial.
+func TestDialKittyOpening(t *testing.T) {
+	sent := &sentLog{}
+	m := artModel(t, images.Kitty, sent)
+	m.Update(tea.WindowSizeMsg{Width: 180, Height: 50})
+	m.anim = true
+	m.home.dialStarted = false
+	m.startDials()
+	m.View()
+	for i := 0; i < dialFrames+2; i++ {
+		m.dialTickUpdate()
+		m.View()
+	}
+	n := 0
+	for _, k := range decodeKitty(t, sent.take()) {
+		if k.id >= artDialID && k.id < artDialID+3 {
+			n++
+		}
+	}
+	if n == 0 || n > 15 {
+		t.Errorf("%d dial images for the opening, want 1..15", n)
+	}
+}

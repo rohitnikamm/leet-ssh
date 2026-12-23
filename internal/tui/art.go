@@ -89,6 +89,7 @@ func artLines(id uint32, cols, rows int) []string {
 const (
 	artBadgeID uint32 = 0x7e2000 // + result state
 	artHeatID  uint32 = 0x7e2100
+	artDialID  uint32 = 0x7e2200 // + the card's place on Home
 )
 
 // nrgba is a blank picture to draw art into.

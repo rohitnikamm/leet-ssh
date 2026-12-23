@@ -863,8 +863,9 @@ func TestKittyImages(t *testing.T) {
 		t.Error("kitty mode drew blocks")
 	}
 	tx := sent.all()
-	if strings.Count(tx, "a=T,U=1,f=100,q=2") != 1 {
-		t.Errorf("image sent %d times", strings.Count(tx, "a=T,U=1"))
+	id := fmt.Sprintf("a=T,U=1,f=100,q=2,i=%d,", kittyID("https://assets.leetcode.com/uploads/tree0.png"))
+	if strings.Count(tx, id) != 1 {
+		t.Errorf("image sent %d times", strings.Count(tx, id))
 	}
 	m.handleKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
 	if !strings.Contains(sent.all(), "a=d,d=I") {

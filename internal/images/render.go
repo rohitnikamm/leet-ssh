@@ -386,3 +386,16 @@ func KittyCell(id uint32, r, c int) string {
 	}
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm\U0010EEEE%c%c\x1b[39m", (id>>16)&0xff, (id>>8)&0xff, id&0xff, diacritics[r], diacritics[c])
 }
+
+// KittyRun is n placeholder cells of image id in a row: row r, columns
+// c..c+n-1 (the first names its row and column, the rest follow on).
+func KittyRun(id uint32, r, c, n int) string {
+	if n < 1 {
+		return ""
+	}
+	if r >= len(diacritics) || c >= len(diacritics) {
+		return strings.Repeat(" ", n)
+	}
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm\U0010EEEE%c%c%s\x1b[39m", (id>>16)&0xff, (id>>8)&0xff, id&0xff,
+		diacritics[r], diacritics[c], strings.Repeat("\U0010EEEE", n-1))
+}

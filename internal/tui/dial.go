@@ -372,9 +372,14 @@ func besideLines(a, b []string, gap int) []string {
 	return out
 }
 
-// gaugeCard is a titled box with the legend and the gauge.
-func gaugeCard(st Styles, title string, cs []diffCount, w, gw, gh int) string {
-	g := gauge(st, cs, gw, gh)
+// gaugeCard is a titled box with the legend and the gauge (the slot'th
+// on screen: pixel art in kitty terminals).
+func (m *Model) gaugeCard(slot int, title string, cs []diffCount, w, gw, gh int) string {
+	st := m.st
+	g, ok := m.dialArt(slot, cs, gw, gh)
+	if !ok {
+		g = gauge(st, cs, gw, gh)
+	}
 	lg := legend(st, cs)
 	lw := 0
 	for _, l := range lg {
@@ -408,11 +413,13 @@ func dialTick() tea.Cmd {
 }
 
 // dialF is how far along the opening animation is, eased.
-func (h *homeView) dialF() float64 {
-	if h.dialFrame >= dialFrames {
+func (h *homeView) dialF() float64 { return easeDial(h.dialFrame) }
+
+func easeDial(frame int) float64 {
+	if frame >= dialFrames {
 		return 1
 	}
-	t := float64(h.dialFrame) / dialFrames
+	t := float64(frame) / dialFrames
 	return 1 - math.Pow(1-t, 3)
 }
 
@@ -453,6 +460,11 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 	}
 	st := m.st
 	f := h.dialF()
+	if m.kittyArt() {
+		// Pixel dials are pictures: a new look every third frame keeps
+		// the opening to five images a dial.
+		f = easeDial(h.dialFrame / 3 * 3)
+	}
 	type card struct {
 		title string
 		cs    []diffCount
@@ -475,7 +487,7 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 				if i > 0 {
 					parts = append(parts, "  ")
 				}
-				parts = append(parts, gaugeCard(st, c.title, c.cs, w, sz.gw, sz.gh))
+				parts = append(parts, m.gaugeCard(i, c.title, c.cs, w, sz.gw, sz.gh))
 			}
 			return join(parts...)
 		}
@@ -483,7 +495,7 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 			rw = min(rw, 2*sz.w)
 			top := ch / 2
 			right := splitCard(st, cards[1].title, cards[1].cs, rw, top) + "\n" + splitCard(st, cards[2].title, cards[2].cs, rw, ch-top)
-			return join(gaugeCard(st, cards[0].title, cards[0].cs, sz.w, sz.gw, sz.gh), "  ", right)
+			return join(m.gaugeCard(0, cards[0].title, cards[0].cs, sz.w, sz.gw, sz.gh), "  ", right)
 		}
 	}
 	// Split bars only.
