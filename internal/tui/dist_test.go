@@ -142,14 +142,30 @@ func TestDistCard(t *testing.T) {
 	}
 }
 
-// Block images or kitty: the card is the same (it holds no image).
+// Block images or kitty: the card is the same but for the badge, which
+// is a picture in kitty (the charts hold no image).
 func TestDistCardProfiles(t *testing.T) {
 	a, _ := acceptedCard(t, termenv.TrueColor, images.Blocks, 120, 44, nil)
 	b, _ := acceptedCard(t, termenv.TrueColor, images.Kitty, 120, 44, nil)
-	if a.View() != b.View() {
-		t.Error("the Accepted card differs between block images and kitty")
+	la, lb := strings.Split(a.View(), "\n"), strings.Split(b.View(), "\n")
+	if len(la) != len(lb) {
+		t.Fatalf("%d lines in blocks, %d in kitty", len(la), len(lb))
+	}
+	badge := 0
+	for i := range la {
+		if strings.Contains(lb[i], "\U0010EEEE") {
+			badge++
+			continue
+		}
+		if la[i] != lb[i] {
+			t.Errorf("line %d differs between block images and kitty", i)
+		}
+	}
+	if badge != 9 {
+		t.Errorf("%d badge lines in kitty, want 9", badge)
 	}
 	checkResizes(t, a)
+	checkResizes(t, b)
 }
 
 func TestDistInspect(t *testing.T) {

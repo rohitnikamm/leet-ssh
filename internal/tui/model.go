@@ -89,6 +89,7 @@ type Model struct {
 	adventSetting string
 	lastFrame     []string          // the last frame before snow
 	plowSent      map[uint32]bool   // plow images the terminal has (kitty)
+	artSent       map[uint32]string // pixel art the terminal has, by id: what it shows (kitty)
 	playlist      *state.Playlist   // the list the problem was opened from
 	panel         *panelState       // L: that list over the left side
 	hdrHits       []hit             // the header's playlist buttons

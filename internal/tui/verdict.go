@@ -3,6 +3,7 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"image"
 	"net"
 	"regexp"
 	"strings"
@@ -276,12 +277,22 @@ func (v *verdictView) stateColor() Color {
 	return t.Accent
 }
 
+// badgeArt is the pixel coin for a state in kitty terminals (28×32 art
+// pixels in the badge's 18×9 cells). The other states keep the drawn coin.
+var badgeArt = map[resultState]string{rsAccepted: "badge_accepted.png", rsWrong: "badge_wrong.png", rsLimit: "badge_limit.png"}
+
 var stateGlyph = map[resultState]string{rsAccepted: "check", rsWrong: "x", rsError: "bolt", rsLimit: "glass", rsOffline: "cloud", rsSignedOut: "lock"}
 var stateMark = map[resultState]string{rsAccepted: "✓", rsWrong: "✗", rsError: "ϟ", rsLimit: "⧗", rsOffline: "☁", rsSignedOut: "⚿"}
 
 // badge is the coin for the state at the current frame: it pops in small,
 // overshoots a little brighter, settles; Accepted's glint twinkles twice.
 func (v *verdictView) badge() []string {
+	if name, ok := badgeArt[v.state]; ok && v.m.kittyArt() {
+		// Ghostty and kitty: the hand-drawn coin, still (no pop, no glint).
+		id := artBadgeID + uint32(v.state)
+		v.m.sendArt(id, name, func() image.Image { return artPNG(name) }, 18, 9)
+		return artLines(id, 18, 9)
+	}
 	c := rgb(v.m.st.Hex(v.stateColor()))
 	base := c3(c[0], c[1], c[2])
 	size, bright := 18, 0.0
