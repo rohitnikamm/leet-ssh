@@ -172,6 +172,13 @@ Blind 75 the filter applies to the open pattern, and patterns with no match are 
 (union find), `#bit` (bit manipulation). `/` on Home or `ctrl+f` anywhere jumps to All with the search
 open over every problem (it clears All's filters first).
 
+**In step with leetcode.com.** Solve something on the website and its ✓ shows up in leet within
+about two minutes: leet reads your latest submissions when a session starts and every two minutes
+after, and fetches every problem's status again once a day in the background (or now, with `R`).
+After an Accepted from leet the Home counts and calendar refresh at once. Opening a problem you have
+submitted before, in a language you have no file for yet, fills the file with your last submission
+from LeetCode (it never touches a file that is there).
+
 **Themes.** `,` opens the theme list; moving through it recolours the whole screen at once, `enter`
 keeps the theme (saved as `theme = "…"` in config.toml, so `ssh leet` uses it next time), `esc` goes
 back. Built in: leet (warm, the default), Rosé Pine (`rose-pine`, `rose-pine-moon`, `rose-pine-dawn`),

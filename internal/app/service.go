@@ -67,6 +67,13 @@ type Backend interface {
 	// Effects is config.toml's snow, animations and advent settings.
 	Effects() (snow, animations, advent string)
 
+	// Sync applies the user's latest LeetCode submissions to the problem
+	// statuses (see sync.go).
+	Sync(ctx context.Context) (SyncResult, error)
+	// LastSubmission is the code of the latest submission of slug in lang.
+	LastSubmission(ctx context.Context, slug, lang string) (code string, ok bool, err error)
+	// PrefillSolution writes code as the solution file unless one exists.
+	PrefillSolution(q *leetcode.Question, lang, code string) (path string, written bool, err error)
 	// SignInSource is the browser the cookies come from ("Chrome"), or ""
 	// when they are pasted by hand.
 	SignInSource() string
@@ -89,8 +96,13 @@ type Service struct {
 
 	mu       sync.Mutex
 	problems []leetcode.Problem
-	event    SignInEvent
-	imgs     *images.Store
+	// fullStatuses is the result of a background full sync, until the
+	// next Sync hands it to the TUI.
+	fullStatuses map[string]string
+	fullRunning  bool
+	synced       map[string]string // statuses learned by Sync this run
+	event        SignInEvent
+	imgs         *images.Store
 
 	refreshMu sync.Mutex // one browser read at a time
 	lastRead  time.Time
@@ -158,12 +170,21 @@ func (s *Service) Problems(ctx context.Context, force bool, progress func(done, 
 		return nil, err
 	}
 	_ = s.Cache.Put(key, all)
+	_ = s.Cache.Put(key+"_synced", s.Now()) // statuses are fresh: no full sync today
 	s.setProblems(all)
 	return all, nil
 }
 
 func (s *Service) setProblems(p []leetcode.Problem) {
 	s.mu.Lock()
+	for i := range p {
+		switch want := s.synced[p[i].Slug]; {
+		case want == "ac":
+			p[i].Status = "ac"
+		case want == "notac" && p[i].Status == "":
+			p[i].Status = "notac"
+		}
+	}
 	s.problems = p
 	s.mu.Unlock()
 }

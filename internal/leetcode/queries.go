@@ -502,3 +502,128 @@ func (c *Client) CompanyProblems(ctx context.Context, company, period string) ([
 	}
 	return all, nil
 }
+
+// ---- sync ------------------------------------------------------------------
+
+// Submission is one of the user's recent submissions.
+type Submission struct {
+	ID     string    `json:"id"`
+	Slug   string    `json:"slug"`
+	Lang   string    `json:"lang"`
+	Status string    `json:"status"` // "Accepted", "Wrong Answer", ...
+	At     time.Time `json:"at"`
+}
+
+// Accepted is whether LeetCode accepted it.
+func (s Submission) Accepted() bool { return s.Status == "Accepted" }
+
+// RecentAccepted is the user's latest accepted problems (public, by username).
+func (c *Client) RecentAccepted(ctx context.Context, username string, limit int) ([]Submission, error) {
+	var d struct {
+		List []struct {
+			ID        string `json:"id"`
+			TitleSlug string `json:"titleSlug"`
+			Timestamp string `json:"timestamp"`
+		} `json:"recentAcSubmissionList"`
+	}
+	err := c.GraphQL(ctx, `query recentAc($username: String!, $limit: Int!) {
+  recentAcSubmissionList(username: $username, limit: $limit) { id titleSlug timestamp }
+}`, map[string]any{"username": username, "limit": limit}, &d)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Submission, 0, len(d.List))
+	for _, r := range d.List {
+		ts, _ := strconv.ParseInt(r.Timestamp, 10, 64)
+		out = append(out, Submission{ID: r.ID, Slug: r.TitleSlug, Status: "Accepted", At: time.Unix(ts, 0)})
+	}
+	return out, nil
+}
+
+// RecentSubmissions is the signed-in user's latest submissions, any verdict.
+func (c *Client) RecentSubmissions(ctx context.Context, limit int) ([]Submission, error) {
+	var d struct {
+		List *struct {
+			Submissions []struct {
+				ID            string `json:"id"`
+				TitleSlug     string `json:"titleSlug"`
+				Lang          string `json:"lang"`
+				StatusDisplay string `json:"statusDisplay"`
+				Timestamp     string `json:"timestamp"`
+			} `json:"submissions"`
+		} `json:"submissionList"`
+	}
+	err := c.GraphQL(ctx, `query submissions($offset: Int!, $limit: Int!) {
+  submissionList(offset: $offset, limit: $limit) { submissions { id titleSlug lang statusDisplay timestamp } }
+}`, map[string]any{"offset": 0, "limit": limit}, &d)
+	if err != nil {
+		return nil, err
+	}
+	if d.List == nil {
+		return nil, nil
+	}
+	var out []Submission
+	for _, r := range d.List.Submissions {
+		ts, _ := strconv.ParseInt(r.Timestamp, 10, 64)
+		out = append(out, Submission{ID: r.ID, Slug: r.TitleSlug, Lang: r.Lang, Status: r.StatusDisplay, At: time.Unix(ts, 0)})
+	}
+	return out, nil
+}
+
+// QuestionSubmissions is the signed-in user's submissions for one problem,
+// newest first.
+func (c *Client) QuestionSubmissions(ctx context.Context, slug string, limit int) ([]Submission, error) {
+	var d struct {
+		List *struct {
+			Submissions []struct {
+				ID            string `json:"id"`
+				Lang          string `json:"lang"`
+				StatusDisplay string `json:"statusDisplay"`
+				Timestamp     string `json:"timestamp"`
+			} `json:"submissions"`
+		} `json:"questionSubmissionList"`
+	}
+	err := c.GraphQL(ctx, `query submissionList($offset: Int!, $limit: Int!, $questionSlug: String!) {
+  questionSubmissionList(offset: $offset, limit: $limit, questionSlug: $questionSlug) {
+    submissions { id lang statusDisplay timestamp }
+  }
+}`, map[string]any{"offset": 0, "limit": limit, "questionSlug": slug}, &d)
+	if err != nil {
+		return nil, err
+	}
+	if d.List == nil {
+		return nil, nil
+	}
+	var out []Submission
+	for _, r := range d.List.Submissions {
+		ts, _ := strconv.ParseInt(r.Timestamp, 10, 64)
+		out = append(out, Submission{ID: r.ID, Slug: slug, Lang: r.Lang, Status: r.StatusDisplay, At: time.Unix(ts, 0)})
+	}
+	return out, nil
+}
+
+// SubmissionCode is the code of one of the user's submissions.
+func (c *Client) SubmissionCode(ctx context.Context, id string) (code, lang string, err error) {
+	n, err := strconv.Atoi(id)
+	if err != nil {
+		return "", "", fmt.Errorf("submission id %q", id)
+	}
+	var d struct {
+		Details *struct {
+			Code string `json:"code"`
+			Lang struct {
+				Name string `json:"name"`
+			} `json:"lang"`
+		} `json:"submissionDetails"`
+	}
+	err = c.GraphQL(ctx, `query submissionDetails($submissionId: Int!) {
+  submissionDetails(submissionId: $submissionId) { code lang { name } }
+}`, map[string]any{"submissionId": n}, &d)
+	if err != nil {
+		return "", "", err
+	}
+	if d.Details == nil {
+		return "", "", fmt.Errorf("LeetCode has no submission %s", id)
+	}
+	return d.Details.Code, d.Details.Lang.Name, nil
+}

@@ -44,18 +44,21 @@ type fakeBackend struct {
 	inputs   map[string]string
 	company  []leetcode.Problem
 
-	tags       map[string][]string
-	imgs       []*images.Image // what Images returns
-	opened     []string        // OpenFile calls
-	editor     string          // the editor command; "" is true(1)
-	theme, bg  string
-	snow       string // "" is off
-	advent     string
-	themeSaves int
-	source     string // SignInSource: "Chrome", or "" for hand-pasted cookies
-	refreshOn  bool   // Run reports a sign-in refresh
-	mu         sync.Mutex
-	event      app.SignInEvent
+	tags         map[string][]string
+	imgs         []*images.Image // what Images returns
+	opened       []string        // OpenFile calls
+	editor       string          // the editor command; "" is true(1)
+	theme, bg    string
+	snow         string // "" is off
+	syncs        int
+	syncStatuses map[string]string
+	lastSub      map[string]string // slug.lang → code
+	advent       string
+	themeSaves   int
+	source       string // SignInSource: "Chrome", or "" for hand-pasted cookies
+	refreshOn    bool   // Run reports a sign-in refresh
+	mu           sync.Mutex
+	event        app.SignInEvent
 }
 
 func loadQuestion(t *testing.T, slug string) *leetcode.Question {
@@ -118,6 +121,22 @@ func (f *fakeBackend) OpenFile(p string) error { f.opened = append(f.opened, p);
 
 func (f *fakeBackend) TagFilter(list string) []string { return f.tags[list] }
 func (f *fakeBackend) ThemeSetting() (string, string) { return f.theme, f.bg }
+func (f *fakeBackend) Sync(context.Context) (app.SyncResult, error) {
+	f.syncs++
+	return app.SyncResult{Statuses: f.syncStatuses}, nil
+}
+func (f *fakeBackend) LastSubmission(_ context.Context, slug, lang string) (string, bool, error) {
+	code, ok := f.lastSub[slug+"."+lang]
+	return code, ok, nil
+}
+func (f *fakeBackend) PrefillSolution(q *leetcode.Question, lang, code string) (string, bool, error) {
+	path := f.SolutionPath(q.Slug, lang)
+	if _, err := os.Stat(path); err == nil {
+		return path, false, nil
+	}
+	_ = os.MkdirAll(filepath.Dir(path), 0o755)
+	return path, true, os.WriteFile(path, []byte(code), 0o644)
+}
 func (f *fakeBackend) Effects() (string, string, string) {
 	if f.snow == "" {
 		return "off", "on", "off" // goldens: no snow or tree unless a test asks

@@ -134,7 +134,12 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 			p.refs = images.Refs(p.q.Content)
 			p.imgs = nil
 			p.render()
-			return p.loadImages()
+			return tea.Batch(p.loadImages(), p.prefill())
+		}
+		return nil
+	case prefillMsg:
+		if msg.slug == p.slug && msg.written {
+			return p.m.setFlash("Loaded your last submission from LeetCode into "+p.m.o.Backend.DisplayPath(msg.path), false)
 		}
 		return nil
 	case imagesMsg:
@@ -225,7 +230,7 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 					p.m.o.Backend.SetLang(p.slug, it.slug)
 					p.modal = modalNone
 					path := p.m.o.Backend.DisplayPath(p.m.o.Backend.SolutionPath(p.slug, it.slug))
-					flash := p.m.setFlash("Language: "+it.name+" · "+path, false)
+					flash := tea.Batch(p.m.setFlash("Language: "+it.name+" · "+path, false), p.prefill())
 					if p.split != nil && p.split.pane != nil {
 						// The editor has the old language's file: save it, open the new one.
 						shown := p.splitShown()
@@ -572,4 +577,32 @@ func overlay(base, card string, w, h int, reset string) string {
 		baseLines[y] = prefix + reset + cl + reset + suffix
 	}
 	return strings.Join(baseLines, "\n")
+}
+
+type prefillMsg struct {
+	slug, path string
+	written    bool
+}
+
+// prefill fills in the solution file from the user's latest LeetCode
+// submission in this language when there is no file yet (never over one).
+func (p *problemView) prefill() tea.Cmd {
+	if p.q == nil || !p.m.o.Backend.SignedIn() {
+		return nil
+	}
+	b, q, slug, lang, ctx := p.m.o.Backend, p.q, p.slug, p.lang, p.m.ctx
+	if _, err := b.ReadSolution(slug, lang); err == nil {
+		return nil
+	}
+	return func() tea.Msg {
+		code, ok, err := b.LastSubmission(ctx, slug, lang)
+		if err != nil || !ok {
+			return nil
+		}
+		path, written, err := b.PrefillSolution(q, lang, code)
+		if err != nil {
+			return nil
+		}
+		return prefillMsg{slug: slug, path: path, written: written}
+	}
 }

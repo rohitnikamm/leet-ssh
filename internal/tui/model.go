@@ -75,8 +75,9 @@ type Model struct {
 	anim       bool   // animations on (config animations, not ReduceMotion)
 	snow       *snowState
 	lastMouseX int
-	mouseOn    bool     // mouse motion reporting asked of the terminal
-	lastFrame  []string // the last frame before snow
+	mouseOn    bool              // mouse motion reporting asked of the terminal
+	lastFrame  []string          // the last frame before snow
+	synced     map[string]string // statuses learned from LeetCode this session
 
 	themes *themePicker // the , screen, when open
 	ctx    context.Context
@@ -172,7 +173,7 @@ func (m *Model) Init() tea.Cmd {
 	if m.o.NoFetch {
 		return tea.Batch(cmds...)
 	}
-	return tea.Batch(append(cmds, m.loadProblems(false), m.loadProfile(false), m.spin.Tick)...)
+	return tea.Batch(append(cmds, m.loadProblems(false), m.loadProfile(false), m.spin.Tick, m.syncNow())...)
 }
 
 func (m *Model) loadProblems(force bool) tea.Cmd {
@@ -234,6 +235,7 @@ func (m *Model) SetProblems(ps []leetcode.Problem) {
 		m.bySlug[p.Slug] = p
 	}
 	m.loading = false
+	m.applySynced(m.synced)
 	for _, c := range m.curated {
 		c.rebuild()
 	}
@@ -322,6 +324,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.setFlash("LeetCode did not accept your cookies; copy them again into ~/.config/leet/config.toml", true)
 		}
 		return m, m.noticeSignIn(false)
+	case syncTickMsg:
+		return m, m.syncNow()
+	case syncMsg:
+		return m, m.syncUpdate(msg)
 	case flashTimeoutMsg:
 		if msg.id == m.flashID {
 			m.flash = ""
