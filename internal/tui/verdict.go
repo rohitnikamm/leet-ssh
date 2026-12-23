@@ -488,8 +488,9 @@ func tokenAt(s string, i int) int {
 }
 
 // listLine is "6/9 in Arrays & Hashing · n next: Top K Frequent" when the
-// problem was opened from a curated list.
-func (v *verdictView) listLine() string {
+// problem was opened from a curated list, cut to w so a long title never
+// wraps into the badge beside it.
+func (v *verdictView) listLine(w int) string {
 	p := v.m.prob
 	if p == nil {
 		return ""
@@ -505,7 +506,7 @@ func (v *verdictView) listLine() string {
 	} else if done == total {
 		out += st.Muted.Render(" · all done")
 	}
-	return out
+	return ansi.Truncate(out, max(w, 1), "…")
 }
 
 // listNext finds the list section the crumb names ("NeetCode 150 › Two
@@ -627,7 +628,7 @@ func (v *verdictView) body(w int) []string {
 		}
 		if r.Kind == leetcode.KindSubmit && v.dist != nil {
 			// The charts (or their one-line form) go under the badge: see lower.
-			if l := v.listLine(); l != "" {
+			if l := v.listLine(w); l != "" {
 				add("", l)
 			}
 		} else if r.Kind == leetcode.KindSubmit {
@@ -639,7 +640,7 @@ func (v *verdictView) body(w int) []string {
 			}
 			add(st.Muted.Render("Runtime ")+st.Text.Render(fmt.Sprintf("%-8s ", r.Runtime))+bar(v.rt, r.RuntimePercentile)+" "+v.beats(r.RuntimePercentile),
 				st.Muted.Render("Memory  ")+st.Text.Render(fmt.Sprintf("%-8s ", r.Memory))+bar(v.mem, r.MemoryPercentile)+" "+v.beats(r.MemoryPercentile))
-			if l := v.listLine(); l != "" {
+			if l := v.listLine(w); l != "" {
 				add("", l)
 			}
 			if v.rate != nil {

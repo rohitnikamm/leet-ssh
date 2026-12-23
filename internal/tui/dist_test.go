@@ -215,3 +215,21 @@ func TestDistOneLiners(t *testing.T) {
 	}
 	_ = f
 }
+
+// Two Sum's runtime buckets are labelled by their middles (16, 49, 82 ms,
+// 33 apart): the first bar is 0–33 ms and holds a 1 ms run.
+func TestBucketsLabelledByMiddle(t *testing.T) {
+	in := []leetcode.Bucket{{Value: 16, Percent: 66.85}, {Value: 49, Percent: 0.03}, {Value: 82, Percent: 0.02}}
+	bs := buckets(in, 1)
+	if bs[0].lo != 0 || bs[0].hi != 33 || bs[1].lo != 33 || bs[2].lo != 66 {
+		t.Fatalf("bars %+v, want 0–33, 33–66, 66–", bs)
+	}
+	if i := youIndex(bs, 1); i != 0 {
+		t.Errorf("a 1 ms run is in bar %d, want 0", i)
+	}
+	// Labels that are starts (the first one at or past the gap) stay put.
+	starts := buckets([]leetcode.Bucket{{Value: 28}, {Value: 32}, {Value: 36}}, 1)
+	if starts[0].lo != 28 || starts[1].lo != 32 {
+		t.Errorf("start-labelled bars moved: %+v", starts)
+	}
+}

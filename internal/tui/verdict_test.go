@@ -342,3 +342,25 @@ func TestBadgeArt(t *testing.T) {
 	}
 	golden.RequireEqual(t, []byte(strings.Join(all, "\n")))
 }
+
+// The "n next: …" line is cut to the text column: a long next title used to
+// wrap, and its tail landed in the badge column and split the badge image.
+func TestListLineFitsColumn(t *testing.T) {
+	f := newFake(t, true)
+	_, v := verdictModel(t, f, leetcode.KindSubmit, termenv.Ascii, false)
+	ok := loadVerdict(t, "submit_accepted.json", leetcode.KindSubmit, "", 0)
+	v.finish(&ok, nil)
+	full := v.listLine(1000)
+	if !strings.Contains(full, "next:") {
+		t.Fatalf("no next line to cut: %q", full)
+	}
+	for _, w := range []int{60, 24, 8} {
+		got := v.listLine(w)
+		if ansi.StringWidth(got) > w {
+			t.Errorf("w=%d: %d wide: %q", w, ansi.StringWidth(got), got)
+		}
+		if ansi.StringWidth(full) > w && !strings.HasSuffix(ansi.Strip(got), "…") {
+			t.Errorf("w=%d: cut line should end in …: %q", w, got)
+		}
+	}
+}

@@ -28,7 +28,23 @@ type distBucket struct {
 
 // buckets turns LeetCode's buckets into bars: each runs up to the next
 // one's start. Values are divided by scale (memory to MB).
+//
+// LeetCode sometimes labels runtime buckets by their middle, not their
+// start: Two Sum's are 16, 49, 82, … ms, 33 apart, and the first holds the
+// 0–33 ms runs (a 1 ms run among them). A first label above zero but below
+// the gap can only be a middle, since nothing runs in under 0 ms, so then
+// every bar moves down by it and the first starts at 0.
 func buckets(in []leetcode.Bucket, scale float64) []distBucket {
+	if len(in) >= 2 {
+		if gap := in[1].Value - in[0].Value; in[0].Value > 0 && in[0].Value < gap {
+			moved := make([]leetcode.Bucket, len(in))
+			for i, b := range in {
+				b.Value = math.Max(0, b.Value-in[0].Value)
+				moved[i] = b
+			}
+			in = moved
+		}
+	}
 	out := make([]distBucket, len(in))
 	for i, b := range in {
 		v := b.Value / scale
