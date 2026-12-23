@@ -95,6 +95,10 @@ type Config struct {
 	// terminal for mouse reporting, which takes the trackpad's scrolling
 	// over); "off" (the default) leaves the mouse to the terminal.
 	SnowSweep string `toml:"snow_sweep"`
+	// PanelBackdrop: how the list panel (L) covers the page. "solid" (the
+	// default) hides it; "frosted" lets its colours glow faintly through,
+	// blurred, with no readable text.
+	PanelBackdrop string `toml:"panel_backdrop"`
 	// Animations: "on" or "off" (off shows every animation's last frame).
 	Animations string `toml:"animations"`
 	// Advent: "auto" (the December tree on Home) or "off".
@@ -199,6 +203,9 @@ snow = "auto"
 # snow_sweep: "on" sweeps snow away where the mouse moves. It needs mouse
 # reporting, so your terminal stops scrolling by itself while it snows.
 snow_sweep = "off"
+# panel_backdrop: how the list panel (L) covers the page: "solid" or
+# "frosted" (the page's colours show through blurred, no text).
+panel_backdrop = "solid"
 animations = "on"
 advent = "auto"
 

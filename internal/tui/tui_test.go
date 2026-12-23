@@ -37,6 +37,7 @@ var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
 
 // fakeBackend serves fixtures; nothing touches the network.
 type fakeBackend struct {
+	frosted  bool
 	signedIn bool
 	premium  bool
 	dir      string
@@ -153,6 +154,7 @@ func (f *fakeBackend) AcceptedDays() (map[string]bool, string) { return f.accept
 func (f *fakeBackend) TreeShown() string                       { return f.treeShown }
 func (f *fakeBackend) SetTreeShown(d string)                   { f.treeShown = d }
 func (f *fakeBackend) SnowSweep() bool                         { return f.sweep }
+func (f *fakeBackend) PanelFrosted() bool                      { return f.frosted }
 func (f *fakeBackend) SetSnow(v string) error {
 	f.snow = v
 	f.snowSaved = append(f.snowSaved, v)

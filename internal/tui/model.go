@@ -80,6 +80,7 @@ type Model struct {
 	lastMouseX    int
 	mouseOn       bool // mouse motion reporting asked of the terminal
 	sweep         bool // snow_sweep = "on": the mouse sweeps snow
+	frosted       bool // panel_backdrop = "frosted": the page glows through the list panel, blurred
 	wheel         wheelState
 	wheelClock    func() time.Time // time.Now; tests set it
 	pileRenderer  pileRenderer     // how settled snow is drawn (columnPiles)
@@ -155,6 +156,7 @@ func New(o Options) *Model {
 	snowSetting, animSetting, adventSetting := o.Backend.Effects()
 	m.adventSetting = adventSetting
 	m.sweep = o.Backend.SnowSweep()
+	m.frosted = o.Backend.PanelFrosted()
 	m.anim = animSetting != "off" && !o.ReduceMotion
 	seed := o.Seed
 	if seed == 0 {

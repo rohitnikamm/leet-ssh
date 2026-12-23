@@ -206,39 +206,39 @@ func TestPlaylistNext(t *testing.T) {
 
 // The see-through: empty panel cells show the page's character in its
 // colour blended 80% into the panel; text cells stay solid.
-func TestPanelSeeThrough(t *testing.T) {
-	m, _ := panelModel(t, termenv.TrueColor, 140, 40)
-	press(m, open3sum+"L")
-	h := m.bodyHeight()
+func TestPanelSolidAndFrosted(t *testing.T) {
 	row := "\x1b[38;2;255;0;0m" + strings.Repeat("X", 140) + "\x1b[0m"
-	body := strings.TrimSuffix(strings.Repeat(row+"\n", h), "\n")
-	out := strings.Split(m.panelOverlay(body, 140, h), "\n")
-	grid := m.panelView(panelW, h)
-	want := mix("#ff0000", m.panelBg(), seeThrough)
-	clear, used := 0, 0
-	for y := 0; y < h; y++ {
-		cells := pageCells(out[y], 140)
-		if panelRowUsed(grid[y]) {
-			used++
+	for _, frosted := range []bool{false, true} {
+		m, f := panelModel(t, termenv.TrueColor, 140, 40)
+		f.frosted = frosted
+		m.frosted = frosted
+		press(m, open3sum+"L")
+		h := m.bodyHeight()
+		body := strings.TrimSuffix(strings.Repeat(row+"\n", h), "\n")
+		out := strings.Split(m.panelOverlay(body, 140, h), "\n")
+		c := rgb(mix(m.panelBg(), "#ff0000", frostStrength))
+		tint := fmt.Sprintf("48;2;%d;%d;%d", c[0], c[1], c[2])
+		tinted := 0
+		for y := 0; y < h; y++ {
+			cells := pageCells(out[y], 140)
 			for x := 0; x < panelW; x++ {
-				if cells[x].r == 'X' || cells[x].fg == want {
-					t.Fatalf("row %d holds the panel but shows the page at %d: %q", y, x, ansi.Strip(out[y])[:panelW])
+				if cells[x].r == 'X' {
+					t.Fatalf("frosted=%v: row %d shows page text at %d: %q", frosted, y, x, ansi.Strip(out[y])[:panelW])
 				}
 			}
-		} else {
-			clear++
-			for x := 0; x < panelW-1; x++ { // the edge line is the last column
-				if cells[x].r != 'X' || cells[x].fg != want {
-					t.Fatalf("empty row %d, cell %d shows %q in %s, want X in %s", y, x, cells[x].r, cells[x].fg, want)
-				}
+			if strings.Contains(ansi.Truncate(out[y], panelW, ""), tint) {
+				tinted++
+			}
+			if cells[panelW+2].r != 'X' || cells[panelW+2].fg != "#ff0000" {
+				t.Fatalf("row %d: the page right of the panel changed", y)
 			}
 		}
-		if cells[panelW+2].r != 'X' || cells[panelW+2].fg != "#ff0000" {
-			t.Fatalf("row %d: the page right of the panel changed", y)
+		if frosted && tinted < h/2 {
+			t.Errorf("frosted: only %d of %d rows carry the blurred page colour %s", tinted, h, tint)
 		}
-	}
-	if clear == 0 || used < 8 {
-		t.Errorf("%d see-through rows and %d panel rows", clear, used)
+		if !frosted && tinted > 0 {
+			t.Errorf("solid: %d rows carry the page colour", tinted)
+		}
 	}
 	// Without colour the panel is opaque.
 	a, _ := panelModel(t, termenv.Ascii, 140, 40)

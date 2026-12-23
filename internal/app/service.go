@@ -69,6 +69,7 @@ type Backend interface {
 	Effects() (snow, animations, advent string)
 	// SnowSweep is config.toml's snow_sweep = "on".
 	SnowSweep() bool
+	PanelFrosted() bool
 	// SetSnow writes config.toml's snow ("auto", "on" or "off").
 	SetSnow(value string) error
 
@@ -453,6 +454,8 @@ func (s *Service) SetSnow(value string) error {
 
 // SnowSweep reports whether the mouse may sweep snow (snow_sweep = "on").
 func (s *Service) SnowSweep() bool { return s.Config().SnowSweep == "on" }
+
+func (s *Service) PanelFrosted() bool { return s.Config().PanelBackdrop == "frosted" }
 
 func (s *Service) Effects() (string, string, string) {
 	c := s.Config()

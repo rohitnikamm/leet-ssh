@@ -465,15 +465,15 @@ func xterm256(n int) string {
 	return ""
 }
 
-// seeThrough is how far the page beneath shows on the panel's empty
-// rows: its colour is blended this far into the panel.
-const seeThrough = 0.89
+// frostStrength is how far the blurred page tints the frosted panel where
+// the page is densest.
+const frostStrength = 0.22
 
-// panelOverlay lays the panel over the body's left side (or all of it).
-// A row holding any of the panel (a list row, the title, the search, the
-// legend, the keys) is solid across the panel; only rows with nothing on
-// them show the page beneath, its colours blended 89% into the panel.
-// Without colour the panel is opaque.
+// panelOverlay lays the panel over the body's left side (or all of it). The
+// panel is solid: no page text shows through it. With panel_backdrop =
+// "frosted" the page's colours glow faintly through its empty cells,
+// blurred over a few cells each way, so the page reads as soft patches of
+// colour and never as text.
 // panelRowUsed says whether a panel row holds anything: a character or a
 // background of its own (the cursor row, the search box). The edge line
 // down its right side doesn't count.
@@ -499,9 +499,11 @@ func (m *Model) panelOverlay(body string, w, h int) string {
 	plain := m.o.Renderer.ColorProfile() == termenv.Ascii
 	bgHex := m.panelBg()
 	text := m.st.Hex(m.st.T.Text)
+	var frost [][]string
+	if m.frosted && !plain {
+		frost = frostCells(lines, pw, h, bgHex, text)
+	}
 	for y := 0; y < h && y < len(lines); y++ {
-		under := pageCells(lines[y], pw)
-		solid := plain || panelRowUsed(grid[y])
 		var b strings.Builder
 		var run []rune
 		var runStyle lipgloss.Style
@@ -520,17 +522,13 @@ func (m *Model) panelOverlay(body string, w, h int) string {
 			bg := c.bg
 			if bg == "" {
 				bg = bgHex
+				if frost != nil && x < pw-1 {
+					bg = frost[y][x]
+				}
 			}
 			r, fg, bold := c.r, c.fg, c.bold
 			if r == 0 {
 				r, fg = ' ', ""
-				if !solid && under[x].r != ' ' {
-					base := under[x].fg
-					if base == "" {
-						base = text
-					}
-					r, fg = under[x].r, mix(base, bgHex, seeThrough)
-				}
 			}
 			if fg == "" {
 				fg = text
@@ -557,4 +555,60 @@ func (m *Model) panelOverlay(body string, w, h int) string {
 		lines[y] = b.String() + rest
 	}
 	return strings.Join(lines, "\n")
+}
+
+// frostCells blurs the page under the panel into a background colour for
+// each cell: the average colour of the text within 3 columns and 1 row,
+// tinting the panel in proportion to how much text is there.
+func frostCells(lines []string, pw, h int, bgHex, text string) [][]string {
+	const rx, ry = 3, 1
+	ink := make([][][3]int, h)
+	has := make([][]bool, h)
+	for y := 0; y < h; y++ {
+		ink[y] = make([][3]int, pw)
+		has[y] = make([]bool, pw)
+		if y >= len(lines) {
+			continue
+		}
+		for x, c := range pageCells(lines[y], pw) {
+			if c.r == ' ' {
+				continue
+			}
+			fg := c.fg
+			if fg == "" {
+				fg = text
+			}
+			ink[y][x], has[y][x] = rgb(fg), true
+		}
+	}
+	out := make([][]string, h)
+	for y := 0; y < h; y++ {
+		out[y] = make([]string, pw)
+		for x := 0; x < pw; x++ {
+			var sum [3]int
+			n, total := 0, 0
+			for dy := -ry; dy <= ry; dy++ {
+				for dx := -rx; dx <= rx; dx++ {
+					yy, xx := y+dy, x+dx
+					if yy < 0 || yy >= h || xx < 0 || xx >= pw {
+						continue
+					}
+					total++
+					if has[yy][xx] {
+						n++
+						for i := range sum {
+							sum[i] += ink[yy][xx][i]
+						}
+					}
+				}
+			}
+			if n == 0 {
+				out[y][x] = bgHex
+				continue
+			}
+			avg := fmt.Sprintf("#%02x%02x%02x", sum[0]/n, sum[1]/n, sum[2]/n)
+			out[y][x] = mix(bgHex, avg, frostStrength*float64(n)/float64(total))
+		}
+	}
+	return out
 }
