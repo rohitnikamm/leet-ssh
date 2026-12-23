@@ -1,0 +1,145 @@
+package tui
+
+import (
+	"fmt"
+
+	"github.com/charmbracelet/bubbles/list"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/rohitnikamm/leet/internal/leetcode"
+)
+
+var (
+	difficultyFilters = []string{"All", "Easy", "Medium", "Hard"}
+	statusFilters     = []string{"All", "Solved", "Attempted", "To do"}
+)
+
+// allView is every LeetCode problem, paged, searchable and filterable.
+type allView struct {
+	m      *Model
+	plist  list.Model
+	diff   int
+	status int
+	w, h   int
+	count  int
+}
+
+func newAllView(m *Model) *allView {
+	a := &allView{m: m}
+	a.plist = newProblemList(m.st, nil, 60, 10, true)
+	return a
+}
+
+func (a *allView) keep(p leetcode.Problem) bool {
+	if a.diff > 0 && p.Difficulty != difficultyFilters[a.diff] {
+		return false
+	}
+	switch a.status {
+	case 1:
+		return p.Status == "ac"
+	case 2:
+		return p.Status == "notac"
+	case 3:
+		return p.Status == ""
+	}
+	return true
+}
+
+func (a *allView) rebuild() {
+	var items []list.Item
+	for _, p := range a.m.problems {
+		if a.keep(p) {
+			items = append(items, problemItem{p})
+		}
+	}
+	a.count = len(items)
+	idx := a.plist.Index()
+	a.plist.SetItems(items)
+	if idx < len(items) {
+		a.plist.Select(idx)
+	}
+}
+
+func (a *allView) resize(w, h int) {
+	a.w, a.h = w, h
+	a.plist.SetSize(w-4, h-3) // pane border+padding, heading line
+}
+
+func (a *allView) typing() bool { return a.plist.SettingFilter() }
+
+func (a *allView) handleKey(msg tea.KeyMsg) tea.Cmd {
+	if !a.plist.SettingFilter() {
+		switch msg.String() {
+		case "d":
+			a.diff = (a.diff + 1) % len(difficultyFilters)
+			a.plist.Select(0)
+			a.rebuild()
+			return nil
+		case "f":
+			a.status = (a.status + 1) % len(statusFilters)
+			a.plist.Select(0)
+			a.rebuild()
+			return nil
+		case "enter", "right":
+			if it, ok := a.plist.SelectedItem().(problemItem); ok {
+				return func() tea.Msg { return openProblemMsg{it.p.Slug, "All problems"} }
+			}
+			return nil
+		case "q":
+			a.m.tab = tabHome
+			return nil
+		case "esc":
+			if !a.plist.IsFiltered() {
+				a.m.tab = tabHome
+				return nil
+			}
+		}
+	}
+	var cmd tea.Cmd
+	a.plist, cmd = a.plist.Update(msg)
+	return cmd
+}
+
+func (a *allView) chips() string {
+	st := a.m.st
+	chip := func(label string, opts []string, sel int) string {
+		s := st.Muted.Render(label + " ")
+		if sel == 0 {
+			return s + st.Chip.Render(opts[0])
+		}
+		return s + st.ChipActive.Render(opts[sel])
+	}
+	return chip("d", difficultyFilters, a.diff) + "  " + chip("f", statusFilters, a.status)
+}
+
+func (a *allView) view() string {
+	st := a.m.st
+	var head string
+	switch {
+	case a.plist.FilterState() != list.Unfiltered:
+		head = filterHead(st, a.plist)
+	default:
+		left := st.Section.Render("All problems") + st.Muted.Render(fmt.Sprintf("  %d", a.count))
+		head = left + spaces(a.w-4-lipgloss.Width(left)-lipgloss.Width(a.chips())) + a.chips()
+	}
+	body := a.plist.View()
+	if len(a.m.problems) == 0 {
+		switch {
+		case a.m.loading && a.m.loadTotal > 0:
+			body = "\n  " + a.m.spin.View() + st.Muted.Render(fmt.Sprintf(" Fetching the problem list from LeetCode… %d/%d pages", a.m.loadDone, a.m.loadTotal))
+		case a.m.loading:
+			body = "\n  " + a.m.spin.View() + st.Muted.Render(" Fetching the problem list from LeetCode…")
+		case a.m.loadErr != nil:
+			body = "\n  " + st.FlashErr.Render("Could not fetch problems: "+a.m.loadErr.Error()) + "\n  " + st.Muted.Render("Press R to try again.")
+		}
+	}
+	return st.PaneFocused.Width(a.w - 2).Height(a.h - 2).Render(head + "\n" + body)
+}
+
+func spaces(n int) string {
+	if n < 1 {
+		n = 1
+	}
+	return fmt.Sprintf("%*s", n, "")
+}

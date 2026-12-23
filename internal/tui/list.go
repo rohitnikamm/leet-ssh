@@ -1,0 +1,266 @@
+package tui
+
+import (
+	"fmt"
+	"io"
+	"sort"
+	"strings"
+
+	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/paginator"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/rohitnikamm/leet/internal/leetcode"
+)
+
+// problemItem is a problem row in a bubbles list.
+type problemItem struct{ p leetcode.Problem }
+
+func (i problemItem) FilterValue() string { return i.p.FrontendID + " " + i.p.Title }
+
+// problemDelegate draws one problem per line:
+//
+//	▌ ✓   15  3Sum                                   Medium  40%
+type problemDelegate struct {
+	st       Styles
+	showRate bool
+	showFreq bool
+}
+
+func (d problemDelegate) Height() int                         { return 1 }
+func (d problemDelegate) Spacing() int                        { return 0 }
+func (d problemDelegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
+
+func (d problemDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
+	it, ok := item.(problemItem)
+	if !ok {
+		return
+	}
+	fmt.Fprint(w, problemRow(d.st, it.p, m.Width(), index == m.Index(), d.showRate && m.Width() >= 70, d.showFreq))
+}
+
+func statusIcon(st Styles, status string) string {
+	switch status {
+	case "ac":
+		return st.Good.Render("✓")
+	case "notac":
+		return st.Warn.Render("◐")
+	}
+	return st.Faint.Render("·")
+}
+
+func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, showFreq bool) string {
+	diffW := 7
+	right := st.Difficulty(p.Difficulty).Render(fmt.Sprintf("%-6s", p.Difficulty))
+	rightW := diffW
+	if showRate {
+		right += st.Muted.Render(fmt.Sprintf(" %3.0f%%", p.AcRate))
+		rightW += 5
+	}
+	if showFreq && p.Frequency > 0 {
+		right = st.Muted.Render(fmt.Sprintf("%3.0f%% ", p.Frequency)) + right
+		rightW += 5
+	}
+	id := fmt.Sprintf("%5s", p.FrontendID)
+	lock := ""
+	lockW := 0
+	if p.PaidOnly {
+		lock = " " + st.Muted.Render("◆")
+		lockW = 2
+	}
+	// 2 bar + 2 icon + 5 id + 2 gap + title + lock + 1 gap + right
+	titleW := width - 2 - 2 - 5 - 2 - lockW - 1 - rightW
+	if titleW < 8 {
+		titleW = 8
+	}
+	title := ansi.Truncate(p.Title, titleW, "…")
+	pad := strings.Repeat(" ", max(0, titleW-lipgloss.Width(title)))
+
+	bar := "  "
+	idS := st.Muted.Render(id)
+	titleS := st.Text.Render(title)
+	if selected {
+		bar = st.Accent.Render("▌ ")
+		titleS = st.Bold.Render(title)
+		idS = st.Accent.Render(id)
+	}
+	return bar + statusIcon(st, p.Status) + " " + idS + "  " + titleS + lock + pad + " " + right
+}
+
+// newProblemList makes a bubbles list of problems with leet's keys and look.
+func newProblemList(st Styles, items []list.Item, w, h int, showRate bool) list.Model {
+	d := problemDelegate{st: st, showRate: showRate}
+	l := list.New(items, d, w, h)
+	styleList(st, &l)
+	return l
+}
+
+// styleList applies leet's colours and keys to a bubbles list.
+func styleList(st Styles, l *list.Model) {
+	l.SetShowTitle(false)
+	l.SetShowHelp(false)
+	l.SetShowStatusBar(false)
+	l.SetFilteringEnabled(true)
+	l.SetShowFilter(false) // leet draws the filter input itself
+	l.DisableQuitKeybindings()
+	l.KeyMap.NextPage = key.NewBinding(key.WithKeys("pgdown", "ctrl+f"), key.WithHelp("pgdn", "next page"))
+	l.KeyMap.PrevPage = key.NewBinding(key.WithKeys("pgup", "ctrl+b"), key.WithHelp("pgup", "prev page"))
+	l.KeyMap.ShowFullHelp.SetEnabled(false)
+	l.KeyMap.CloseFullHelp.SetEnabled(false)
+
+	s := list.DefaultStyles()
+	s.TitleBar = st.r.NewStyle()
+	s.Title = st.Section
+	s.FilterPrompt = st.Accent
+	s.FilterCursor = st.Accent
+	s.DefaultFilterCharacterMatch = st.r.NewStyle().Underline(true)
+	s.StatusBar = st.Muted
+	s.StatusEmpty = st.Muted
+	s.StatusBarActiveFilter = st.Accent
+	s.StatusBarFilterCount = st.Faint
+	s.NoItems = st.Muted.PaddingLeft(2)
+	s.PaginationStyle = st.r.NewStyle().PaddingLeft(2)
+	s.HelpStyle = st.Muted
+	s.ActivePaginationDot = st.Accent.SetString("•")
+	s.InactivePaginationDot = st.Faint.SetString("•")
+	s.ArabicPagination = st.Faint
+	s.DividerDot = st.Faint.SetString(" • ")
+	l.Styles = s
+	l.FilterInput.PromptStyle = st.Accent
+	l.FilterInput.Cursor.Style = st.Accent
+	l.FilterInput.TextStyle = st.Text
+	l.FilterInput.Prompt = "/ "
+	l.SetStatusBarItemName("problem", "problems")
+	l.Filter = substringFilter
+	l.Paginator.Type = paginator.Arabic
+}
+
+// substringFilter keeps items containing every word of the search, in any
+// order (case-insensitive); earlier matches rank first. LeetCode titles are
+// short, so fuzzy matching finds far too much.
+func substringFilter(term string, targets []string) []list.Rank {
+	words := strings.Fields(strings.ToLower(term))
+	var ranks []list.Rank
+	var firsts []int
+	for i, t := range targets {
+		lt := strings.ToLower(t)
+		var matched []int
+		first := len(lt)
+		ok := true
+		for _, w := range words {
+			at := strings.Index(lt, w)
+			if at < 0 {
+				ok = false
+				break
+			}
+			first = min(first, at)
+			for j := 0; j < len([]rune(w)); j++ {
+				matched = append(matched, len([]rune(lt[:at]))+j)
+			}
+		}
+		if ok {
+			ranks = append(ranks, list.Rank{Index: i, MatchedIndexes: matched})
+			firsts = append(firsts, first)
+		}
+	}
+	idx := make([]int, len(ranks))
+	for i := range idx {
+		idx[i] = i
+	}
+	sort.SliceStable(idx, func(a, b int) bool { return firsts[idx[a]] < firsts[idx[b]] })
+	out := make([]list.Rank, len(ranks))
+	for i, j := range idx {
+		out[i] = ranks[j]
+	}
+	return out
+}
+
+// updateList passes msg to a list. bubbles filters in the background, one
+// command per keystroke, and those can finish out of order: results for "tw"
+// may land after the ones for "two". So when results arrive, check they are for
+// the current search and filter again (synchronously) if not. bubbles also does
+// not recount its pages then; SetSize makes it.
+func updateList(l *list.Model, msg tea.Msg) tea.Cmd {
+	var cmd tea.Cmd
+	*l, cmd = l.Update(msg)
+	if _, ok := msg.(list.FilterMatchesMsg); ok {
+		if l.FilterState() != list.Unfiltered && l.FilterValue() != "" {
+			items := l.Items()
+			targets := make([]string, len(items))
+			for i, it := range items {
+				targets[i] = it.FilterValue()
+			}
+			if len(substringFilter(l.FilterValue(), targets)) != len(l.VisibleItems()) {
+				typing := l.SettingFilter()
+				l.SetFilterText(l.FilterValue())
+				if typing {
+					l.SetFilterState(list.Filtering)
+				}
+			}
+		}
+		l.SetSize(l.Width(), l.Height())
+	}
+	return cmd
+}
+
+// filterHead draws the search line for a list that is being filtered.
+func filterHead(st Styles, l list.Model) string {
+	cursor := ""
+	if l.SettingFilter() {
+		cursor = st.Accent.Render("▏")
+	}
+	return st.Accent.Render("/ ") + st.Text.Render(l.FilterValue()) + cursor +
+		st.Muted.Render(fmt.Sprintf("   %d found", len(l.VisibleItems())))
+}
+
+func problemItems(ps []leetcode.Problem) []list.Item {
+	items := make([]list.Item, len(ps))
+	for i, p := range ps {
+		items[i] = problemItem{p}
+	}
+	return items
+}
+
+// companyItem is a company row.
+type companyItem struct{ c leetcode.Company }
+
+func (i companyItem) FilterValue() string { return i.c.Name }
+
+type companyDelegate struct{ st Styles }
+
+func (d companyDelegate) Height() int                         { return 1 }
+func (d companyDelegate) Spacing() int                        { return 0 }
+func (d companyDelegate) Update(tea.Msg, *list.Model) tea.Cmd { return nil }
+func (d companyDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
+	it, ok := item.(companyItem)
+	if !ok {
+		return
+	}
+	count := fmt.Sprintf("%d problems", it.c.QuestionCount)
+	nameW := m.Width() - 2 - 1 - len(count) - 1
+	name := ansi.Truncate(it.c.Name, max(nameW, 6), "…")
+	pad := strings.Repeat(" ", max(0, nameW-lipgloss.Width(name)))
+	if index == m.Index() {
+		fmt.Fprint(w, d.st.Accent.Render("▌ ")+d.st.Bold.Render(name)+pad+" "+d.st.Muted.Render(count))
+		return
+	}
+	fmt.Fprint(w, "  "+d.st.Text.Render(name)+pad+" "+d.st.Faint.Render(count))
+}
+
+// bar draws a static progress bar of width w.
+func bar(st Styles, done, total, w int) string {
+	if w < 1 {
+		return ""
+	}
+	filled := 0
+	if total > 0 {
+		filled = done * w / total
+		if done > 0 && filled == 0 {
+			filled = 1
+		}
+	}
+	return st.Accent.Render(strings.Repeat("━", filled)) + st.Faint.Render(strings.Repeat("━", w-filled))
+}

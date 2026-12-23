@@ -1,0 +1,332 @@
+// Package app ties the LeetCode client, the cache and the remembered state
+// together for the TUI.
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/rohitnikamm/leet/internal/cache"
+	"github.com/rohitnikamm/leet/internal/config"
+	"github.com/rohitnikamm/leet/internal/leetcode"
+	"github.com/rohitnikamm/leet/internal/state"
+)
+
+// Profile is what the home screen shows about the user.
+type Profile struct {
+	SignedIn bool               `json:"signed_in"`
+	Username string             `json:"username"`
+	Premium  bool               `json:"premium"`
+	Progress *leetcode.Progress `json:"progress"`
+}
+
+// Backend is everything the TUI needs. Service implements it; tests fake it.
+type Backend interface {
+	SignedIn() bool
+	Problems(ctx context.Context, force bool, progress func(done, total int)) ([]leetcode.Problem, error)
+	Question(ctx context.Context, slug string, force bool) (*leetcode.Question, error)
+	Profile(ctx context.Context, force bool) (*Profile, error)
+	Companies(ctx context.Context, force bool) ([]leetcode.Company, error)
+	CompanyProblems(ctx context.Context, company, period string, force bool) ([]leetcode.Problem, error)
+	Run(ctx context.Context, q *leetcode.Question, lang, code, input string) (leetcode.Verdict, error)
+	Submit(ctx context.Context, q *leetcode.Question, lang, code string) (leetcode.Verdict, error)
+
+	Lang(slug string) string
+	SetLang(slug, lang string)
+	CustomInput(slug string) string
+	SetCustomInput(slug, input string)
+
+	SolutionPath(slug, lang string) string
+	EnsureSolution(q *leetcode.Question, lang string) (path string, created bool, err error)
+	ReadSolution(slug, lang string) (string, error)
+	Editor(sessionEnv []string) string
+	DisplayPath(path string) string
+}
+
+// Service is the real Backend.
+type Service struct {
+	Paths config.Paths
+	Cache *cache.Store
+	State *state.Store
+
+	// NewClient builds a LeetCode client from the cookies; tests point it elsewhere.
+	NewClient func(cfg config.Config) *leetcode.Client
+
+	mu       sync.Mutex
+	problems []leetcode.Problem
+}
+
+// NewService opens the cache and state under p.
+func NewService(p config.Paths) (*Service, error) {
+	if _, err := config.Load(p); err != nil {
+		return nil, err
+	}
+	st, err := state.Open(p.StateFile)
+	if err != nil {
+		return nil, err
+	}
+	return &Service{
+		Paths: p,
+		Cache: cache.New(p.CacheDir),
+		State: st,
+		NewClient: func(cfg config.Config) *leetcode.Client {
+			return leetcode.New(cfg.LeetcodeSession, cfg.CSRFToken)
+		},
+	}, nil
+}
+
+// Config reads config.toml again, so new cookies work without a restart.
+func (s *Service) Config() config.Config {
+	cfg, err := config.Load(s.Paths)
+	if err != nil {
+		cfg, _ = config.Parse(nil)
+	}
+	return cfg
+}
+
+func (s *Service) client() *leetcode.Client { return s.NewClient(s.Config()) }
+
+// SignedIn reports whether cookies are configured.
+func (s *Service) SignedIn() bool { return s.Config().SignedIn() }
+
+func (s *Service) cacheKey(base string) string {
+	if s.SignedIn() {
+		return base + "_user" // statuses depend on who is asking
+	}
+	return base + "_anon"
+}
+
+// Problems returns the full problem list, from the cache when it is fresh.
+func (s *Service) Problems(ctx context.Context, force bool, progress func(done, total int)) ([]leetcode.Problem, error) {
+	key := s.cacheKey("problems")
+	var cached []leetcode.Problem
+	found, fresh, _ := s.Cache.Get(key, cache.MaxAge, &cached)
+	if found && fresh && !force {
+		s.setProblems(cached)
+		return cached, nil
+	}
+	all, err := s.client().AllProblems(ctx, progress)
+	if err != nil {
+		if found {
+			s.setProblems(cached)
+			return cached, nil // stale beats nothing
+		}
+		return nil, err
+	}
+	_ = s.Cache.Put(key, all)
+	s.setProblems(all)
+	return all, nil
+}
+
+func (s *Service) setProblems(p []leetcode.Problem) {
+	s.mu.Lock()
+	s.problems = p
+	s.mu.Unlock()
+}
+
+// markSolved records an Accepted submission in the cached list.
+func (s *Service) markSolved(slug string) {
+	key := s.cacheKey("problems")
+	s.mu.Lock()
+	for i := range s.problems {
+		if s.problems[i].Slug == slug {
+			s.problems[i].Status = "ac"
+		}
+	}
+	p := s.problems
+	s.mu.Unlock()
+	if p != nil {
+		_ = s.Cache.Put(key, p)
+	}
+	_ = os.Remove(filepath.Join(s.Cache.Dir, s.cacheKey("profile")+".json"))
+}
+
+// Question returns one problem with its statement.
+func (s *Service) Question(ctx context.Context, slug string, force bool) (*leetcode.Question, error) {
+	key := s.cacheKey("question_" + slug)
+	var q leetcode.Question
+	found, fresh, _ := s.Cache.Get(key, cache.MaxAge, &q)
+	if found && fresh && !force {
+		return &q, nil
+	}
+	got, err := s.client().Question(ctx, slug)
+	if err != nil {
+		if found {
+			return &q, nil
+		}
+		return nil, err
+	}
+	_ = s.Cache.Put(key, got)
+	return got, nil
+}
+
+// Profile returns the signed-in user's progress (cached for 15 minutes).
+func (s *Service) Profile(ctx context.Context, force bool) (*Profile, error) {
+	if !s.SignedIn() {
+		return &Profile{}, nil
+	}
+	key := s.cacheKey("profile")
+	var p Profile
+	found, fresh, _ := s.Cache.Get(key, 15*time.Minute, &p)
+	if found && fresh && !force {
+		return &p, nil
+	}
+	c := s.client()
+	me, err := c.Me(ctx)
+	if err != nil {
+		if found {
+			return &p, nil
+		}
+		return nil, err
+	}
+	if !me.IsSignedIn || me.Username == "" {
+		return nil, leetcode.ErrRejected
+	}
+	p = Profile{SignedIn: true, Username: me.Username, Premium: me.IsPremium != nil && *me.IsPremium}
+	if prog, err := c.Progress(ctx, me.Username); err == nil {
+		p.Progress = prog
+	}
+	_ = s.Cache.Put(key, p)
+	return &p, nil
+}
+
+// Companies lists company tags.
+func (s *Service) Companies(ctx context.Context, force bool) ([]leetcode.Company, error) {
+	var out []leetcode.Company
+	found, fresh, _ := s.Cache.Get("companies", cache.MaxAge, &out)
+	if found && fresh && !force {
+		return out, nil
+	}
+	got, err := s.client().Companies(ctx)
+	if err != nil {
+		if found {
+			return out, nil
+		}
+		return nil, err
+	}
+	_ = s.Cache.Put("companies", got)
+	return got, nil
+}
+
+// CompanyProblems returns a company's list for a period (Premium only).
+func (s *Service) CompanyProblems(ctx context.Context, company, period string, force bool) ([]leetcode.Problem, error) {
+	key := s.cacheKey("company_" + company + "_" + period)
+	var out []leetcode.Problem
+	found, fresh, _ := s.Cache.Get(key, cache.MaxAge, &out)
+	if found && fresh && !force && len(out) > 0 {
+		return out, nil
+	}
+	got, err := s.client().CompanyProblems(ctx, company, period)
+	if err != nil {
+		if found {
+			return out, nil
+		}
+		return nil, err
+	}
+	if len(got) > 0 {
+		_ = s.Cache.Put(key, got)
+	}
+	return got, nil
+}
+
+// Run runs code on the sample (or custom) input.
+func (s *Service) Run(ctx context.Context, q *leetcode.Question, lang, code, input string) (leetcode.Verdict, error) {
+	return s.client().Run(ctx, q, lang, code, input)
+}
+
+// Submit sends code to the judge.
+func (s *Service) Submit(ctx context.Context, q *leetcode.Question, lang, code string) (leetcode.Verdict, error) {
+	v, err := s.client().Submit(ctx, q, lang, code)
+	if err == nil && v.Accepted {
+		s.markSolved(q.Slug)
+	}
+	return v, err
+}
+
+// Lang is the language remembered for slug, or the default.
+func (s *Service) Lang(slug string) string {
+	if l := s.State.Get(slug).Lang; l != "" {
+		return l
+	}
+	return s.Config().DefaultLanguage
+}
+
+// SetLang remembers a language for slug.
+func (s *Service) SetLang(slug, lang string) {
+	_ = s.State.Update(slug, func(p *state.Problem) { p.Lang = lang })
+}
+
+// CustomInput is the saved Run input for slug ("" means the examples).
+func (s *Service) CustomInput(slug string) string { return s.State.Get(slug).Input }
+
+// SetCustomInput saves Run input for slug ("" goes back to the examples).
+func (s *Service) SetCustomInput(slug, input string) {
+	_ = s.State.Update(slug, func(p *state.Problem) { p.Input = input })
+}
+
+// SolutionPath is ~/leet/solutions/<slug>.<ext>.
+func (s *Service) SolutionPath(slug, lang string) string {
+	return filepath.Join(s.Paths.SolutionsDir, slug+"."+leetcode.LangBySlug(lang).Ext)
+}
+
+// EnsureSolution writes the starter code if the file does not exist yet.
+func (s *Service) EnsureSolution(q *leetcode.Question, lang string) (string, bool, error) {
+	path := s.SolutionPath(q.Slug, lang)
+	if _, err := os.Stat(path); err == nil {
+		return path, false, nil
+	}
+	snip, ok := q.Snippet(lang)
+	if !ok {
+		return "", false, fmt.Errorf("LeetCode has no %s starter code for this problem", leetcode.LangBySlug(lang).Name)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return "", false, err
+	}
+	l := leetcode.LangBySlug(lang)
+	header := fmt.Sprintf("%s %s. %s\n%s %s\n\n", l.Comment, q.FrontendID, q.Title, l.Comment, q.URL())
+	if err := os.WriteFile(path, []byte(header+snip.Code+"\n"), 0o644); err != nil {
+		return "", false, err
+	}
+	return path, true, nil
+}
+
+// ReadSolution returns the solution file's contents.
+func (s *Service) ReadSolution(slug, lang string) (string, error) {
+	b, err := os.ReadFile(s.SolutionPath(slug, lang))
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", fmt.Errorf("no solution yet: press e to write one")
+	}
+	return string(b), err
+}
+
+// Editor is the command the e key runs: config.toml's editor, then the SSH
+// client's $EDITOR (if it sends it), then the server's $EDITOR, then vim.
+func (s *Service) Editor(sessionEnv []string) string {
+	if e := strings.TrimSpace(s.Config().Editor); e != "" {
+		return e
+	}
+	for _, kv := range sessionEnv {
+		if v, ok := strings.CutPrefix(kv, "EDITOR="); ok && strings.TrimSpace(v) != "" {
+			return strings.TrimSpace(v)
+		}
+	}
+	if e := strings.TrimSpace(os.Getenv("EDITOR")); e != "" {
+		return e
+	}
+	return "vim"
+}
+
+// DisplayPath shortens the home folder to ~.
+func (s *Service) DisplayPath(path string) string {
+	if rel, err := filepath.Rel(s.Paths.Home, path); err == nil && !strings.HasPrefix(rel, "..") {
+		return "~/" + rel
+	}
+	return path
+}

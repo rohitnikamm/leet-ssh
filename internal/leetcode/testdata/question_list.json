@@ -1,0 +1,159 @@
+{
+    "data": {
+        "problemsetQuestionList": {
+            "total": 4152,
+            "questions": [
+                {
+                    "acRate": 58.25990566452891,
+                    "difficulty": "Easy",
+                    "freqBar": null,
+                    "frontendQuestionId": "1",
+                    "isFavor": false,
+                    "paidOnly": false,
+                    "status": null,
+                    "title": "Two Sum",
+                    "titleSlug": "two-sum",
+                    "topicTags": [
+                        {
+                            "name": "Array",
+                            "id": "VG9waWNUYWdOb2RlOjU=",
+                            "slug": "array"
+                        },
+                        {
+                            "name": "Hash Table",
+                            "id": "VG9waWNUYWdOb2RlOjY=",
+                            "slug": "hash-table"
+                        }
+                    ],
+                    "hasSolution": true,
+                    "hasVideoSolution": true
+                },
+                {
+                    "acRate": 49.840532053506145,
+                    "difficulty": "Medium",
+                    "freqBar": null,
+                    "frontendQuestionId": "2",
+                    "isFavor": false,
+                    "paidOnly": false,
+                    "status": null,
+                    "title": "Add Two Numbers",
+                    "titleSlug": "add-two-numbers",
+                    "topicTags": [
+                        {
+                            "name": "Linked List",
+                            "id": "VG9waWNUYWdOb2RlOjc=",
+                            "slug": "linked-list"
+                        },
+                        {
+                            "name": "Math",
+                            "id": "VG9waWNUYWdOb2RlOjg=",
+                            "slug": "math"
+                        },
+                        {
+                            "name": "Recursion",
+                            "id": "VG9waWNUYWdOb2RlOjMx",
+                            "slug": "recursion"
+                        }
+                    ],
+                    "hasSolution": true,
+                    "hasVideoSolution": true
+                },
+                {
+                    "acRate": 40.28169027821109,
+                    "difficulty": "Medium",
+                    "freqBar": null,
+                    "frontendQuestionId": "3",
+                    "isFavor": false,
+                    "paidOnly": false,
+                    "status": null,
+                    "title": "Longest Substring Without Repeating Characters",
+                    "titleSlug": "longest-substring-without-repeating-characters",
+                    "topicTags": [
+                        {
+                            "name": "Hash Table",
+                            "id": "VG9waWNUYWdOb2RlOjY=",
+                            "slug": "hash-table"
+                        },
+                        {
+                            "name": "String",
+                            "id": "VG9waWNUYWdOb2RlOjEw",
+                            "slug": "string"
+                        },
+                        {
+                            "name": "Sliding Window",
+                            "id": "VG9waWNUYWdOb2RlOjU1ODIx",
+                            "slug": "sliding-window"
+                        }
+                    ],
+                    "hasSolution": true,
+                    "hasVideoSolution": true
+                },
+                {
+                    "acRate": 47.97826238693745,
+                    "difficulty": "Hard",
+                    "freqBar": null,
+                    "frontendQuestionId": "4",
+                    "isFavor": false,
+                    "paidOnly": false,
+                    "status": null,
+                    "title": "Median of Two Sorted Arrays",
+                    "titleSlug": "median-of-two-sorted-arrays",
+                    "topicTags": [
+                        {
+                            "name": "Array",
+                            "id": "VG9waWNUYWdOb2RlOjU=",
+                            "slug": "array"
+                        },
+                        {
+                            "name": "Binary Search",
+                            "id": "VG9waWNUYWdOb2RlOjEx",
+                            "slug": "binary-search"
+                        },
+                        {
+                            "name": "Divide and Conquer",
+                            "id": "VG9waWNUYWdOb2RlOjEy",
+                            "slug": "divide-and-conquer"
+                        }
+                    ],
+                    "hasSolution": true,
+                    "hasVideoSolution": true
+                },
+                {
+                    "acRate": 39.128115879222,
+                    "difficulty": "Medium",
+                    "freqBar": null,
+                    "frontendQuestionId": "5",
+                    "isFavor": false,
+                    "paidOnly": false,
+                    "status": null,
+                    "title": "Longest Palindromic Substring",
+                    "titleSlug": "longest-palindromic-substring",
+                    "topicTags": [
+                        {
+                            "name": "Two Pointers",
+                            "id": "VG9waWNUYWdOb2RlOjk=",
+                            "slug": "two-pointers"
+                        },
+                        {
+                            "name": "String",
+                            "id": "VG9waWNUYWdOb2RlOjEw",
+                            "slug": "string"
+                        },
+                        {
+                            "name": "Dynamic Programming",
+                            "id": "VG9waWNUYWdOb2RlOjEz",
+                            "slug": "dynamic-programming"
+                        },
+                        {
+                            "name": "Manacher",
+                            "id": "VG9waWNUYWdOb2RlOjgwOTkx",
+                            "slug": "manacher"
+                        }
+                    ],
+                    "hasSolution": true,
+                    "hasVideoSolution": true
+                }
+            ]
+        }
+    }
+}

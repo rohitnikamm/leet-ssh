@@ -1,0 +1,112 @@
+package tui
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	htmltomarkdown "github.com/JohannesKaufmann/html-to-markdown/v2"
+	"github.com/charmbracelet/glamour"
+	"github.com/charmbracelet/glamour/ansi"
+	gstyles "github.com/charmbracelet/glamour/styles"
+	"github.com/charmbracelet/lipgloss"
+
+	"github.com/rohitnikamm/leet/internal/leetcode"
+)
+
+var (
+	reSup   = regexp.MustCompile(`(?s)<sup>(.*?)</sup>`)
+	reSub   = regexp.MustCompile(`(?s)<sub>(.*?)</sub>`)
+	reBlank = regexp.MustCompile(`\n{3,}`)
+)
+
+// ProblemMarkdown turns LeetCode's HTML statement into Markdown.
+func ProblemMarkdown(q *leetcode.Question) string {
+	if strings.TrimSpace(q.Content) == "" {
+		if q.PaidOnly {
+			return "**This is a Premium problem.** LeetCode only shows its statement to Premium accounts.\n\n" +
+				"Sign in with a Premium account (cookies in `~/.config/leet/config.toml`), or read it on " +
+				"[NeetCode](https://neetcode.io/problems) where many have free versions.\n"
+		}
+		return "_LeetCode sent no statement for this problem._\n"
+	}
+	h := q.Content
+	h = reSup.ReplaceAllString(h, "^$1")
+	h = reSub.ReplaceAllString(h, "_$1")
+	h = strings.ReplaceAll(h, "&nbsp;", " ")
+	md, err := htmltomarkdown.ConvertString(h)
+	if err != nil {
+		md = h
+	}
+	md = strings.ReplaceAll(md, "\u00a0", " ")
+	md = reBlank.ReplaceAllString(md, "\n\n")
+	if len(q.Hints) > 0 {
+		md += "\n\n---\n\n**Hints** (scroll on only if you want them)\n\n"
+		for i, hint := range q.Hints {
+			hm, err := htmltomarkdown.ConvertString(hint)
+			if err != nil {
+				hm = hint
+			}
+			md += fmt.Sprintf("%d. %s\n", i+1, strings.TrimSpace(strings.ReplaceAll(hm, "\n", " ")))
+		}
+	}
+	return strings.TrimSpace(md) + "\n"
+}
+
+func sp(s string) *string { return &s }
+func up(u uint) *uint     { return &u }
+func bp(b bool) *bool     { return &b }
+
+// glamourStyle is glamour's dark/light style with leet's warm accents and no margins.
+func glamourStyle(st Styles) ansi.StyleConfig {
+	var c ansi.StyleConfig
+	if st.Dark() {
+		c = gstyles.DarkStyleConfig
+	} else {
+		c = gstyles.LightStyleConfig
+	}
+	c.Document.Margin = up(0)
+	c.Document.BlockPrefix = ""
+	c.Document.BlockSuffix = ""
+	c.Document.Color = sp(st.Hex(cText))
+	c.Heading.Color = sp(st.Hex(cAccent))
+	c.H1.BackgroundColor = nil
+	c.H1.Color = sp(st.Hex(cAccent))
+	c.H1.Prefix = ""
+	c.H1.Suffix = ""
+	c.Strong.Color = sp(st.Hex(cAccent2))
+	c.Strong.Bold = bp(true)
+	c.Code.Color = sp(st.Hex(cAccent))
+	c.Code.BackgroundColor = sp(st.Hex(cSelBg))
+	c.Code.Prefix = ""
+	c.Code.Suffix = ""
+	c.CodeBlock.Margin = up(2)
+	c.CodeBlock.Chroma = nil
+	c.CodeBlock.Theme = ""
+	c.CodeBlock.Color = sp(st.Hex(cText))
+	c.Link.Color = sp(st.Hex(cMuted))
+	c.LinkText.Color = sp(st.Hex(cAccent))
+	c.HorizontalRule.Color = sp(st.Hex(cFaint))
+	c.Item.BlockPrefix = "• "
+	return c
+}
+
+// RenderMarkdown renders Markdown for the terminal at a width.
+func RenderMarkdown(st Styles, r *lipgloss.Renderer, md string, width int) string {
+	if width < 20 {
+		width = 20
+	}
+	tr, err := glamour.NewTermRenderer(
+		glamour.WithStyles(glamourStyle(st)),
+		glamour.WithColorProfile(r.ColorProfile()),
+		glamour.WithWordWrap(width),
+	)
+	if err != nil {
+		return md
+	}
+	out, err := tr.Render(md)
+	if err != nil {
+		return md
+	}
+	return strings.Trim(out, "\n")
+}

@@ -1,0 +1,190 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+
+	"github.com/charmbracelet/bubbles/list"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/rohitnikamm/leet/internal/lists"
+)
+
+// curatedView is NeetCode 150 / Blind 75: patterns on the left, problems on the right.
+type curatedView struct {
+	m      *Model
+	list   lists.List
+	group  int
+	focus  int // 0 patterns, 1 problems
+	gOff   int
+	plist  list.Model
+	w, h   int
+	leftW  int
+	rightW int
+}
+
+func newCuratedView(m *Model, l lists.List) *curatedView {
+	c := &curatedView{m: m, list: l}
+	c.plist = newProblemList(m.st, nil, 40, 10, true)
+	c.rebuild()
+	return c
+}
+
+func (c *curatedView) rebuild() {
+	g := c.list.Groups[c.group]
+	ps := make([]list.Item, len(g.Slugs))
+	for i, s := range g.Slugs {
+		ps[i] = problemItem{c.m.problem(s)}
+	}
+	idx := c.plist.Index()
+	c.plist.SetItems(ps)
+	if idx < len(ps) {
+		c.plist.Select(idx)
+	}
+}
+
+func (c *curatedView) resize(w, h int) {
+	c.w, c.h = w, h
+	c.leftW = 30
+	if w >= 110 {
+		c.leftW = 36
+	}
+	c.rightW = w - c.leftW - 1
+	// pane borders (2) + padding (2)
+	c.plist.SetSize(c.rightW-4, h-3)
+}
+
+func (c *curatedView) typing() bool { return c.focus == 1 && c.plist.SettingFilter() }
+
+func (c *curatedView) handleKey(msg tea.KeyMsg) tea.Cmd {
+	if c.focus == 0 {
+		switch msg.String() {
+		case "up", "k":
+			if c.group > 0 {
+				c.group--
+				c.plist.Select(0)
+				c.rebuild()
+			}
+		case "down", "j":
+			if c.group < len(c.list.Groups)-1 {
+				c.group++
+				c.plist.Select(0)
+				c.rebuild()
+			}
+		case "home", "g":
+			c.group = 0
+			c.rebuild()
+		case "end", "G":
+			c.group = len(c.list.Groups) - 1
+			c.rebuild()
+		case "enter", "right", "l":
+			c.focus = 1
+		case "q", "esc":
+			c.m.tab = tabHome
+		case "/":
+			c.focus = 1
+			var cmd tea.Cmd
+			c.plist, cmd = c.plist.Update(msg)
+			return cmd
+		}
+		return nil
+	}
+	if !c.plist.SettingFilter() {
+		switch msg.String() {
+		case "enter", "right", "l":
+			if it, ok := c.plist.SelectedItem().(problemItem); ok {
+				crumb := c.list.Name + " › " + c.list.Groups[c.group].Name
+				return func() tea.Msg { return openProblemMsg{it.p.Slug, crumb} }
+			}
+			return nil
+		case "left", "h", "q":
+			c.plist.ResetFilter()
+			c.focus = 0
+			return nil
+		case "esc":
+			if c.plist.IsFiltered() {
+				break
+			}
+			c.focus = 0
+			return nil
+		}
+	}
+	var cmd tea.Cmd
+	c.plist, cmd = c.plist.Update(msg)
+	return cmd
+}
+
+func (c *curatedView) view() string {
+	st := c.m.st
+	innerH := c.h - 2
+
+	// Left: patterns with progress.
+	var rows []string
+	title := st.Section.Render(c.list.Name)
+	done, total := c.m.listProgress(c.list)
+	rows = append(rows, title+strings.Repeat(" ", max(1, c.leftW-4-lipgloss.Width(title)-7))+st.Muted.Render(fmt.Sprintf("%3d/%-3d", done, total)))
+	rows = append(rows, bar(st, done, total, c.leftW-4))
+	visible := innerH - 2
+	if c.group < c.gOff {
+		c.gOff = c.group
+	}
+	if c.group >= c.gOff+visible {
+		c.gOff = c.group - visible + 1
+	}
+	for i := c.gOff; i < len(c.list.Groups) && i < c.gOff+visible; i++ {
+		g := c.list.Groups[i]
+		gd := 0
+		for _, s := range g.Slugs {
+			if c.m.bySlug[s].Solved() {
+				gd++
+			}
+		}
+		count := fmt.Sprintf("%d/%d", gd, len(g.Slugs))
+		nameW := c.leftW - 4 - 2 - len(count) - 1
+		name := ansi.Truncate(g.Name, nameW, "…")
+		pad := strings.Repeat(" ", max(0, nameW-lipgloss.Width(name)))
+		countS := st.Faint.Render(count)
+		if gd == len(g.Slugs) {
+			countS = st.Good.Render(count)
+		} else if gd > 0 {
+			countS = st.Muted.Render(count)
+		}
+		if i == c.group {
+			marker := st.Accent.Render("▌ ")
+			if c.focus != 0 {
+				marker = st.Muted.Render("▌ ")
+			}
+			rows = append(rows, marker+st.Bold.Render(name)+pad+" "+countS)
+		} else {
+			rows = append(rows, "  "+st.Text.Render(name)+pad+" "+countS)
+		}
+	}
+	leftStyle, rightStyle := st.PaneFocused, st.Pane
+	if c.focus == 1 {
+		leftStyle, rightStyle = st.Pane, st.PaneFocused
+	}
+	left := leftStyle.Width(c.leftW - 2).Height(innerH).Render(strings.Join(rows, "\n"))
+
+	// Right: problems in the pattern.
+	g := c.list.Groups[c.group]
+	gd := 0
+	for _, s := range g.Slugs {
+		if c.m.bySlug[s].Solved() {
+			gd++
+		}
+	}
+	head := st.Section.Render(g.Name) + st.Muted.Render(fmt.Sprintf("  %d of %d solved", gd, len(g.Slugs)))
+	if c.plist.FilterState() != list.Unfiltered {
+		head = filterHead(st, c.plist)
+	}
+	if c.m.loading && len(c.m.problems) == 0 {
+		head += "  " + c.m.spin.View() + st.Muted.Render(" fetching")
+	}
+	right := rightStyle.Width(c.rightW - 2).Height(innerH).Render(head + "\n" + c.listBody())
+	return lipgloss.JoinHorizontal(lipgloss.Top, left, " ", right)
+}
+
+// listBody is the list; its filter input is drawn in the heading instead.
+func (c *curatedView) listBody() string { return c.plist.View() }

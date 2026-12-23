@@ -1,0 +1,36 @@
+{
+    "data": {
+        "question": {
+            "questionId": "252",
+            "questionFrontendId": "252",
+            "title": "Meeting Rooms",
+            "titleSlug": "meeting-rooms",
+            "content": null,
+            "isPaidOnly": true,
+            "difficulty": "Easy",
+            "likes": 2135,
+            "dislikes": 117,
+            "stats": "{\"totalAccepted\": \"541.9K\", \"totalSubmission\": \"908.1K\", \"totalAcceptedRaw\": 541922, \"totalSubmissionRaw\": 908140, \"acRate\": \"59.7%\"}",
+            "exampleTestcaseList": [],
+            "sampleTestCase": null,
+            "metaData": null,
+            "topicTags": [
+                {
+                    "name": "Array",
+                    "slug": "array"
+                },
+                {
+                    "name": "Sorting",
+                    "slug": "sorting"
+                },
+                {
+                    "name": "Quicksort",
+                    "slug": "quicksort"
+                }
+            ],
+            "codeSnippets": null,
+            "hints": null,
+            "status": null
+        }
+    }
+}

@@ -1,0 +1,128 @@
+// Command leet is a private LeetCode client served over SSH.
+//
+//	leet            run the TUI in this terminal
+//	leet serve      run the SSH server (ssh leet)
+//	leet install    set up the LaunchAgent and `Host leet` in ~/.ssh/config
+//	leet uninstall  undo leet install
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"os/signal"
+	"os/user"
+	"path/filepath"
+	"syscall"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/log"
+
+	"github.com/rohitnikamm/leet/internal/app"
+	"github.com/rohitnikamm/leet/internal/config"
+	"github.com/rohitnikamm/leet/internal/install"
+	"github.com/rohitnikamm/leet/internal/server"
+	"github.com/rohitnikamm/leet/internal/tui"
+)
+
+const usage = `leet: LeetCode in your terminal, over SSH.
+
+  leet             run the TUI here
+  leet serve       run the SSH server (then: ssh leet)
+  leet install     install the LaunchAgent and add Host leet to ~/.ssh/config
+  leet uninstall   remove both again
+`
+
+func main() {
+	if err := run(os.Args[1:]); err != nil {
+		fmt.Fprintln(os.Stderr, "leet:", err)
+		os.Exit(1)
+	}
+}
+
+func run(args []string) error {
+	paths, err := config.DefaultPaths()
+	if err != nil {
+		return err
+	}
+	cmd := ""
+	if len(args) > 0 {
+		cmd = args[0]
+	}
+	switch cmd {
+	case "":
+		return runLocal(paths)
+	case "serve":
+		return serve(paths)
+	case "install", "uninstall":
+		return doInstall(paths, cmd == "install")
+	case "-h", "--help", "help":
+		fmt.Print(usage)
+		return nil
+	}
+	fmt.Fprint(os.Stderr, usage)
+	return fmt.Errorf("unknown command %q", cmd)
+}
+
+func runLocal(paths config.Paths) error {
+	svc, err := app.NewService(paths)
+	if err != nil {
+		return err
+	}
+	m := tui.New(tui.Options{Backend: svc})
+	_, err = tea.NewProgram(m, tea.WithAltScreen()).Run()
+	return err
+}
+
+func serve(paths config.Paths) error {
+	cfg, err := config.Load(paths)
+	if err != nil {
+		return err
+	}
+	svc, err := app.NewService(paths)
+	if err != nil {
+		return err
+	}
+	srv, err := server.New(paths, svc, cfg.Listen)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		if err := srv.Keys.FetchGitHubKeys(ctx, "https://github.com", cfg.GitHubKeysUser); err != nil {
+			log.Warn("could not refresh GitHub keys; using the cached copy if any", "err", err)
+		}
+	}()
+	log.Info("leet is listening", "addr", cfg.Listen, "host_key", paths.HostKey)
+	return srv.ListenAndServe(ctx)
+}
+
+func doInstall(paths config.Paths, on bool) error {
+	cfg, err := config.Load(paths)
+	if err != nil {
+		return err
+	}
+	bin, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if b, err := filepath.EvalSymlinks(bin); err == nil {
+		bin = b
+	}
+	name := "rohit"
+	if u, err := user.Current(); err == nil && u.Username != "" {
+		name = u.Username
+	}
+	o := install.Options{Home: paths.Home, Binary: bin, Listen: cfg.Listen, User: name, Launchctl: true}
+	var did []string
+	if on {
+		did, err = install.Install(o)
+	} else {
+		did, err = install.Uninstall(o)
+	}
+	for _, d := range did {
+		fmt.Println("•", d)
+	}
+	return err
+}

@@ -1,0 +1,513 @@
+package tui
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/list"
+	"github.com/charmbracelet/bubbles/textarea"
+	"github.com/charmbracelet/bubbles/viewport"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
+
+	"github.com/rohitnikamm/leet/internal/leetcode"
+)
+
+type modal int
+
+const (
+	modalNone modal = iota
+	modalVerdict
+	modalLang
+	modalInput
+)
+
+// problemView shows one problem: statement, status line, and the judge.
+type problemView struct {
+	m     *Model
+	slug  string
+	crumb string
+
+	q       *leetcode.Question
+	err     error
+	loading bool
+
+	vp        viewport.Model
+	renderedW int
+	lang      string
+
+	modal   modal
+	verdict *verdictView
+	langs   list.Model
+	input   textarea.Model
+
+	w, h int
+}
+
+type questionMsg struct {
+	slug string
+	q    *leetcode.Question
+	err  error
+}
+
+func newProblemView(m *Model, slug, crumb string) *problemView {
+	p := &problemView{m: m, slug: slug, crumb: crumb, loading: true}
+	p.vp = viewport.New(40, 10)
+	p.vp.KeyMap.Left.SetEnabled(false)
+	p.vp.KeyMap.Right.SetEnabled(false)
+	p.vp.KeyMap.HalfPageDown = key.NewBinding(key.WithKeys("ctrl+d"))
+	p.vp.KeyMap.HalfPageUp = key.NewBinding(key.WithKeys("ctrl+u"))
+	p.vp.KeyMap.PageDown = key.NewBinding(key.WithKeys("pgdown", " ", "f"))
+	p.vp.KeyMap.PageUp = key.NewBinding(key.WithKeys("pgup", "b"))
+	p.lang = m.o.Backend.Lang(slug)
+	return p
+}
+
+func (p *problemView) load(force bool) tea.Cmd {
+	p.loading = true
+	b, slug := p.m.o.Backend, p.slug
+	return func() tea.Msg {
+		q, err := b.Question(context.Background(), slug, force)
+		return questionMsg{slug, q, err}
+	}
+}
+
+func (p *problemView) busy() bool {
+	return p.loading || (p.verdict != nil && p.verdict.judging)
+}
+
+func (p *problemView) typing() bool {
+	return p.modal == modalInput || (p.modal == modalLang && p.langs.SettingFilter())
+}
+
+func (p *problemView) resize(w, h int) {
+	p.w, p.h = w, h
+	// title line + box border (2) + status line = 4
+	p.vp.Width = w - 4
+	p.vp.Height = max(h-4, 3)
+	if p.q != nil && p.renderedW != p.vp.Width {
+		p.render()
+	}
+	if p.verdict != nil {
+		p.verdict.resize(w, h)
+	}
+	if p.modal == modalInput {
+		p.input.SetWidth(min(w-10, 90))
+		p.input.SetHeight(max(min(h-9, 14), 3))
+	}
+	if p.modal == modalLang {
+		p.langs.SetSize(30, min(h-6, 14))
+	}
+}
+
+func (p *problemView) render() {
+	p.renderedW = p.vp.Width
+	md := ProblemMarkdown(p.q)
+	p.vp.SetContent(RenderMarkdown(p.m.st, p.m.o.Renderer, md, p.vp.Width-2))
+}
+
+func (p *problemView) update(msg tea.Msg) tea.Cmd {
+	switch msg := msg.(type) {
+	case questionMsg:
+		if msg.slug != p.slug {
+			return nil
+		}
+		p.loading = false
+		p.q, p.err = msg.q, msg.err
+		if p.q != nil {
+			if _, ok := p.q.Snippet(p.lang); !ok && len(p.q.Snippets) > 0 {
+				// Remembered/default language not offered here (e.g. SQL problems).
+				p.lang = p.q.Snippets[0].LangSlug
+			}
+			p.render()
+		}
+		return nil
+	case editorDoneMsg:
+		if msg.err != nil {
+			return p.m.setFlash("Editor: "+msg.err.Error(), true)
+		}
+		name := p.m.o.Backend.DisplayPath(msg.path)
+		if modTime(msg.path).After(msg.before) || msg.created {
+			return p.m.setFlash("Saved "+name+" · r to run, s to submit", false)
+		}
+		return p.m.setFlash("No changes to "+name, false)
+	}
+	if p.modal == modalLang {
+		return updateList(&p.langs, msg)
+	}
+	if p.modal == modalInput {
+		var cmd tea.Cmd
+		p.input, cmd = p.input.Update(msg)
+		return cmd
+	}
+	if p.verdict != nil {
+		cmd, solved := p.verdict.update(msg)
+		if solved {
+			slug := p.slug
+			return tea.Batch(cmd, func() tea.Msg { return solvedMsg{slug} })
+		}
+		return cmd
+	}
+	return nil
+}
+
+// handleKey returns closed=true when the view should be popped.
+func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+	switch p.modal {
+	case modalVerdict:
+		switch msg.String() {
+		case "enter", "esc", "q":
+			if p.verdict != nil && p.verdict.judging {
+				return p.m.setFlash("Still judging… the result will show here.", false), false
+			}
+			p.modal = modalNone
+			return nil, false
+		case "s":
+			if p.verdict != nil && !p.verdict.judging {
+				return p.submit(), false
+			}
+		case "r":
+			if p.verdict != nil && !p.verdict.judging {
+				return p.run(), false
+			}
+		case "e":
+			if p.verdict != nil && !p.verdict.judging {
+				p.modal = modalNone
+				return p.edit(), false
+			}
+		}
+		return p.verdict.handleKey(msg), false
+	case modalLang:
+		if !p.langs.SettingFilter() {
+			switch msg.String() {
+			case "esc", "q":
+				p.modal = modalNone
+				return nil, false
+			case "enter":
+				if it, ok := p.langs.SelectedItem().(langItem); ok {
+					p.lang = it.slug
+					p.m.o.Backend.SetLang(p.slug, it.slug)
+					p.modal = modalNone
+					path := p.m.o.Backend.DisplayPath(p.m.o.Backend.SolutionPath(p.slug, it.slug))
+					return p.m.setFlash("Language: "+it.name+" · "+path, false), false
+				}
+			}
+		}
+		var cmd tea.Cmd
+		p.langs, cmd = p.langs.Update(msg)
+		return cmd, false
+	case modalInput:
+		switch msg.String() {
+		case "esc":
+			val := strings.TrimRight(p.input.Value(), "\n ")
+			if p.q != nil && val == strings.TrimRight(p.q.TestInput(), "\n ") {
+				val = ""
+			}
+			p.m.o.Backend.SetCustomInput(p.slug, val)
+			p.modal = modalNone
+			if val == "" {
+				return p.m.setFlash("Run will use the examples", false), false
+			}
+			return p.m.setFlash("Saved custom input · r to run it", false), false
+		case "ctrl+r":
+			if p.q != nil {
+				p.input.SetValue(p.q.TestInput())
+			}
+			return nil, false
+		}
+		var cmd tea.Cmd
+		p.input, cmd = p.input.Update(msg)
+		return cmd, false
+	}
+
+	switch msg.String() {
+	case "q", "esc":
+		return nil, true
+	case "R":
+		return tea.Batch(p.load(true), p.m.startSpin(), p.m.setFlash("Refreshing problem from LeetCode…", false)), false
+	}
+	if p.q == nil {
+		return nil, false
+	}
+	switch msg.String() {
+	case "e":
+		return p.edit(), false
+	case "r":
+		return p.run(), false
+	case "s":
+		return p.submit(), false
+	case "l":
+		p.openLangs()
+		return nil, false
+	case "i":
+		p.openInput()
+		return textarea.Blink, false
+	case "o":
+		url := p.q.URL()
+		link := ansi.SetHyperlink(url) + url + ansi.ResetHyperlink()
+		return p.m.setFlash("Open in your browser: "+link, false), false
+	}
+	var cmd tea.Cmd
+	p.vp, cmd = p.vp.Update(msg)
+	return cmd, false
+}
+
+func (p *problemView) edit() tea.Cmd {
+	path, created, err := p.m.o.Backend.EnsureSolution(p.q, p.lang)
+	if err != nil {
+		return p.m.setFlash(err.Error(), true)
+	}
+	cmd, err := p.m.editorCmd(path)
+	if err != nil {
+		return p.m.setFlash(err.Error(), true)
+	}
+	before := modTime(path)
+	return tea.ExecProcess(cmd, func(err error) tea.Msg {
+		return editorDoneMsg{path: path, before: before, created: created, err: err}
+	})
+}
+
+// code reads the solution file; ok is false when there is nothing to judge
+// (signed out, or no file yet), and cmd then shows why.
+func (p *problemView) code() (code string, cmd tea.Cmd, ok bool) {
+	if !p.m.o.Backend.SignedIn() {
+		p.verdict = newVerdictView(p.m, leetcode.KindRun)
+		p.verdict.resize(p.w, p.h)
+		p.modal = modalVerdict
+		return "", p.verdict.finish(nil, leetcode.ErrSignedOut), false
+	}
+	code, err := p.m.o.Backend.ReadSolution(p.slug, p.lang)
+	if err != nil {
+		return "", p.m.setFlash(err.Error(), true), false
+	}
+	return code, nil, true
+}
+
+func (p *problemView) startJudge(kind leetcode.Kind, f func(ctx context.Context) (leetcode.Verdict, error)) tea.Cmd {
+	p.verdict = newVerdictView(p.m, kind)
+	p.verdict.resize(p.w, p.h)
+	p.modal = modalVerdict
+	return tea.Batch(p.m.startSpin(), func() tea.Msg {
+		v, err := f(context.Background())
+		return verdictMsg{v: v, err: err}
+	})
+}
+
+func (p *problemView) run() tea.Cmd {
+	code, cmd, ok := p.code()
+	if !ok {
+		return cmd
+	}
+	input := p.m.o.Backend.CustomInput(p.slug)
+	if input == "" {
+		input = p.q.TestInput()
+	}
+	q, lang, b := p.q, p.lang, p.m.o.Backend
+	c := p.startJudge(leetcode.KindRun, func(ctx context.Context) (leetcode.Verdict, error) {
+		return b.Run(ctx, q, lang, code, input)
+	})
+	p.verdict.input = input
+	return c
+}
+
+func (p *problemView) submit() tea.Cmd {
+	code, cmd, ok := p.code()
+	if !ok {
+		return cmd
+	}
+	q, lang, b := p.q, p.lang, p.m.o.Backend
+	return p.startJudge(leetcode.KindSubmit, func(ctx context.Context) (leetcode.Verdict, error) {
+		return b.Submit(ctx, q, lang, code)
+	})
+}
+
+// ---- language picker ---------------------------------------------------------
+
+type langItem struct{ slug, name string }
+
+func (i langItem) FilterValue() string { return i.name }
+func (i langItem) Title() string       { return i.name }
+func (i langItem) Description() string { return "" }
+
+func (p *problemView) openLangs() {
+	var items []list.Item
+	sel := 0
+	for i, s := range p.q.Snippets {
+		items = append(items, langItem{s.LangSlug, s.Lang})
+		if s.LangSlug == p.lang {
+			sel = i
+		}
+	}
+	d := list.NewDefaultDelegate()
+	d.ShowDescription = false
+	d.SetSpacing(0)
+	st := p.m.st
+	d.Styles.NormalTitle = st.Text.PaddingLeft(2)
+	d.Styles.SelectedTitle = st.Accent.Bold(true).Border(lipgloss.ThickBorder(), false, false, false, true).BorderForeground(cAccent).PaddingLeft(1)
+	d.Styles.DimmedTitle = st.Muted.PaddingLeft(2)
+	d.Styles.FilterMatch = st.r.NewStyle().Underline(true)
+	p.langs = list.New(items, d, 30, min(p.h-6, 14))
+	styleList(st, &p.langs)
+	p.langs.SetShowPagination(true)
+	p.langs.Select(sel)
+	p.modal = modalLang
+}
+
+// ---- custom input ------------------------------------------------------------
+
+func (p *problemView) openInput() {
+	st := p.m.st
+	ta := textarea.New()
+	ta.ShowLineNumbers = true
+	ta.Prompt = ""
+	ta.CharLimit = 0
+	ta.MaxHeight = 0
+	ta.SetWidth(min(p.w-10, 90))
+	ta.SetHeight(max(min(p.h-9, 14), 3))
+	fs, bs := textarea.DefaultStyles()
+	fs.Base = st.r.NewStyle()
+	fs.CursorLine = st.r.NewStyle().Background(cSelBg)
+	fs.LineNumber = st.Faint
+	fs.CursorLineNumber = st.Accent
+	fs.Text = st.Text
+	fs.Placeholder = st.Muted
+	bs.Base = st.r.NewStyle()
+	bs.LineNumber = st.Faint
+	bs.Text = st.Muted
+	ta.FocusedStyle, ta.BlurredStyle = fs, bs
+	ta.Cursor.Style = st.Accent
+	ta.Placeholder = "One argument per line, cases one after another"
+	val := p.m.o.Backend.CustomInput(p.slug)
+	if val == "" {
+		val = p.q.TestInput()
+	}
+	ta.SetValue(val)
+	ta.Focus()
+	p.input = ta
+	p.modal = modalInput
+}
+
+// ---- view ---------------------------------------------------------------------
+
+func (p *problemView) titleLine() string {
+	st := p.m.st
+	if p.q == nil {
+		pr := p.m.problem(p.slug)
+		return st.Title.Render(pr.Title)
+	}
+	q := p.q
+	left := st.Title.Render(q.FrontendID+". "+q.Title) + "  " + st.Pill(q.Difficulty)
+	if q.PaidOnly {
+		left += " " + st.Accent.Render("◆ Premium")
+	}
+	status := ""
+	switch s := p.m.bySlug[p.slug].Status; {
+	case s == "ac" || q.Status == "ac":
+		status = st.Good.Render("✓ Solved")
+	case s == "notac" || q.Status == "notac":
+		status = st.Warn.Render("◐ Attempted")
+	}
+	tagW := p.w - 2 - lipgloss.Width(left) - lipgloss.Width(status) - 4
+	tags := ""
+	if tagW > 6 && len(q.Tags) > 0 {
+		tags = "  " + st.Tag.Render(ansi.Truncate(strings.Join(q.TagNames(), " · "), tagW, "…"))
+	}
+	gap := p.w - 2 - lipgloss.Width(left) - lipgloss.Width(tags) - lipgloss.Width(status)
+	return left + tags + strings.Repeat(" ", max(gap, 1)) + status
+}
+
+func (p *problemView) statusLine() string {
+	st := p.m.st
+	b := p.m.o.Backend
+	l := leetcode.LangBySlug(p.lang)
+	path := b.SolutionPath(p.slug, p.lang)
+	file := b.DisplayPath(path)
+	mark := st.Faint.Render(" (new)")
+	if !modTime(path).IsZero() {
+		mark = ""
+	}
+	input := "examples"
+	if b.CustomInput(p.slug) != "" {
+		input = "custom input"
+	}
+	left := st.Accent.Render(l.Name) + st.Faint.Render(" · ") + st.Text.Render(file) + mark + st.Faint.Render(" · ") + st.Muted.Render("run: "+input)
+	right := ""
+	if p.q != nil {
+		right = st.Muted.Render(fmt.Sprintf("%3.0f%%", p.vp.ScrollPercent()*100))
+	}
+	gap := p.w - 2 - lipgloss.Width(left) - lipgloss.Width(right)
+	if gap < 1 {
+		left = ansi.Truncate(left, p.w-2-lipgloss.Width(right)-1, "…")
+		gap = 1
+	}
+	return left + strings.Repeat(" ", gap) + right
+}
+
+func (p *problemView) view() string {
+	st := p.m.st
+	title := " " + p.titleLine()
+	var content string
+	switch {
+	case p.loading && p.q == nil:
+		content = "\n " + p.m.spin.View() + st.Muted.Render(" Fetching the problem from LeetCode…")
+	case p.err != nil && p.q == nil:
+		content = "\n " + st.FlashErr.Render("Could not load the problem: "+p.err.Error()) + "\n " + st.Muted.Render("R to retry · q to go back")
+	default:
+		content = p.vp.View()
+	}
+	box := st.Pane.Width(p.w - 2).Height(p.vp.Height).Render(content)
+	body := title + "\n" + box + "\n " + p.statusLine()
+
+	switch p.modal {
+	case modalVerdict:
+		return p.overlay(body, p.verdict.view())
+	case modalLang:
+		head := st.Section.Render("Language") + "\n" + st.Muted.Render("enter pick · / search · esc close") + "\n\n"
+		card := st.Card.Padding(1, 2).Render(head + p.langs.View())
+		return p.overlay(body, card)
+	case modalInput:
+		head := st.Section.Render("Run input") + "  " + st.Muted.Render("one argument per line; cases follow each other") + "\n" +
+			st.Muted.Render("esc save & close · ctrl+r reset to the examples") + "\n\n"
+		card := st.Card.Padding(1, 2).Render(head + p.input.View())
+		return p.overlay(body, card)
+	}
+	return body
+}
+
+// overlay centres card over base (base lines show around it).
+func (p *problemView) overlay(base, card string) string {
+	reset := "\x1b[0m"
+	if p.m.o.Renderer.ColorProfile() == termenv.Ascii {
+		reset = ""
+	}
+	return overlay(base, card, p.w, p.h, reset)
+}
+
+func overlay(base, card string, w, h int, reset string) string {
+	baseLines := strings.Split(fit(base, w, h), "\n")
+	cardLines := strings.Split(card, "\n")
+	cw := lipgloss.Width(card)
+	if cw > w {
+		cw = w
+	}
+	top := max((h-len(cardLines))/2, 0)
+	left := max((w-cw)/2, 0)
+	for i, cl := range cardLines {
+		y := top + i
+		if y >= len(baseLines) {
+			break
+		}
+		bl := baseLines[y]
+		prefix := ansi.Truncate(bl, left, "")
+		prefix += strings.Repeat(" ", max(0, left-lipgloss.Width(prefix)))
+		suffix := ansi.TruncateLeft(bl, left+cw, "")
+		cl = ansi.Truncate(cl, cw, "")
+		cl += strings.Repeat(" ", max(0, cw-lipgloss.Width(cl)))
+		baseLines[y] = prefix + reset + cl + reset + suffix
+	}
+	return strings.Join(baseLines, "\n")
+}

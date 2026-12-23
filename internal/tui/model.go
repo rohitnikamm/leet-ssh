@@ -1,0 +1,565 @@
+// Package tui is leet's Bubble Tea interface.
+package tui
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/charmbracelet/bubbles/help"
+	"github.com/charmbracelet/bubbles/key"
+	"github.com/charmbracelet/bubbles/spinner"
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/rohitnikamm/leet/internal/app"
+	"github.com/rohitnikamm/leet/internal/leetcode"
+	"github.com/rohitnikamm/leet/internal/lists"
+)
+
+// Options configure a TUI session.
+type Options struct {
+	Backend  app.Backend
+	Renderer *lipgloss.Renderer
+	Env      []string         // the SSH client's environment (EDITOR, LANG, ...)
+	Term     string           // the client's TERM, passed to the editor
+	Now      func() time.Time // clock (tests fix it)
+	NoFetch  bool             // tests: do not start background loads on Init
+
+	// Context ends with the SSH session; it stops a running editor so a
+	// dropped connection does not leave vim behind.
+	Context context.Context
+
+	// ReduceMotion skips the verdict animations (tests use it for stable goldens).
+	ReduceMotion bool
+}
+
+type tabID int
+
+const (
+	tabHome tabID = iota
+	tabNeet
+	tabBlind
+	tabCompanies
+	tabAll
+)
+
+var tabNames = []string{"Home", "NeetCode 150", "Blind 75", "Companies", "All"}
+
+// Model is the root of the TUI.
+type Model struct {
+	o   Options
+	st  Styles
+	ctx context.Context
+
+	w, h int
+	tab  tabID
+
+	problems  []leetcode.Problem
+	bySlug    map[string]leetcode.Problem
+	loading   bool
+	loadDone  int
+	loadTotal int
+	loadErr   error
+
+	profile        *app.Profile
+	profileErr     error
+	profileLoading bool
+
+	spin spinner.Model
+	help help.Model
+
+	home      homeView
+	curated   [2]*curatedView
+	companies *companiesView
+	all       *allView
+	prob      *problemView
+
+	showHelp bool
+	flash    string
+	flashErr bool
+	flashID  int
+}
+
+// New builds the root model.
+func New(o Options) *Model {
+	if o.Now == nil {
+		o.Now = time.Now
+	}
+	if o.Renderer == nil {
+		o.Renderer = lipgloss.DefaultRenderer()
+	}
+	st := NewStyles(o.Renderer)
+	if o.Context == nil {
+		o.Context = context.Background()
+	}
+	m := &Model{o: o, st: st, ctx: o.Context, bySlug: map[string]leetcode.Problem{}, w: 80, h: 24}
+	m.spin = spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(st.Accent))
+	m.help = newHelp(st)
+	m.curated[0] = newCuratedView(m, lists.NeetCode150())
+	m.curated[1] = newCuratedView(m, lists.Blind75())
+	m.companies = newCompaniesView(m)
+	m.all = newAllView(m)
+	return m
+}
+
+// ---- messages ---------------------------------------------------------------
+
+type problemsMsg struct {
+	ps  []leetcode.Problem
+	err error
+}
+type loadProgressMsg struct{ done, total int }
+type profileMsg struct {
+	p   *app.Profile
+	err error
+}
+type flashTimeoutMsg struct{ id int }
+
+// Init starts loading the problem list and the profile.
+func (m *Model) Init() tea.Cmd {
+	if m.o.NoFetch {
+		return nil
+	}
+	return tea.Batch(m.loadProblems(false), m.loadProfile(false), m.spin.Tick)
+}
+
+func (m *Model) loadProblems(force bool) tea.Cmd {
+	m.loading = true
+	m.loadErr = nil
+	ch := make(chan tea.Msg, 8)
+	go func() {
+		ps, err := m.o.Backend.Problems(m.ctx, force, func(done, total int) {
+			select {
+			case ch <- loadProgressMsg{done, total}:
+			default:
+			}
+		})
+		ch <- problemsMsg{ps, err}
+		close(ch)
+	}()
+	return waitFor(ch)
+}
+
+type chanMsg struct {
+	msg tea.Msg
+	ch  chan tea.Msg
+}
+
+func waitFor(ch chan tea.Msg) tea.Cmd {
+	return func() tea.Msg {
+		msg, ok := <-ch
+		if !ok {
+			return nil
+		}
+		return chanMsg{msg, ch}
+	}
+}
+
+func (m *Model) loadProfile(force bool) tea.Cmd {
+	m.profileLoading = true
+	return func() tea.Msg {
+		p, err := m.o.Backend.Profile(m.ctx, force)
+		return profileMsg{p, err}
+	}
+}
+
+func (m *Model) setFlash(s string, isErr bool) tea.Cmd {
+	m.flash, m.flashErr = s, isErr
+	m.flashID++
+	id := m.flashID
+	d := 4 * time.Second
+	if isErr || len(s) > 60 {
+		d = 8 * time.Second
+	}
+	return tea.Tick(d, func(time.Time) tea.Msg { return flashTimeoutMsg{id} })
+}
+
+// SetProblems loads a problem list directly (tests, and after a fetch).
+func (m *Model) SetProblems(ps []leetcode.Problem) {
+	m.problems = ps
+	m.bySlug = make(map[string]leetcode.Problem, len(ps))
+	for _, p := range ps {
+		m.bySlug[p.Slug] = p
+	}
+	m.loading = false
+	for _, c := range m.curated {
+		c.rebuild()
+	}
+	m.all.rebuild()
+}
+
+// SetProfile sets the profile directly (tests).
+func (m *Model) SetProfile(p *app.Profile) { m.profile = p; m.profileLoading = false }
+
+func (m *Model) problem(slug string) leetcode.Problem {
+	if p, ok := m.bySlug[slug]; ok {
+		return p
+	}
+	return leetcode.Problem{Slug: slug, Title: titleFromSlug(slug)}
+}
+
+func titleFromSlug(slug string) string {
+	words := strings.Split(slug, "-")
+	for i, w := range words {
+		if w != "" {
+			words[i] = strings.ToUpper(w[:1]) + w[1:]
+		}
+	}
+	return strings.Join(words, " ")
+}
+
+// ---- update -----------------------------------------------------------------
+
+// Update handles a message.
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.w, m.h = msg.Width, msg.Height
+		m.resize()
+		return m, nil
+	case chanMsg:
+		_, cmd := m.Update(msg.msg)
+		return m, tea.Batch(cmd, waitFor(msg.ch))
+	case loadProgressMsg:
+		m.loadDone, m.loadTotal = msg.done, msg.total
+		return m, nil
+	case problemsMsg:
+		m.loading = false
+		if msg.err != nil {
+			m.loadErr = msg.err
+			return m, m.setFlash("Could not fetch problems: "+msg.err.Error(), true)
+		}
+		m.SetProblems(msg.ps)
+		return m, nil
+	case profileMsg:
+		m.profileLoading = false
+		m.profile, m.profileErr = msg.p, msg.err
+		if msg.err != nil && errors.Is(msg.err, leetcode.ErrRejected) {
+			return m, m.setFlash("LeetCode did not accept your cookies; copy them again into ~/.config/leet/config.toml", true)
+		}
+		return m, nil
+	case flashTimeoutMsg:
+		if msg.id == m.flashID {
+			m.flash = ""
+		}
+		return m, nil
+	case spinner.TickMsg:
+		var cmd tea.Cmd
+		m.spin, cmd = m.spin.Update(msg)
+		var cmds []tea.Cmd
+		if m.busy() {
+			cmds = append(cmds, cmd)
+		}
+		return m, tea.Batch(cmds...)
+	case openProblemMsg:
+		return m, m.openProblem(msg.slug, msg.crumb)
+	case solvedMsg:
+		if p, ok := m.bySlug[msg.slug]; ok {
+			p.Status = "ac"
+			m.bySlug[msg.slug] = p
+			for i := range m.problems {
+				if m.problems[i].Slug == msg.slug {
+					m.problems[i].Status = "ac"
+				}
+			}
+			for _, c := range m.curated {
+				c.rebuild()
+			}
+			m.all.rebuild()
+		}
+		return m, m.loadProfile(true)
+	case companiesMsg, companyProblemsMsg:
+		return m, m.companies.update(msg)
+	case tea.KeyMsg:
+		return m, m.handleKey(msg)
+	}
+
+	// Everything else (async results, animation frames) goes to the active screen.
+	if m.prob != nil {
+		return m, m.prob.update(msg)
+	}
+	// Lists filter in the background and report back with their own messages.
+	switch m.tab {
+	case tabNeet, tabBlind:
+		return m, updateList(&m.curated[m.tab-tabNeet].plist, msg)
+	case tabAll:
+		return m, updateList(&m.all.plist, msg)
+	case tabCompanies:
+		return m, m.companies.passMsg(msg)
+	}
+	return m, nil
+}
+
+func (m *Model) busy() bool {
+	return m.loading || m.profileLoading || m.companies.loading || (m.prob != nil && m.prob.busy())
+}
+
+func (m *Model) startSpin() tea.Cmd { return m.spin.Tick }
+
+type openProblemMsg struct{ slug, crumb string }
+type solvedMsg struct{ slug string }
+
+func (m *Model) openProblem(slug, crumb string) tea.Cmd {
+	m.prob = newProblemView(m, slug, crumb)
+	m.resize()
+	return tea.Batch(m.prob.load(false), m.startSpin())
+}
+
+func (m *Model) typing() bool {
+	if m.prob != nil {
+		return m.prob.typing()
+	}
+	switch m.tab {
+	case tabNeet, tabBlind:
+		return m.curated[m.tab-tabNeet].typing()
+	case tabCompanies:
+		return m.companies.typing()
+	case tabAll:
+		return m.all.typing()
+	}
+	return false
+}
+
+func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
+	if msg.String() == "ctrl+c" {
+		return tea.Quit
+	}
+	if m.showHelp {
+		m.showHelp = false
+		return nil
+	}
+	if !m.typing() {
+		if m.flash != "" && msg.String() != "o" {
+			m.flash = ""
+		}
+		switch msg.String() {
+		case "?":
+			m.showHelp = true
+			return nil
+		}
+	}
+	if m.prob != nil {
+		cmd, closed := m.prob.handleKey(msg)
+		if closed {
+			m.prob = nil
+		}
+		return cmd
+	}
+	if !m.typing() {
+		switch {
+		case msg.String() >= "1" && msg.String() <= "5" && len(msg.String()) == 1:
+			return m.switchTab(tabID(msg.String()[0] - '1'))
+		case key.Matches(msg, keys.NextTab):
+			return m.switchTab((m.tab + 1) % 5)
+		case msg.String() == "shift+tab":
+			return m.switchTab((m.tab + 4) % 5)
+		case msg.String() == "R":
+			return m.refresh()
+		}
+	}
+	switch m.tab {
+	case tabHome:
+		return m.home.handleKey(m, msg)
+	case tabNeet, tabBlind:
+		return m.curated[m.tab-tabNeet].handleKey(msg)
+	case tabCompanies:
+		return m.companies.handleKey(msg)
+	case tabAll:
+		return m.all.handleKey(msg)
+	}
+	return nil
+}
+
+func (m *Model) switchTab(t tabID) tea.Cmd {
+	m.tab = t
+	if t == tabCompanies {
+		return m.companies.enter()
+	}
+	return nil
+}
+
+func (m *Model) refresh() tea.Cmd {
+	cmds := []tea.Cmd{m.setFlash("Refreshing from LeetCode…", false), m.startSpin()}
+	switch m.tab {
+	case tabCompanies:
+		cmds = append(cmds, m.companies.refresh())
+	default:
+		cmds = append(cmds, m.loadProblems(true), m.loadProfile(true))
+	}
+	return tea.Batch(cmds...)
+}
+
+// bodyHeight is the space between the header and the footer.
+func (m *Model) bodyHeight() int { return max(m.h-3, 1) }
+
+func (m *Model) resize() {
+	bw, bh := m.w, m.bodyHeight()
+	for _, c := range m.curated {
+		c.resize(bw, bh)
+	}
+	m.companies.resize(bw, bh)
+	m.all.resize(bw, bh)
+	if m.prob != nil {
+		m.prob.resize(bw, bh)
+	}
+}
+
+// ---- view ---------------------------------------------------------------------
+
+// View draws the screen.
+func (m *Model) View() string {
+	if m.w < 50 || m.h < 12 {
+		return m.st.Muted.Render(fmt.Sprintf("leet needs at least 50×12 (this is %d×%d)", m.w, m.h))
+	}
+	header := m.headerView()
+	var body string
+	switch {
+	case m.showHelp:
+		body = m.helpView()
+	case m.prob != nil:
+		body = m.prob.view()
+	default:
+		switch m.tab {
+		case tabHome:
+			body = m.home.view(m)
+		case tabNeet, tabBlind:
+			body = m.curated[m.tab-tabNeet].view()
+		case tabCompanies:
+			body = m.companies.view()
+		case tabAll:
+			body = m.all.view()
+		}
+	}
+	body = fit(body, m.w, m.bodyHeight())
+	return header + "\n" + body + "\n" + m.footerView()
+}
+
+// fit pads or cuts s to exactly w×h.
+func fit(s string, w, h int) string {
+	lines := strings.Split(s, "\n")
+	if len(lines) > h {
+		lines = lines[:h]
+	}
+	for i, l := range lines {
+		if lipgloss.Width(l) > w {
+			lines[i] = ansi.Truncate(l, w, "")
+		}
+	}
+	for len(lines) < h {
+		lines = append(lines, "")
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (m *Model) headerView() string {
+	st := m.st
+	left := st.Brand.Render("leet") + " "
+	if m.prob != nil {
+		crumb := m.prob.crumb
+		left += st.Muted.Render(" " + crumb)
+	} else {
+		for i, name := range tabNames {
+			if tabID(i) == m.tab {
+				left += st.TabActive.Render(name)
+			} else {
+				left += st.Tab.Render(name)
+			}
+		}
+	}
+	right := ""
+	switch {
+	case m.busy():
+		right = m.spin.View() + " "
+	}
+	if m.profile != nil && m.profile.SignedIn {
+		name := m.profile.Username
+		if m.profile.Premium {
+			name += " " + st.Accent.Render("◆")
+		}
+		right += st.Good.Render("●") + " " + st.Text.Render(name)
+	} else if m.o.Backend.SignedIn() {
+		right += st.Warn.Render("●") + " " + st.Muted.Render("signing in")
+	} else {
+		right += st.Faint.Render("○") + " " + st.Muted.Render("signed out")
+	}
+	gap := m.w - lipgloss.Width(left) - lipgloss.Width(right) - 1
+	if gap < 1 {
+		// Narrow: drop the tab padding.
+		left = ansi.Truncate(left, max(m.w-lipgloss.Width(right)-2, 10), "…")
+		gap = max(m.w-lipgloss.Width(left)-lipgloss.Width(right)-1, 1)
+	}
+	line := left + strings.Repeat(" ", gap) + right
+	return line + "\n" + st.Rule.Render(strings.Repeat("─", m.w))
+}
+
+func (m *Model) footerView() string {
+	if m.flash != "" {
+		style := m.st.Flash
+		if m.flashErr {
+			style = m.st.FlashErr
+		}
+		return " " + ansi.Truncate(style.Render(m.flash), m.w-1, "…")
+	}
+	m.help.Width = m.w - 1
+	return ansi.Truncate(" "+m.help.ShortHelpView(m.contextKeys().short), m.w, "…")
+}
+
+func (m *Model) helpView() string {
+	m.help.Width = m.w - 8
+	k := m.contextKeys()
+	title := m.st.Section.Render("Keys")
+	body := m.help.FullHelpView(k.full)
+	note := m.st.Muted.Render("Press any key to close.")
+	card := m.st.Card.Render(title + "\n\n" + body + "\n\n" + note)
+	return lipgloss.Place(m.w, m.bodyHeight(), lipgloss.Center, lipgloss.Center, card)
+}
+
+// ---- editor -----------------------------------------------------------------
+
+type editorDoneMsg struct {
+	path    string
+	before  time.Time
+	created bool
+	err     error
+}
+
+func (m *Model) editorCmd(path string) (*exec.Cmd, error) {
+	fields := strings.Fields(m.o.Backend.Editor(m.o.Env))
+	if len(fields) == 0 {
+		fields = []string{"vim"}
+	}
+	bin, err := exec.LookPath(fields[0])
+	if err != nil {
+		return nil, fmt.Errorf("editor %q not found on PATH", fields[0])
+	}
+	cmd := exec.CommandContext(m.ctx, bin, append(fields[1:], path)...)
+	// If the session drops, hang up on the editor like a closed terminal would,
+	// then kill it if it is still there a few seconds later.
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGHUP) }
+	cmd.WaitDelay = 3 * time.Second
+	env := os.Environ()
+	for _, kv := range m.o.Env {
+		if strings.HasPrefix(kv, "LANG=") || strings.HasPrefix(kv, "LC_") || strings.HasPrefix(kv, "COLORTERM=") {
+			env = append(env, kv)
+		}
+	}
+	if m.o.Term != "" {
+		env = append(env, "TERM="+m.o.Term)
+	}
+	cmd.Env = env
+	return cmd, nil
+}
+
+func modTime(path string) time.Time {
+	if fi, err := os.Stat(path); err == nil {
+		return fi.ModTime()
+	}
+	return time.Time{}
+}

@@ -1,0 +1,50 @@
+{
+    "data": {
+        "matchedUser": {
+            "username": "neal_wu",
+            "submitStatsGlobal": {
+                "acSubmissionNum": [
+                    {
+                        "difficulty": "All",
+                        "count": 253
+                    },
+                    {
+                        "difficulty": "Easy",
+                        "count": 60
+                    },
+                    {
+                        "difficulty": "Medium",
+                        "count": 141
+                    },
+                    {
+                        "difficulty": "Hard",
+                        "count": 52
+                    }
+                ]
+            },
+            "userCalendar": {
+                "streak": 0,
+                "totalActiveDays": 0,
+                "submissionCalendar": "{}"
+            }
+        },
+        "allQuestionsCount": [
+            {
+                "difficulty": "All",
+                "count": 4152
+            },
+            {
+                "difficulty": "Easy",
+                "count": 982
+            },
+            {
+                "difficulty": "Medium",
+                "count": 2166
+            },
+            {
+                "difficulty": "Hard",
+                "count": 1004
+            }
+        ]
+    }
+}

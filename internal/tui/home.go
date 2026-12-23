@@ -1,0 +1,328 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/rohitnikamm/leet/internal/leetcode"
+	"github.com/rohitnikamm/leet/internal/lists"
+)
+
+type homeView struct {
+	cursor int // selected recent problem
+}
+
+func (h *homeView) recent(m *Model) []leetcode.RecentAC {
+	if m.profile == nil || m.profile.Progress == nil {
+		return nil
+	}
+	seen := map[string]bool{}
+	var out []leetcode.RecentAC
+	for _, r := range m.profile.Progress.Recent {
+		if !seen[r.Slug] {
+			seen[r.Slug] = true
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func (h *homeView) handleKey(m *Model, msg tea.KeyMsg) tea.Cmd {
+	rec := h.recent(m)
+	switch msg.String() {
+	case "q":
+		return tea.Quit
+	case "up", "k":
+		if h.cursor > 0 {
+			h.cursor--
+		}
+	case "down", "j":
+		if h.cursor < len(rec)-1 {
+			h.cursor++
+		}
+	case "enter":
+		if h.cursor < len(rec) {
+			return func() tea.Msg { return openProblemMsg{rec[h.cursor].Slug, "Home › Recently solved"} }
+		}
+	}
+	return nil
+}
+
+func greeting(t time.Time) string {
+	switch h := t.Hour(); {
+	case h < 5:
+		return "Up late"
+	case h < 12:
+		return "Good morning"
+	case h < 18:
+		return "Good afternoon"
+	default:
+		return "Good evening"
+	}
+}
+
+func ago(now, t time.Time) string {
+	d := now.Sub(t)
+	switch {
+	case d < time.Minute:
+		return "just now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm ago", int(d.Minutes()))
+	case d < 24*time.Hour:
+		return fmt.Sprintf("%dh ago", int(d.Hours()))
+	case d < 60*24*time.Hour:
+		return fmt.Sprintf("%dd ago", int(d.Hours()/24))
+	}
+	return t.Format("Jan 2006")
+}
+
+// listProgress counts solved problems in a curated list.
+func (m *Model) listProgress(l lists.List) (done, total int) {
+	for _, s := range l.Slugs() {
+		total++
+		if m.bySlug[s].Solved() {
+			done++
+		}
+	}
+	return
+}
+
+func (h *homeView) view(m *Model) string {
+	st := m.st
+	w, bh := m.w, m.bodyHeight()
+	inner := w - 4 // left/right margin of 2
+
+	// Greeting line.
+	name := ""
+	if m.profile != nil && m.profile.Username != "" {
+		name = ", " + m.profile.Username
+	}
+	greet := st.Title.Render(greeting(m.o.Now())+name) + st.Muted.Render(".")
+	streak := ""
+	if p := m.progress(); p != nil {
+		streak = st.Accent.Render("✶ ") + st.Text.Render(fmt.Sprintf("%d-day streak", p.Streak))
+		if p.TotalActiveDays > 0 {
+			streak += st.Muted.Render(fmt.Sprintf(" · %d active days", p.TotalActiveDays))
+		}
+	}
+	top := greet + strings.Repeat(" ", max(1, inner-lipgloss.Width(greet)-lipgloss.Width(streak))) + streak
+
+	twoCol := inner >= 76
+	colW := inner
+	if twoCol {
+		colW = (inner - 2) / 2
+	}
+	solved := h.solvedBox(m, colW)
+	listsBox := h.listsBox(m, colW)
+	var boxes string
+	if twoCol {
+		hgt := max(lipgloss.Height(solved), lipgloss.Height(listsBox))
+		solved = st.Pane.Width(colW - 2).Height(hgt).Render(solved)
+		listsBox = st.Pane.Width(colW - 2).Height(hgt).Render(listsBox)
+		boxes = lipgloss.JoinHorizontal(lipgloss.Top, solved, "  ", listsBox)
+	} else {
+		solved = st.Pane.Width(colW - 2).Render(solved)
+		listsBox = st.Pane.Width(colW - 2).Render(listsBox)
+		boxes = solved + "\n" + listsBox
+	}
+
+	used := 2 + lipgloss.Height(boxes) + 1
+	activity := ""
+	if p := m.progress(); p != nil && bh-used >= 9+2+5 {
+		activity = h.activityView(m, p, inner)
+		used += lipgloss.Height(activity) + 1
+	}
+	recentRows := bh - used - 2
+	recent := h.recentView(m, inner, recentRows)
+
+	out := "\n" + top + "\n\n" + boxes + "\n"
+	if activity != "" {
+		out += "\n" + activity + "\n"
+	}
+	if recent != "" {
+		out += "\n" + recent
+	}
+	return indent(out, 2)
+}
+
+func (m *Model) progress() *leetcode.Progress {
+	if m.profile == nil {
+		return nil
+	}
+	return m.profile.Progress
+}
+
+func (h *homeView) solvedBox(m *Model, w int) string {
+	st := m.st
+	if !m.o.Backend.SignedIn() {
+		return st.Section.Render("Not signed in") + "\n" +
+			st.Text.Width(w-4).Render("Browse freely. To run, submit and see your progress, add your LeetCode cookies to") + "\n" +
+			st.Accent.Render("~/.config/leet/config.toml") + "\n" +
+			st.Muted.Width(w-4).Render("The steps are at the top of that file.")
+	}
+	p := m.progress()
+	if p == nil {
+		msg := "Loading your progress…"
+		if m.profileErr != nil {
+			msg = "Could not load progress: " + m.profileErr.Error()
+		}
+		return st.Section.Render("Solved") + "\n" + st.Muted.Render(ansi.Truncate(msg, w-4, "…"))
+	}
+	all := p.Solved["All"]
+	totalAll := p.Totals["All"]
+	out := st.Section.Render("Solved") + "  " + st.Bold.Render(fmt.Sprint(all)) + st.Muted.Render(fmt.Sprintf(" / %d", totalAll))
+	barW := w - 4 - 7 - 12
+	for _, d := range []string{"Easy", "Medium", "Hard"} {
+		cnt := fmt.Sprintf("%4d", p.Solved[d]) + st.Faint.Render(fmt.Sprintf(" / %-4d", p.Totals[d]))
+		out += "\n" + st.Difficulty(d).Render(fmt.Sprintf("%-7s", d)) + diffBar(st, d, p.Solved[d], p.Totals[d], barW) + " " + st.Text.Render(cnt)
+	}
+	return out
+}
+
+func diffBar(st Styles, d string, done, total, w int) string {
+	if w < 1 {
+		return ""
+	}
+	filled := 0
+	if total > 0 {
+		filled = done * w / total
+		if done > 0 && filled == 0 {
+			filled = 1
+		}
+	}
+	return st.Difficulty(d).Render(strings.Repeat("━", filled)) + st.Faint.Render(strings.Repeat("━", w-filled))
+}
+
+func (h *homeView) listsBox(m *Model, w int) string {
+	st := m.st
+	out := st.Section.Render("Lists")
+	labelW := 14
+	barW := w - 4 - labelW - 10
+	for _, l := range lists.All() {
+		done, total := m.listProgress(l)
+		out += "\n" + st.Text.Render(fmt.Sprintf("%-*s", labelW, l.Name)) + bar(st, done, total, barW) +
+			" " + st.Bold.Render(fmt.Sprintf("%3d", done)) + st.Faint.Render(fmt.Sprintf(" / %d", total))
+	}
+	switch {
+	case m.loading && m.loadTotal > 0:
+		out += "\n" + st.Muted.Render(fmt.Sprintf("Fetching problems %d/%d ", m.loadDone, m.loadTotal)) + bar(st, m.loadDone, m.loadTotal, max(barW-8, 4))
+	case m.loading:
+		out += "\n" + st.Muted.Render("Fetching the problem list…")
+	case m.loadErr != nil:
+		out += "\n" + st.FlashErr.Render(ansi.Truncate("Problem list: "+m.loadErr.Error(), w-4, "…"))
+	default:
+		out += "\n" + st.Muted.Render(fmt.Sprintf("%d problems on LeetCode", len(m.problems)))
+	}
+	return out
+}
+
+func (h *homeView) recentView(m *Model, w, rows int) string {
+	st := m.st
+	if rows < 2 {
+		return ""
+	}
+	out := st.Section.Render("Recently solved")
+	rec := h.recent(m)
+	if !m.o.Backend.SignedIn() {
+		return out + "\n" + st.Muted.Render("Sign in to see what you solved lately. Meanwhile: press 2 for NeetCode 150.")
+	}
+	if len(rec) == 0 {
+		return out + "\n" + st.Muted.Render("Nothing yet. Press 2 for NeetCode 150 and start with Arrays & Hashing.")
+	}
+	if h.cursor >= len(rec) {
+		h.cursor = len(rec) - 1
+	}
+	start := 0
+	if h.cursor >= rows-1 {
+		start = h.cursor - (rows - 2)
+	}
+	for i := start; i < len(rec) && i-start < rows-1; i++ {
+		r := rec[i]
+		p := m.problem(r.Slug)
+		right := st.Difficulty(p.Difficulty).Render(fmt.Sprintf("%-6s", p.Difficulty)) + "  " + st.Muted.Render(fmt.Sprintf("%9s", ago(m.o.Now(), r.At)))
+		titleW := w - 4 - lipgloss.Width(right) - 1
+		title := ansi.Truncate(r.Title, titleW, "…")
+		pad := strings.Repeat(" ", max(0, titleW-lipgloss.Width(title)))
+		if i == h.cursor {
+			out += "\n" + st.Accent.Render("▌ ") + st.Good.Render("✓ ") + st.Bold.Render(title) + pad + " " + right
+		} else {
+			out += "\n" + "  " + st.Good.Render("✓ ") + st.Text.Render(title) + pad + " " + right
+		}
+	}
+	return out
+}
+
+func indent(s string, n int) string {
+	pad := strings.Repeat(" ", n)
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if l != "" {
+			lines[i] = pad + l
+		}
+	}
+	return strings.Join(lines, "\n")
+}
+
+// activity colours, from no submissions to many.
+var heat = []lipgloss.AdaptiveColor{
+	cFaint,
+	{Light: "#E9C9A3", Dark: "#6B4B2E"},
+	{Light: "#D9A066", Dark: "#9C6A3A"},
+	{Light: "#C27A35", Dark: "#D08C4C"},
+	{Light: "#9C5A1E", Dark: "#F0B474"},
+}
+
+func heatLevel(n int) int {
+	switch {
+	case n <= 0:
+		return 0
+	case n < 3:
+		return 1
+	case n < 6:
+		return 2
+	case n < 10:
+		return 3
+	}
+	return 4
+}
+
+// activityView is a GitHub-style grid of submissions per day, newest week on the right.
+func (h *homeView) activityView(m *Model, p *leetcode.Progress, w int) string {
+	st := m.st
+	weeks := min((w-6)/2, 52)
+	now := m.o.Now()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	// Start on the Monday weeks-1 weeks ago.
+	offset := (int(today.Weekday()) + 6) % 7
+	start := today.AddDate(0, 0, -offset-7*(weeks-1))
+	cells := make([]lipgloss.Style, len(heat))
+	for i, c := range heat {
+		cells[i] = st.r.NewStyle().Foreground(c)
+	}
+	days := []string{"Mon", "   ", "Wed", "   ", "Fri", "   ", "Sun"}
+	var b strings.Builder
+	total := 0
+	for d := 0; d < 7; d++ {
+		b.WriteString(st.Faint.Render(days[d]) + " ")
+		for wk := 0; wk < weeks; wk++ {
+			day := start.AddDate(0, 0, wk*7+d)
+			if day.After(today) {
+				b.WriteString("  ")
+				continue
+			}
+			n := p.Calendar[day.Unix()]
+			total += n
+			b.WriteString(cells[heatLevel(n)].Render("■") + " ")
+		}
+		if d < 6 {
+			b.WriteString("\n")
+		}
+	}
+	head := st.Section.Render("Activity") + st.Muted.Render(fmt.Sprintf("  %d submissions in the last %d weeks", total, weeks))
+	return head + "\n" + b.String()
+}

@@ -1,0 +1,66 @@
+{
+  "data": {
+    "companyTags": [
+      {
+        "name": "Amazon",
+        "slug": "amazon",
+        "questionCount": 2021
+      },
+      {
+        "name": "Google",
+        "slug": "google",
+        "questionCount": 2281
+      },
+      {
+        "name": "Meta",
+        "slug": "facebook",
+        "questionCount": 1371
+      },
+      {
+        "name": "Apple",
+        "slug": "apple",
+        "questionCount": 277
+      },
+      {
+        "name": "Uber",
+        "slug": "uber",
+        "questionCount": 325
+      },
+      {
+        "name": "Microsoft",
+        "slug": "microsoft",
+        "questionCount": 1346
+      },
+      {
+        "name": "Bloomberg",
+        "slug": "bloomberg",
+        "questionCount": 1206
+      },
+      {
+        "name": "Oracle",
+        "slug": "oracle",
+        "questionCount": 270
+      },
+      {
+        "name": "TikTok",
+        "slug": "tiktok",
+        "questionCount": 275
+      },
+      {
+        "name": "Salesforce",
+        "slug": "salesforce",
+        "questionCount": 182
+      },
+      {
+        "name": "LinkedIn",
+        "slug": "linkedin",
+        "questionCount": 171
+      },
+      {
+        "name": "Goldman Sachs",
+        "slug": "goldman-sachs",
+        "questionCount": 239
+      }
+    ]
+  }
+}

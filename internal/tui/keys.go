@@ -1,0 +1,99 @@
+package tui
+
+import (
+	"github.com/charmbracelet/bubbles/help"
+	"github.com/charmbracelet/bubbles/key"
+)
+
+func kb(help string, desc string, keys ...string) key.Binding {
+	return key.NewBinding(key.WithKeys(keys...), key.WithHelp(help, desc))
+}
+
+var keys = struct {
+	Tabs, NextTab, Up, Down, Open, Back, Filter, Refresh, Help, Quit key.Binding
+	Diff, Status                                                     key.Binding
+	Edit, Run, Submit, Lang, Input, Link, Scroll, Close, Period      key.Binding
+}{
+	Tabs:    kb("1-5", "tabs", "1", "2", "3", "4", "5"),
+	NextTab: kb("tab", "next tab", "tab"),
+	Up:      kb("↑/k", "up", "up", "k"),
+	Down:    kb("↓/j", "down", "down", "j"),
+	Open:    kb("enter", "open", "enter", "right"),
+	Back:    kb("q", "back", "q", "esc", "left"),
+	Filter:  kb("/", "search", "/"),
+	Refresh: kb("R", "refresh", "R"),
+	Help:    kb("?", "help", "?"),
+	Quit:    kb("q", "quit", "q", "ctrl+c"),
+	Diff:    kb("d", "difficulty", "d"),
+	Status:  kb("f", "status", "f"),
+	Edit:    kb("e", "edit", "e"),
+	Run:     kb("r", "run", "r"),
+	Submit:  kb("s", "submit", "s"),
+	Lang:    kb("l", "lang", "l"),
+	Input:   kb("i", "input", "i"),
+	Link:    kb("o", "link", "o"),
+	Scroll:  kb("↑↓ pgup pgdn", "scroll", "up", "down"),
+	Close:   kb("enter/esc", "close", "enter", "esc"),
+	Period:  kb("[ ]", "period", "[", "]"),
+}
+
+// helpKeys is a key.Map for the bubbles help view.
+type helpKeys struct {
+	short []key.Binding
+	full  [][]key.Binding
+}
+
+func (h helpKeys) ShortHelp() []key.Binding  { return h.short }
+func (h helpKeys) FullHelp() [][]key.Binding { return h.full }
+
+func newHelp(st Styles) help.Model {
+	h := help.New()
+	h.ShortSeparator = " · "
+	h.Styles = help.Styles{
+		Ellipsis:       st.Faint,
+		ShortKey:       st.Key,
+		ShortDesc:      st.KeyDesc,
+		ShortSeparator: st.Faint,
+		FullKey:        st.Key,
+		FullDesc:       st.KeyDesc,
+		FullSeparator:  st.Faint,
+	}
+	return h
+}
+
+func (m *Model) contextKeys() helpKeys {
+	if m.prob != nil {
+		pk := helpKeys{
+			short: []key.Binding{keys.Edit, keys.Run, keys.Submit, keys.Lang, keys.Input, keys.Link, keys.Help, keys.Back},
+			full: [][]key.Binding{
+				{keys.Edit, keys.Run, keys.Submit, keys.Input},
+				{keys.Lang, keys.Link, keys.Refresh, keys.Scroll},
+				{keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
+			},
+		}
+		return pk
+	}
+	common := []key.Binding{keys.Tabs, keys.NextTab, keys.Refresh, keys.Help, kb("ctrl+c", "quit", "ctrl+c")}
+	switch m.tab {
+	case tabHome:
+		return helpKeys{
+			short: []key.Binding{keys.Tabs, keys.Up, keys.Down, kb("enter", "open", "enter"), keys.Refresh, keys.Help, keys.Quit},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open recent", "enter")}, common, {keys.Quit}},
+		}
+	case tabNeet, tabBlind:
+		return helpKeys{
+			short: []key.Binding{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←", "patterns", "left"), keys.Filter, keys.Tabs, keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "patterns", "left")}, {keys.Filter, kb("pgup/pgdn", "page", "pgup")}, common},
+		}
+	case tabCompanies:
+		return helpKeys{
+			short: []key.Binding{keys.Up, keys.Down, kb("enter", "open", "enter"), keys.Period, keys.Filter, kb("esc", "back", "esc"), keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("esc", "companies", "esc")}, {keys.Period, keys.Filter}, common},
+		}
+	default:
+		return helpKeys{
+			short: []key.Binding{keys.Up, keys.Down, kb("enter", "open", "enter"), keys.Filter, keys.Diff, keys.Status, keys.Tabs, keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("pgup/pgdn", "page", "pgup")}, {keys.Filter, keys.Diff, keys.Status}, common},
+		}
+	}
+}
