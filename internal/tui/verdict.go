@@ -25,7 +25,8 @@ type verdictView struct {
 	v       *leetcode.Verdict
 	err     error
 	input   string
-	split   bool // shown in the split view's strip
+	split   bool   // shown in the split view's strip
+	note    string // e.g. the advent bulb this Accepted lit
 
 	frame   int // tick-in animation frame
 	rt, mem progress.Model
@@ -105,6 +106,9 @@ func (v *verdictView) update(msg tea.Msg) (tea.Cmd, bool) {
 			return v.finish(nil, msg.err), false
 		}
 		res := msg.v
+		if res.Kind == leetcode.KindSubmit && res.Accepted {
+			v.note = v.m.adventAccepted()
+		}
 		cmd := v.finish(&res, nil)
 		return cmd, res.Kind == leetcode.KindSubmit && res.Accepted
 	case tickInMsg:
@@ -236,6 +240,9 @@ func (v *verdictView) submitContent(inner int) string {
 	sub := strings.Trim(strings.Join(nonEmpty(count, r.Lang), " · "), " ")
 	if sub != "" {
 		out += "\n" + "   " + st.Muted.Render(sub)
+	}
+	if v.note != "" && r.Accepted {
+		out += "\n" + "   " + st.Accent.Render(v.note)
 	}
 	out += "\n"
 	switch {

@@ -74,6 +74,13 @@ type Backend interface {
 	LastSubmission(ctx context.Context, slug, lang string) (code string, ok bool, err error)
 	// PrefillSolution writes code as the solution file unless one exists.
 	PrefillSolution(q *leetcode.Question, lang, code string) (path string, written bool, err error)
+	// AcceptedDays is the dates ("2006-01-02") with an Accepted
+	// submission, and the date leet began keeping them.
+	AcceptedDays() (days map[string]bool, since string)
+	// TreeShown and SetTreeShown remember the last date whose advent tree
+	// animation has played.
+	TreeShown() string
+	SetTreeShown(date string)
 	// SignInSource is the browser the cookies come from ("Chrome"), or ""
 	// when they are pasted by hand.
 	SignInSource() string
@@ -267,6 +274,11 @@ func (s *Service) Profile(ctx context.Context, force bool) (*Profile, error) {
 	p = Profile{SignedIn: true, Username: me.Username, Premium: me.IsPremium != nil && *me.IsPremium}
 	if prog, err := client.Progress(ctx, me.Username); err == nil {
 		p.Progress = prog
+		var at []time.Time
+		for _, r := range prog.Recent {
+			at = append(at, r.At)
+		}
+		s.RecordAccepted(at...)
 	}
 	_ = s.Cache.Put(s.cacheKey("profile"), p)
 	return &p, nil
@@ -332,9 +344,29 @@ func (s *Service) Submit(ctx context.Context, q *leetcode.Question, lang, code s
 	})
 	if err == nil && v.Accepted {
 		s.markSolved(q.Slug)
+		s.RecordAccepted(s.Now())
 	}
 	return v, err
 }
+
+// AcceptedDays is the local dates with an Accepted submission leet has
+// seen, and the date it began keeping them.
+func (s *Service) AcceptedDays() (map[string]bool, string) { return s.State.AcceptedDays() }
+
+// RecordAccepted remembers the days of Accepted submissions.
+func (s *Service) RecordAccepted(at ...time.Time) {
+	var days []string
+	for _, t := range at {
+		days = append(days, t.Local().Format(time.DateOnly))
+	}
+	_ = s.State.RecordAccepted(s.Now().Format(time.DateOnly), days...)
+}
+
+// TreeShown is the last date whose advent tree animation has played.
+func (s *Service) TreeShown() string { return s.State.TreeShownOn() }
+
+// SetTreeShown remembers that date's animation has played.
+func (s *Service) SetTreeShown(date string) { _ = s.State.SetTreeShown(date) }
 
 // Lang is the language remembered for slug, or the default.
 func (s *Service) Lang(slug string) string {

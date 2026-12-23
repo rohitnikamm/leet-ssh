@@ -22,6 +22,13 @@ type file struct {
 	Version  int                 `json:"version"`
 	Problems map[string]Problem  `json:"problems"`
 	Tags     map[string][]string `json:"tags,omitempty"` // list ("all", "neetcode150", ...) -> selected tags
+	// Accepted is the local dates ("2026-12-23") with an Accepted
+	// submission that leet has seen; AcceptedSince is when it started
+	// keeping them. They light the advent tree.
+	Accepted      map[string]bool `json:"accepted,omitempty"`
+	AcceptedSince string          `json:"accepted_since,omitempty"`
+	// TreeShown is the last date whose tree animation has played.
+	TreeShown string `json:"tree_shown,omitempty"`
 }
 
 // Store is a small JSON file, shared by all sessions.
@@ -109,4 +116,56 @@ func (s *Store) save() error {
 		return err
 	}
 	return os.WriteFile(s.path, b, 0o600)
+}
+
+// AcceptedDays is the dates with an Accepted submission leet has seen, and
+// the date it began keeping them ("" before the first).
+func (s *Store) AcceptedDays() (map[string]bool, string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make(map[string]bool, len(s.data.Accepted))
+	for k, v := range s.data.Accepted {
+		out[k] = v
+	}
+	return out, s.data.AcceptedSince
+}
+
+// RecordAccepted adds dates ("2006-01-02") with an Accepted submission;
+// today starts the record if it is the first time.
+func (s *Store) RecordAccepted(today string, dates ...string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	if s.data.AcceptedSince == "" {
+		s.data.AcceptedSince = today
+		changed = true
+	}
+	if s.data.Accepted == nil {
+		s.data.Accepted = map[string]bool{}
+	}
+	for _, d := range dates {
+		if !s.data.Accepted[d] {
+			s.data.Accepted[d] = true
+			changed = true
+		}
+	}
+	if !changed {
+		return nil
+	}
+	return s.save()
+}
+
+// TreeShownOn is the last date whose tree animation has played.
+func (s *Store) TreeShownOn() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.data.TreeShown
+}
+
+// SetTreeShown remembers that date's animation has played.
+func (s *Store) SetTreeShown(date string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.data.TreeShown = date
+	return s.save()
 }

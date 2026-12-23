@@ -196,6 +196,15 @@ theme's base colour instead, and on `auto` (the default) leet paints it only whe
 a dark terminal or the other way round. `leet --theme NAME` tries one for a single local run.
 Terminals without 24-bit colour get the nearest of the 256 colours.
 
+**Advent tree.** In December, Home grows a pixel-art Christmas tree (beside your activity when the
+window is wide enough, otherwise `t` opens it): a bulb for every day from the 1st to the 24th on
+which LeetCode accepted something of yours, and the star for Christmas Day. The day a bulb lights
+it flashes on (once; `r` on the tree plays it again), and the Accepted card says "Day N's bulb is
+lit on your tree". Solve one on the 25th and the star bursts alight, a wave of light runs down the
+tree and the presents open. Days before leet started keeping track count from LeetCode's
+submission calendar. `advent = "off"` in config.toml takes the tree away; `animations = "off"`
+shows it without the animations.
+
 **Snow.** From December 1 to January 6 a light snow drifts over the empty parts of the screen
 (never over text, inside a box, the statement or the editor) and settles on the tops of the boxes;
 run the mouse over it to sweep it off. `*` turns it off or on for the session, and `snow = "off"`

@@ -103,10 +103,19 @@ func (m *Model) contextKeys() helpKeys {
 	common := []key.Binding{keys.Tabs, keys.NextTab, keys.Refresh, kb(",", "theme", ","), kb("*", "snow", "*"), keys.Help, kb("ctrl+c", "quit", "ctrl+c")}
 	switch m.tab {
 	case tabHome:
-		return helpKeys{
+		hk := helpKeys{
 			short: []key.Binding{keys.Tabs, keys.Move, kb("enter", "open", "enter"), kb("/", "search", "/"), keys.Refresh, keys.Help, keys.Quit},
 			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open recent", "enter")}, {kb("/ ctrl+f", "search every problem", "/")}, common, {keys.Quit}},
 		}
+		if m.adventOn() {
+			t := kb("t", "advent tree", "t")
+			if m.advent.overlay {
+				return helpKeys{short: []key.Binding{kb("r", "play again", "r"), kb("esc", "close", "esc")}, full: [][]key.Binding{{kb("r", "play again", "r"), kb("esc t", "close", "esc")}}}
+			}
+			hk.short = append(hk.short[:4:4], append([]key.Binding{t}, hk.short[4:]...)...)
+			hk.full[1] = append(hk.full[1], t)
+		}
+		return hk
 	case tabNeet, tabBlind:
 		return helpKeys{
 			short: []key.Binding{keys.Move, kb("enter/→", "open", "enter"), kb("←", "patterns", "left"), keys.Filter, keys.Tags, keys.Tabs, keys.Help},

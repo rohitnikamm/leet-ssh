@@ -71,13 +71,15 @@ type Model struct {
 	o  Options
 	st Styles
 
-	background string // config.toml's background setting
-	anim       bool   // animations on (config animations, not ReduceMotion)
-	snow       *snowState
-	lastMouseX int
-	mouseOn    bool              // mouse motion reporting asked of the terminal
-	lastFrame  []string          // the last frame before snow
-	synced     map[string]string // statuses learned from LeetCode this session
+	background    string // config.toml's background setting
+	anim          bool   // animations on (config animations, not ReduceMotion)
+	snow          *snowState
+	lastMouseX    int
+	mouseOn       bool // mouse motion reporting asked of the terminal
+	advent        adventState
+	adventSetting string
+	lastFrame     []string          // the last frame before snow
+	synced        map[string]string // statuses learned from LeetCode this session
 
 	themes *themePicker // the , screen, when open
 	ctx    context.Context
@@ -132,7 +134,8 @@ func New(o Options) *Model {
 		o.Context = context.Background()
 	}
 	m := &Model{o: o, st: st, ctx: o.Context, bySlug: map[string]leetcode.Problem{}, w: 80, h: 24, background: bg}
-	snowSetting, animSetting, _ := o.Backend.Effects()
+	snowSetting, animSetting, adventSetting := o.Backend.Effects()
+	m.adventSetting = adventSetting
 	m.anim = animSetting != "off" && !o.ReduceMotion
 	seed := o.Seed
 	if seed == 0 {
@@ -286,6 +289,9 @@ func (m *Model) noticeSignIn(reload bool) tea.Cmd {
 // Update handles a message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	mod, cmd := m.update(msg)
+	if c := m.adventCheck(); c != nil {
+		cmd = tea.Batch(cmd, c)
+	}
 	if c := m.syncMouse(); c != nil {
 		cmd = tea.Batch(cmd, c)
 	}
@@ -329,6 +335,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.setFlash("LeetCode did not accept your cookies; copy them again into ~/.config/leet/config.toml", true)
 		}
 		return m, tea.Batch(m.noticeSignIn(false), dials)
+	case adventTickMsg:
+		return m, m.adventTickUpdate()
 	case dialTickMsg:
 		return m, m.dialTickUpdate()
 	case syncTickMsg:
@@ -406,6 +414,7 @@ type solvedMsg struct{ slug string }
 
 func (m *Model) openProblem(slug, crumb string) tea.Cmd {
 	m.closeProblem()
+	m.advent.litToday = m.adventOn() && m.adventLit()[min(m.adventToday(), 25)]
 	m.prob = newProblemView(m, slug, crumb)
 	m.resize()
 	return tea.Batch(m.prob.load(false), m.startSpin())
@@ -442,6 +451,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	if m.themes != nil {
 		return m.themeKey(msg)
+	}
+	if m.advent.overlay && m.prob == nil && m.tab == tabHome && !m.showHelp {
+		return m.treeKey(msg)
 	}
 	if m.picker != nil {
 		cmd, done := m.picker.handleKey(msg)
@@ -606,6 +618,13 @@ func (m *Model) View() string {
 			reset = ""
 		}
 		body = overlay(body, m.picker.view(), m.w, m.bodyHeight(), reset)
+	}
+	if m.advent.overlay && m.prob == nil && m.tab == tabHome && m.adventOn() && !m.showHelp && m.themes == nil {
+		reset := "\x1b[0m"
+		if m.o.Renderer.ColorProfile() == termenv.Ascii {
+			reset = ""
+		}
+		body = overlay(body, m.treeCard(m.bodyHeight()), m.w, m.bodyHeight(), reset)
 	}
 	if m.themes != nil && !m.showHelp {
 		reset := "\x1b[0m"

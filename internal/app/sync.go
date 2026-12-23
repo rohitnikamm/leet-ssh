@@ -76,6 +76,13 @@ func (s *Service) Sync(ctx context.Context) (SyncResult, error) {
 		log.Warn("sync", "status", "error", "err", err)
 		return res, err
 	}
+	var acAt []time.Time
+	for _, sub := range recent {
+		if sub.Accepted() {
+			acAt = append(acAt, sub.At)
+		}
+	}
+	s.RecordAccepted(acAt...)
 	for _, sub := range recent {
 		switch {
 		case sub.Accepted():

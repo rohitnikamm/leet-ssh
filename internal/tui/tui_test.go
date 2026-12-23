@@ -44,22 +44,25 @@ type fakeBackend struct {
 	inputs   map[string]string
 	company  []leetcode.Problem
 
-	tags         map[string][]string
-	imgs         []*images.Image // what Images returns
-	opened       []string        // OpenFile calls
-	editor       string          // the editor command; "" is true(1)
-	theme, bg    string
-	snow         string // "" is off
-	anim         string // "" is on
-	syncs        int
-	syncStatuses map[string]string
-	lastSub      map[string]string // slug.lang → code
-	advent       string
-	themeSaves   int
-	source       string // SignInSource: "Chrome", or "" for hand-pasted cookies
-	refreshOn    bool   // Run reports a sign-in refresh
-	mu           sync.Mutex
-	event        app.SignInEvent
+	tags          map[string][]string
+	imgs          []*images.Image // what Images returns
+	opened        []string        // OpenFile calls
+	editor        string          // the editor command; "" is true(1)
+	theme, bg     string
+	snow          string // "" is off
+	anim          string // "" is on
+	accepted      map[string]bool
+	acceptedSince string
+	treeShown     string
+	syncs         int
+	syncStatuses  map[string]string
+	lastSub       map[string]string // slug.lang → code
+	advent        string
+	themeSaves    int
+	source        string // SignInSource: "Chrome", or "" for hand-pasted cookies
+	refreshOn     bool   // Run reports a sign-in refresh
+	mu            sync.Mutex
+	event         app.SignInEvent
 }
 
 func loadQuestion(t *testing.T, slug string) *leetcode.Question {
@@ -138,6 +141,9 @@ func (f *fakeBackend) PrefillSolution(q *leetcode.Question, lang, code string) (
 	_ = os.MkdirAll(filepath.Dir(path), 0o755)
 	return path, true, os.WriteFile(path, []byte(code), 0o644)
 }
+func (f *fakeBackend) AcceptedDays() (map[string]bool, string) { return f.accepted, f.acceptedSince }
+func (f *fakeBackend) TreeShown() string                       { return f.treeShown }
+func (f *fakeBackend) SetTreeShown(d string)                   { f.treeShown = d }
 func (f *fakeBackend) Effects() (string, string, string) {
 	anim := f.anim
 	if anim == "" {

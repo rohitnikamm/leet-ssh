@@ -48,6 +48,14 @@ func (h *homeView) handleKey(m *Model, msg tea.KeyMsg) tea.Cmd {
 		if h.cursor < len(rec)-1 {
 			h.cursor++
 		}
+	case "t":
+		if m.adventOn() {
+			if h.treeInline(m) {
+				return m.replayTree()
+			}
+			m.advent.overlay = true
+			return nil
+		}
 	case "enter":
 		if h.cursor < len(rec) {
 			return func() tea.Msg { return openProblemMsg{rec[h.cursor].Slug, "Home › Recently solved"} }
@@ -121,23 +129,49 @@ func (h *homeView) view(m *Model) string {
 	}
 
 	used := 2 + lipgloss.Height(boxes) + 1
+	// December: the advent tree beside the activity and recent problems
+	// when there is room, else a line that t opens it from.
+	m.advent.inline = false
+	tree, leftW := "", inner
+	if m.adventOn() {
+		rows := bh - used - 1
+		s := treeScale(rows)
+		tw, th := treeCardSize(s)
+		if inner-tw-2 >= 60 && rows >= th {
+			tree = m.treeCard(rows)
+			leftW = inner - tw - 2
+			m.advent.inline = true
+		}
+	}
 	activity := ""
 	if p := m.progress(); p != nil && bh-used >= 9+2+5 {
-		activity = h.activityView(m, p, inner)
+		activity = h.activityView(m, p, leftW)
 		used += lipgloss.Height(activity) + 1
 	}
 	recentRows := bh - used - 2
-	recent := h.recentView(m, inner, recentRows)
-
-	out := "\n" + top + "\n\n" + boxes + "\n"
-	if activity != "" {
-		out += "\n" + activity + "\n"
+	note := ""
+	if m.adventOn() && tree == "" {
+		note = m.adventLine()
 	}
-	if recent != "" {
-		out += "\n" + recent
+	recent := h.recentView(m, leftW, recentRows, note)
+
+	lower := ""
+	if activity != "" {
+		lower += activity + "\n\n"
+	}
+	lower += recent
+	if tree != "" {
+		lower = lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.NewStyle().Width(leftW).Render(lower), "  ", tree)
+	}
+	out := "\n" + top + "\n\n" + boxes + "\n"
+	if lower != "" {
+		out += "\n" + lower
 	}
 	return indent(out, 2)
 }
+
+// treeInline is whether Home has the tree beside the activity right now.
+func (h *homeView) treeInline(m *Model) bool { return m.advent.inline }
 
 // boxes is the plain Solved and Lists boxes: signed out, or while loading.
 func (h *homeView) boxes(m *Model, inner int) string {
@@ -239,12 +273,15 @@ func (h *homeView) listsBox(m *Model, w int) string {
 	return out
 }
 
-func (h *homeView) recentView(m *Model, w, rows int) string {
+func (h *homeView) recentView(m *Model, w, rows int, note string) string {
 	st := m.st
 	if rows < 2 {
-		return ""
+		return note
 	}
 	out := st.Section.Render("Recently solved")
+	if note != "" {
+		out += strings.Repeat(" ", max(w-4-lipgloss.Width(out)-lipgloss.Width(note), 2)) + note
+	}
 	rec := h.recent(m)
 	if !m.o.Backend.SignedIn() {
 		return out + "\n" + st.Muted.Render("Sign in to see what you solved lately. Meanwhile: press 2 for NeetCode 150.")
