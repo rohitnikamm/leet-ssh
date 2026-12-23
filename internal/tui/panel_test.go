@@ -123,6 +123,36 @@ func TestPanelGolden(t *testing.T) {
 	checkResizes(t, m)
 }
 
+// Over a page dense with text, only the panel's empty rows let it show:
+// the golden (colours stripped) has page text on those rows alone.
+func TestPanelOverDenseText(t *testing.T) {
+	m, _ := panelModel(t, termenv.TrueColor, 140, 40)
+	press(m, open3sum+"L")
+	h := m.bodyHeight()
+	words := "Find two numbers such that they add up to a specific target number where 1 <= index1 < index2 <= numbers.length "
+	var b strings.Builder
+	for y := 0; y < h; y++ {
+		line := strings.Repeat(words, 3)[y%len(words):]
+		b.WriteString("\x1b[38;2;224;222;244m" + line[:140] + "\x1b[0m")
+		if y < h-1 {
+			b.WriteByte('\n')
+		}
+	}
+	out := m.panelOverlay(b.String(), 140, h)
+	grid := m.panelView(panelW, h)
+	lines := strings.Split(ansi.Strip(out), "\n")
+	for y, l := range lines {
+		if panelRowUsed(grid[y]) {
+			for _, w := range []string{"two", "numbers", "target", "index", "such", "add up"} {
+				if strings.Contains(ansi.Truncate(l, panelW, ""), w) {
+					t.Errorf("row %d holds the panel and shows the page (%q): %q", y, w, ansi.Truncate(l, panelW, ""))
+				}
+			}
+		}
+	}
+	golden.RequireEqual(t, []byte(ansi.Strip(out)))
+}
+
 // ] at the end of a NeetCode section goes on into the next section, and
 // [ at its start back into the one before.
 func TestPlaylistCrossesSections(t *testing.T) {
@@ -184,31 +214,31 @@ func TestPanelSeeThrough(t *testing.T) {
 	body := strings.TrimSuffix(strings.Repeat(row+"\n", h), "\n")
 	out := strings.Split(m.panelOverlay(body, 140, h), "\n")
 	grid := m.panelView(panelW, h)
-	want := mix("#ff0000", m.panelBg(), 0.8)
-	blank, text := 0, 0
+	want := mix("#ff0000", m.panelBg(), seeThrough)
+	clear, used := 0, 0
 	for y := 0; y < h; y++ {
 		cells := pageCells(out[y], 140)
-		for x := 0; x < panelW; x++ {
-			c := grid[y][x]
-			switch {
-			case c.r == 0:
-				blank++
-				if cells[x].r != 'X' || cells[x].fg != want {
-					t.Fatalf("empty cell %d,%d shows %q in %s, want X in %s", x, y, cells[x].r, cells[x].fg, want)
-				}
-			case c.r > ' ':
-				text++
+		if panelRowUsed(grid[y]) {
+			used++
+			for x := 0; x < panelW; x++ {
 				if cells[x].r == 'X' || cells[x].fg == want {
-					t.Fatalf("text cell %d,%d (%q) is see-through", x, y, c.r)
+					t.Fatalf("row %d holds the panel but shows the page at %d: %q", y, x, ansi.Strip(out[y])[:panelW])
+				}
+			}
+		} else {
+			clear++
+			for x := 0; x < panelW-1; x++ { // the edge line is the last column
+				if cells[x].r != 'X' || cells[x].fg != want {
+					t.Fatalf("empty row %d, cell %d shows %q in %s, want X in %s", y, x, cells[x].r, cells[x].fg, want)
 				}
 			}
 		}
-		if cells := pageCells(out[y], 140); cells[panelW+2].r != 'X' || cells[panelW+2].fg != "#ff0000" {
+		if cells[panelW+2].r != 'X' || cells[panelW+2].fg != "#ff0000" {
 			t.Fatalf("row %d: the page right of the panel changed", y)
 		}
 	}
-	if blank == 0 || text == 0 {
-		t.Errorf("%d empty and %d text cells", blank, text)
+	if clear == 0 || used < 8 {
+		t.Errorf("%d see-through rows and %d panel rows", clear, used)
 	}
 	// Without colour the panel is opaque.
 	a, _ := panelModel(t, termenv.Ascii, 140, 40)

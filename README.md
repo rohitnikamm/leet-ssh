@@ -182,7 +182,7 @@ next section), `~` picks a random unsolved one, and after an Accepted `n` opens 
 one. `L` opens the list in a panel over the left of the screen (the whole screen below 100
 columns): ✓ solved, ↻ due for review, ⚿ Premium, ▶ the one you're on. `/` searches it, `x` drops
 its last filter, `s` sorts by list order, number, difficulty or acceptance, `enter` opens, `L` or
-`esc` closes. The panel's empty space lets the problem show through faintly. With the mouse on, the
+`esc` closes. Rows with nothing on them let the problem show through faintly; the rest are solid. With the mouse on, the
 header's buttons click. leet remembers the list, so `]` carries on after a restart.
 
 **Search.** In `/`, plain words match the title or number; words starting with `#` match tags:

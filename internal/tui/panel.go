@@ -465,9 +465,30 @@ func xterm256(n int) string {
 	return ""
 }
 
-// panelOverlay lays the panel over the body's left side (or all of it):
-// its empty cells show the page beneath in its colours blended 80% into
-// the panel, its text is solid. Without colour the panel is opaque.
+// seeThrough is how far the page beneath shows on the panel's empty
+// rows: its colour is blended this far into the panel.
+const seeThrough = 0.89
+
+// panelOverlay lays the panel over the body's left side (or all of it).
+// A row holding any of the panel (a list row, the title, the search, the
+// legend, the keys) is solid across the panel; only rows with nothing on
+// them show the page beneath, its colours blended 89% into the panel.
+// Without colour the panel is opaque.
+// panelRowUsed says whether a panel row holds anything: a character or a
+// background of its own (the cursor row, the search box). The edge line
+// down its right side doesn't count.
+func panelRowUsed(row []pcell) bool {
+	for x, c := range row {
+		if x == len(row)-1 && c.r == '▕' {
+			continue
+		}
+		if c.r != 0 || c.bg != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func (m *Model) panelOverlay(body string, w, h int) string {
 	pw := panelW
 	if w < panelWideW {
@@ -480,6 +501,7 @@ func (m *Model) panelOverlay(body string, w, h int) string {
 	text := m.st.Hex(m.st.T.Text)
 	for y := 0; y < h && y < len(lines); y++ {
 		under := pageCells(lines[y], pw)
+		solid := plain || panelRowUsed(grid[y])
 		var b strings.Builder
 		var run []rune
 		var runStyle lipgloss.Style
@@ -502,12 +524,12 @@ func (m *Model) panelOverlay(body string, w, h int) string {
 			r, fg, bold := c.r, c.fg, c.bold
 			if r == 0 {
 				r, fg = ' ', ""
-				if !plain && under[x].r != ' ' {
+				if !solid && under[x].r != ' ' {
 					base := under[x].fg
 					if base == "" {
 						base = text
 					}
-					r, fg = under[x].r, mix(base, bgHex, 0.8)
+					r, fg = under[x].r, mix(base, bgHex, seeThrough)
 				}
 			}
 			if fg == "" {
