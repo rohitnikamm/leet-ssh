@@ -3,9 +3,11 @@ package tui
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"image"
 	"image/color"
 	"image/png"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -275,5 +277,127 @@ func TestBadgeKittyResize(t *testing.T) {
 	}
 	if b := sent.take(); len(b) != 0 {
 		t.Errorf("the badge was sent again on the way back (%d bytes)", len(b))
+	}
+}
+
+func loadPNG(t *testing.T, path string) image.Image {
+	t.Helper()
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	im, err := png.Decode(bytes.NewReader(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return im
+}
+
+// The Go grid draws the mockup's pixels (ghd_sv heat_v3, ramp B) for
+// the same data: a busy demo year and a nearly empty one.
+func TestHeatImageMatchesMockup(t *testing.T) {
+	today := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
+	for _, name := range []string{"busy", "real"} {
+		raw, err := os.ReadFile("testdata/art/heat_" + name + ".json")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var counts map[string]int
+		if err := json.Unmarshal(raw, &counts); err != nil {
+			t.Fatal(err)
+		}
+		offset := (int(today.Weekday()) + 6) % 7
+		start := today.AddDate(0, 0, -offset-7*51)
+		levels := make([][7]int, 52)
+		for wk := range levels {
+			for d := 0; d < 7; d++ {
+				day := start.AddDate(0, 0, wk*7+d)
+				if day.After(today) {
+					levels[wk][d] = -1
+					continue
+				}
+				levels[wk][d] = heatLevel(counts[day.Format("2006-01-02")])
+			}
+		}
+		sameNRGBA(t, name, heatImage(levels), loadPNG(t, "testdata/art/heat_"+name+".png"))
+	}
+}
+
+// Home in kitty: the grid is one picture in the same 2-cells-a-week box,
+// sent once, again only when the window changes how many weeks fit, and
+// gone (character squares) with a light theme.
+func TestHeatKitty(t *testing.T) {
+	sent := &sentLog{}
+	m := artModel(t, images.Kitty, sent)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	v := m.View()
+	heat := 0
+	for _, l := range plainLines(v) {
+		if strings.HasPrefix(strings.TrimSpace(l), "Mon") || strings.HasPrefix(strings.TrimSpace(l), "Wed") {
+			if !strings.Contains(l, "\U0010EEEE") {
+				t.Errorf("activity row without the picture: %q", l)
+			}
+			heat++
+		}
+	}
+	if heat == 0 {
+		t.Fatalf("no activity grid on Home:\n%s", ansi.Strip(v))
+	}
+	var grid *kittyImage
+	for _, k := range decodeKitty(t, sent.take()) {
+		if k.id == artHeatID {
+			k := k
+			grid = &k
+		}
+	}
+	if grid == nil || grid.rows != 7 || grid.cols%2 != 0 {
+		t.Fatalf("grid image: %+v", grid)
+	}
+	px := unscale(t, grid.img, 3*grid.cols, heatPH)
+	if px.NRGBAAt(0, 0).A != 0 || px.NRGBAAt(2, 3).A != 255 {
+		t.Error("the grid lost its transparency between tiles")
+	}
+	m.View()
+	if b := sent.take(); len(decodeKitty(t, b)) != 0 {
+		t.Error("an unchanged grid was sent again")
+	}
+	checkResizes(t, m)
+	m.Update(tea.WindowSizeMsg{Width: 90, Height: 40})
+	m.View()
+	sent.take()
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	if !strings.Contains(m.View(), "\U0010EEEE") {
+		t.Error("the grid did not come back at 120 columns")
+	}
+	found := false
+	for _, k := range decodeKitty(t, sent.take()) {
+		found = found || k.id == artHeatID && k.cols != 0
+	}
+	if !found {
+		t.Error("a resize that changes the weeks did not send the grid again")
+	}
+}
+
+// Without kitty the grid is exactly the old squares; light themes keep
+// them in kitty too.
+func TestHeatBlocksUnchanged(t *testing.T) {
+	a := artModel(t, images.Blocks, nil)
+	b := artModel(t, images.Kitty, nil) // kitty with no way to send
+	for _, m := range []*Model{a, b} {
+		m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	}
+	if a.View() != b.View() {
+		t.Error("kitty without Send differs from blocks")
+	}
+	sent := &sentLog{}
+	c := artModel(t, images.Kitty, sent)
+	dawn, _ := LookupTheme("rose-pine-dawn")
+	c.applyTheme(dawn)
+	c.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	_ = c.View()
+	for _, k := range decodeKitty(t, sent.take()) {
+		if k.id == artHeatID {
+			t.Error("a light theme got the dark pixel grid")
+		}
 	}
 }

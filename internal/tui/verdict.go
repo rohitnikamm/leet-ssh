@@ -290,7 +290,7 @@ func (v *verdictView) badge() []string {
 	if name, ok := badgeArt[v.state]; ok && v.m.kittyArt() {
 		// Ghostty and kitty: the hand-drawn coin, still (no pop, no glint).
 		id := artBadgeID + uint32(v.state)
-		v.m.sendArt(id, name, func() image.Image { return artPNG(name) }, 18, 9)
+		v.m.sendArt(id, name, 28, 32, func() image.Image { return artPNG(name) }, 18, 9)
 		return artLines(id, 18, 9)
 	}
 	c := rgb(v.m.st.Hex(v.stateColor()))

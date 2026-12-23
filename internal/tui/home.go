@@ -360,19 +360,34 @@ func (h *homeView) activityView(m *Model, p *leetcode.Progress, w int) string {
 		cells[i] = st.r.NewStyle().Foreground(c)
 	}
 	days := []string{"Mon", "   ", "Wed", "   ", "Fri", "   ", "Sun"}
-	var b strings.Builder
+	levels := make([][7]int, weeks)
 	total := 0
-	for d := 0; d < 7; d++ {
-		b.WriteString(st.Faint.Render(days[d]) + " ")
-		for wk := 0; wk < weeks; wk++ {
+	for wk := 0; wk < weeks; wk++ {
+		for d := 0; d < 7; d++ {
 			day := start.AddDate(0, 0, wk*7+d)
 			if day.After(today) {
-				b.WriteString("  ")
+				levels[wk][d] = -1
 				continue
 			}
 			n := p.Calendar[day.Unix()]
 			total += n
-			b.WriteString(cells[heatLevel(n)].Render("■") + " ")
+			levels[wk][d] = heatLevel(n)
+		}
+	}
+	art, pixels := m.heatArt(levels)
+	var b strings.Builder
+	for d := 0; d < 7; d++ {
+		b.WriteString(st.Faint.Render(days[d]) + " ")
+		if pixels {
+			b.WriteString(art[d])
+		} else {
+			for wk := 0; wk < weeks; wk++ {
+				if lv := levels[wk][d]; lv < 0 {
+					b.WriteString("  ")
+				} else {
+					b.WriteString(cells[lv].Render("■") + " ")
+				}
+			}
 		}
 		if d < 6 {
 			b.WriteString("\n")
