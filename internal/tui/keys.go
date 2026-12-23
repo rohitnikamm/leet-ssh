@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"fmt"
+
 	"github.com/charmbracelet/bubbles/help"
 	"github.com/charmbracelet/bubbles/key"
 )
@@ -9,12 +11,21 @@ func kb(help string, desc string, keys ...string) key.Binding {
 	return key.NewBinding(key.WithKeys(keys...), key.WithHelp(help, desc))
 }
 
+// tabsKey is "1-N tabs", N the number of tabs there are.
+func tabsKey() key.Binding {
+	var ks []string
+	for i := range tabNames {
+		ks = append(ks, fmt.Sprint(i+1))
+	}
+	return kb(fmt.Sprintf("1-%d", len(tabNames)), "tabs", ks...)
+}
+
 var keys = struct {
 	Tabs, NextTab, Move, Up, Down, Open, Back, Filter, Refresh, Help, Quit key.Binding
 	Diff, Status, Tags, ClearTags, Search                                  key.Binding
 	Edit, Run, Submit, Lang, Input, Link, Scroll, Close, Period            key.Binding
 }{
-	Tabs:      kb("1-6", "tabs", "1", "2", "3", "4", "5", "6"),
+	Tabs:      tabsKey(),
 	NextTab:   kb("tab", "next tab", "tab"),
 	Move:      kb("↑↓", "move", "up", "down", "k", "j"),
 	Up:        kb("↑/k", "up", "up", "k"),

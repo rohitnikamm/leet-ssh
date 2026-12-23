@@ -251,3 +251,19 @@ func TestSyncIntervalChange(t *testing.T) {
 	}
 	_ = f
 }
+
+// The footer and ? name as many tabs as there are.
+func TestTabsHintCount(t *testing.T) {
+	m, _ := settingsModel(t, termenv.Ascii, 200, 40)
+	want := fmt.Sprintf("1-%d tabs", len(tabNames))
+	if !strings.Contains(m.View(), want) {
+		t.Errorf("footer lacks %q", want)
+	}
+	press(m, "?")
+	if v := m.View(); !strings.Contains(v, fmt.Sprintf("1-%d", len(tabNames))) || strings.Contains(v, "1-6 ") {
+		t.Errorf("help:\n%s", v)
+	}
+	if len(keys.Tabs.Keys()) != len(tabNames) {
+		t.Errorf("tab keys %v", keys.Tabs.Keys())
+	}
+}
