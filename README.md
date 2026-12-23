@@ -147,7 +147,8 @@ Tabs: **1** Home · **2** NeetCode 150 · **3** Blind 75 · **4** Companies · *
 | `T`            | lists          | clear the tags                                             |
 | `[` `]`        | a company      | switch period: 30 days, 3 months, 6 months, 6+ months, all |
 | `R`            | anywhere       | refresh from LeetCode (ignores the cache)                  |
-| `e`            | problem        | edit the solution in `$EDITOR`                             |
+| `e`            | problem        | edit the solution in the split view (vim beside the statement; see below) |
+| `E`            | problem        | edit the solution with the editor full screen              |
 | `r`            | problem        | run the sample cases (or your custom input)                |
 | `i`            | problem        | edit the custom input (`esc` saves, `ctrl+r` resets)       |
 | `s`            | problem        | submit                                                     |
@@ -182,6 +183,30 @@ Mac (the server runs there). The status line shows how many images a problem has
 **Solutions** are files in `~/leet/solutions/<slug>.<ext>`, e.g. `~/leet/solutions/3sum.py`. The first
 `e` writes LeetCode's starter code for the chosen language (Python 3 unless you pick another), with the
 problem's number, title and link as a comment on top. `r` and `s` send that file as it is.
+
+**Split view.** `e` opens the editor inside leet's screen, like the LeetCode website: the statement
+on the left (45%), your editor on the right on the solution file, and the run/submit result in a strip
+under the editor. While the editor has focus, every key goes to it (ctrl+c and q included) except
+`ctrl+\`, which takes one more key:
+
+| `ctrl+\` then | does                                                    |
+|---------------|---------------------------------------------------------|
+| `tab`         | move to the statement (scroll it with the usual keys)   |
+| `r` / `s`     | save, then run / submit                                 |
+| `x`           | close the result strip                                  |
+| `q`           | hide the editor (it keeps running; `e` brings it back)  |
+| `<` `>`       | narrower / wider statement                              |
+| `?`           | all keys                                                |
+| `ctrl+\`      | send one `ctrl+\` to the editor                         |
+
+Any other key after `ctrl+\` goes to the editor as typed, so vim's `ctrl+\ ctrl+n` still works. In the
+statement, `tab` or `e` goes back to the editor, `r`/`s` run and submit, `<` `>` resize, `J`/`K` scroll
+the result, `x` closes it, `q` hides the editor. Before a run or submit, leet asks vim or Neovim to save
+(`:update`, only if the buffer changed) and waits until it has; other editors are not asked, so save
+first. Closing the problem, quitting leet or a dropped SSH connection asks vim to save and quit
+(`:wall | qa!`), so nothing is lost and no swap file is left. The pane follows window resizes (vim gets
+the new size); below 100 columns the focused pane fills the screen, and `e` with no editor running
+opens the editor full screen as before. `E` always does that. One editor per session.
 
 **Editor**: `editor` in config.toml if set; otherwise `$EDITOR` if your SSH client sends it (add
 `SendEnv EDITOR` to the `Host leet` block); otherwise the server's `$EDITOR`; otherwise `vim`. It runs on

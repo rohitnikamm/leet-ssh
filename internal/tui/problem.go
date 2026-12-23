@@ -55,6 +55,8 @@ type problemView struct {
 	kittySent    map[uint32]placed
 	overlayCache map[string]string
 
+	split *splitView // the editor beside the statement; nil until e
+
 	w, h int
 }
 
@@ -98,14 +100,7 @@ func (p *problemView) typing() bool {
 func (p *problemView) resize(w, h int) {
 	p.w, p.h = w, h
 	// title line + box border (2) + status line = 4
-	p.vp.Width = w - 4
-	p.vp.Height = max(h-4, 3)
-	if p.q != nil && p.renderedW != p.vp.Width {
-		p.render()
-	}
-	if p.verdict != nil {
-		p.verdict.resize(w, h)
-	}
+	p.layout()
 	if p.modal == modalInput {
 		p.input.SetWidth(min(w-10, 90))
 		p.input.SetHeight(max(min(h-9, 14), 3))
@@ -152,6 +147,10 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 			p.render()
 		}
 		return nil
+	case paneMsg:
+		return p.paneUpdate(msg)
+	case savedMsg:
+		return p.savedUpdate(msg)
 	case editorDoneMsg:
 		if msg.err != nil {
 			return p.m.setFlash("Editor: "+msg.err.Error(), true)
@@ -183,6 +182,11 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 
 // handleKey returns closed=true when the view should be popped.
 func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
+	if p.modal == modalNone && p.splitShown() {
+		if cmd, ok := p.statementKey(msg); ok {
+			return cmd, false
+		}
+	}
 	switch p.modal {
 	case modalImages:
 		return p.imagesKey(msg), false
@@ -196,16 +200,16 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, false
 		case "s":
 			if p.verdict != nil && !p.verdict.judging {
-				return p.submit(), false
+				return p.saveThen(leetcode.KindSubmit), false
 			}
 		case "r":
 			if p.verdict != nil && !p.verdict.judging {
-				return p.run(), false
+				return p.saveThen(leetcode.KindRun), false
 			}
 		case "e":
 			if p.verdict != nil && !p.verdict.judging {
 				p.modal = modalNone
-				return p.edit(), false
+				return p.openSplit(), false
 			}
 		}
 		return p.verdict.handleKey(msg), false
@@ -221,7 +225,17 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 					p.m.o.Backend.SetLang(p.slug, it.slug)
 					p.modal = modalNone
 					path := p.m.o.Backend.DisplayPath(p.m.o.Backend.SolutionPath(p.slug, it.slug))
-					return p.m.setFlash("Language: "+it.name+" · "+path, false), false
+					flash := p.m.setFlash("Language: "+it.name+" · "+path, false)
+					if p.split != nil && p.split.pane != nil {
+						// The editor has the old language's file: save it, open the new one.
+						shown := p.splitShown()
+						p.closeEditor(true)
+						if shown {
+							return tea.Batch(flash, p.openSplit()), false
+						}
+						p.layout()
+					}
+					return flash, false
 				}
 			}
 		}
@@ -263,11 +277,15 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	}
 	switch msg.String() {
 	case "e":
+		return p.openSplit(), false
+	case "E":
+		p.closeEditor(true) // one editor per file: the pane's vim saves and quits first
+		p.layout()
 		return p.edit(), false
 	case "r":
-		return p.run(), false
+		return p.saveThen(leetcode.KindRun), false
 	case "s":
-		return p.submit(), false
+		return p.saveThen(leetcode.KindSubmit), false
 	case "l":
 		p.openLangs()
 		return nil, false
@@ -308,8 +326,7 @@ func (p *problemView) edit() tea.Cmd {
 func (p *problemView) code() (code string, cmd tea.Cmd, ok bool) {
 	if !p.m.o.Backend.SignedIn() && p.m.o.Backend.SignInSource() == "" {
 		p.verdict = newVerdictView(p.m, leetcode.KindRun)
-		p.verdict.resize(p.w, p.h)
-		p.modal = modalVerdict
+		p.showVerdict()
 		return "", p.verdict.finish(nil, leetcode.ErrSignedOut), false
 	}
 	code, err := p.m.o.Backend.ReadSolution(p.slug, p.lang)
@@ -321,8 +338,7 @@ func (p *problemView) code() (code string, cmd tea.Cmd, ok bool) {
 
 func (p *problemView) startJudge(kind leetcode.Kind, f func(ctx context.Context) (leetcode.Verdict, error)) tea.Cmd {
 	p.verdict = newVerdictView(p.m, kind)
-	p.verdict.resize(p.w, p.h)
-	p.modal = modalVerdict
+	p.showVerdict()
 	return tea.Batch(p.m.startSpin(), func() tea.Msg {
 		v, err := f(context.Background())
 		return verdictMsg{v: v, err: err}
@@ -498,8 +514,13 @@ func (p *problemView) view() string {
 	default:
 		content = p.vp.View()
 	}
-	box := st.Pane.Width(p.w - 2).Height(p.vp.Height).Render(content)
-	body := title + "\n" + box + "\n " + p.statusLine()
+	var body string
+	if p.splitShown() {
+		body = title + "\n" + p.splitBody(content) + "\n " + p.splitStatus()
+	} else {
+		box := st.Pane.Width(p.w - 2).Height(p.vp.Height).Render(content)
+		body = title + "\n" + box + "\n " + p.statusLine()
+	}
 
 	switch p.modal {
 	case modalVerdict:

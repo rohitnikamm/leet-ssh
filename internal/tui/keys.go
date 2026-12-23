@@ -69,6 +69,22 @@ func newHelp(st Styles) help.Model {
 }
 
 func (m *Model) contextKeys() helpKeys {
+	if m.prob != nil && m.prob.splitShown() {
+		L := leaderKey + " "
+		editorKeys := []key.Binding{kb(L+"tab", "statement", "tab"), kb(L+"r", "run", "r"), kb(L+"s", "submit", "s"),
+			kb(L+"x", "close result", "x"), kb(L+"q", "hide editor", "q"), kb(L+"< >", "resize", "<"), kb(L+"?", "help", "?")}
+		stmtKeys := []key.Binding{kb("tab/e", "editor", "tab"), kb("↑↓", "scroll", "up"), kb("r", "run", "r"), kb("s", "submit", "s"),
+			kb("< >", "resize", "<"), kb("x", "close result", "x"), kb("J K", "scroll result", "J"), kb("q", "hide editor", "q")}
+		full := [][]key.Binding{
+			{kb("in the editor:", "", "")}, editorKeys[:4], editorKeys[4:],
+			{kb("in the statement:", "", "")}, stmtKeys[:4], stmtKeys[4:],
+			{kb(L+L, "a ctrl+\\ for vim", ""), keys.Lang, keys.Input, kb("E", "vim full screen", "E")},
+		}
+		if m.prob.split.focus == focusEditor {
+			return helpKeys{short: editorKeys, full: full}
+		}
+		return helpKeys{short: stmtKeys, full: full}
+	}
 	if m.prob != nil {
 		link := keys.Link
 		if len(m.prob.refs) > 0 {

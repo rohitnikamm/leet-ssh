@@ -47,6 +47,7 @@ type fakeBackend struct {
 	tags      map[string][]string
 	imgs      []*images.Image // what Images returns
 	opened    []string        // OpenFile calls
+	editor    string          // the editor command; "" is true(1)
 	source    string          // SignInSource: "Chrome", or "" for hand-pasted cookies
 	refreshOn bool            // Run reports a sign-in refresh
 	mu        sync.Mutex
@@ -198,7 +199,12 @@ func (f *fakeBackend) ReadSolution(slug, lang string) (string, error) {
 	}
 	return string(b), nil
 }
-func (f *fakeBackend) Editor([]string) string      { return "true" } // /usr/bin/true: an editor that exits at once
+func (f *fakeBackend) Editor([]string) string {
+	if f.editor != "" {
+		return f.editor
+	}
+	return "true" // /usr/bin/true: an editor that exits at once
+}
 func (f *fakeBackend) DisplayPath(p string) string { return "~/leet/solutions/" + filepath.Base(p) }
 
 func fixtureProblems() []leetcode.Problem {
@@ -280,6 +286,8 @@ func send(tm *teatest.TestModel, keys string) {
 			tm.Send(tea.KeyMsg{Type: tea.KeyEnter})
 		case '\x1b':
 			tm.Send(tea.KeyMsg{Type: tea.KeyEsc})
+		case '\t':
+			tm.Send(tea.KeyMsg{Type: tea.KeyTab})
 		default:
 			tm.Send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
 		}
@@ -355,14 +363,14 @@ func TestProblemView(t *testing.T) {
 func TestSubmitAccepted(t *testing.T) {
 	goldenScreens(t, "submit_accepted", signedIn,
 		step{keys: "2j\rjj\r", wait: "triplets"},
-		step{keys: "e", wait: "Saved"},
+		step{keys: "E", wait: "Saved"},
 		step{keys: "s", wait: "beats"})
 }
 
 func TestRunWrongAnswer(t *testing.T) {
 	goldenScreens(t, "run_wrong", signedIn,
 		step{keys: "2j\rjj\r", wait: "triplets"},
-		step{keys: "e", wait: "Saved"},
+		step{keys: "E", wait: "Saved"},
 		step{keys: "r", wait: "Expected"})
 }
 
@@ -370,7 +378,7 @@ func TestRunSignedOut(t *testing.T) {
 	// Chrome as cookie source: the backend tried Chrome and found no sign-in.
 	goldenScreens(t, "run_signed_out", signedOut,
 		step{keys: "2j\rjj\r", wait: "triplets"},
-		step{keys: "e", wait: "Saved"},
+		step{keys: "E", wait: "Saved"},
 		step{keys: "r", wait: "press r again"})
 	// Hand-pasted cookies: the card shows before anything is sent.
 	goldenScreens(t, "run_signed_out_manual", signedOutManual, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "r", wait: "Sign in"})
@@ -381,7 +389,7 @@ func TestSignInRefreshNotice(t *testing.T) {
 	f.refreshOn = true
 	out := ansi.Strip(screen(t, newTestModel(f), 100, 30,
 		step{keys: "2j\rjj\r", wait: "triplets"},
-		step{keys: "e", wait: "Saved"},
+		step{keys: "E", wait: "Saved"},
 		step{keys: "r", wait: "Refreshed sign-in from Chrome"}))
 	if !strings.Contains(out, "Refreshed sign-in from Chrome") {
 		t.Errorf("no refresh notice in the status line:\n%s", out)
@@ -394,7 +402,7 @@ func TestSubmitWrongAnswerCard(t *testing.T) {
 		f.sub = loadVerdict(t, "submit_wrong.json", leetcode.KindSubmit, "", 0)
 		return newTestModel(f)
 	}
-	goldenScreens(t, "submit_wrong", mk, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "e", wait: "Saved"}, step{keys: "s", wait: "Expected"})
+	goldenScreens(t, "submit_wrong", mk, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "E", wait: "Saved"}, step{keys: "s", wait: "Expected"})
 }
 
 func TestCompileErrorCard(t *testing.T) {
@@ -403,7 +411,7 @@ func TestCompileErrorCard(t *testing.T) {
 		f.sub = loadVerdict(t, "submit_compile_error.json", leetcode.KindSubmit, "", 0)
 		return newTestModel(f)
 	}
-	goldenScreens(t, "compile_error", mk, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "e", wait: "Saved"}, step{keys: "s", wait: "Compile Error"})
+	goldenScreens(t, "compile_error", mk, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "E", wait: "Saved"}, step{keys: "s", wait: "Compile Error"})
 }
 
 func TestAllTab(t *testing.T) {

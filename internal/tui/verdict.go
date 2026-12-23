@@ -25,6 +25,7 @@ type verdictView struct {
 	v       *leetcode.Verdict
 	err     error
 	input   string
+	split   bool // shown in the split view's strip
 
 	frame   int // tick-in animation frame
 	rt, mem progress.Model
@@ -338,7 +339,10 @@ func (v *verdictView) view() string {
 	inner := cw - 6
 	body, ok := v.content(inner)
 	hint := st.Muted.Render("enter close")
-	if !v.judging {
+	if v.split {
+		hint = st.Key.Render(leaderKey) + st.KeyDesc.Render(" then ") + st.Key.Render("r") + st.KeyDesc.Render(" run · ") +
+			st.Key.Render("s") + st.KeyDesc.Render(" submit · ") + st.Key.Render("x") + st.KeyDesc.Render(" close")
+	} else if !v.judging {
 		hint = st.Key.Render("enter") + st.KeyDesc.Render(" close") + st.Faint.Render(" · ") +
 			st.Key.Render("e") + st.KeyDesc.Render(" edit") + st.Faint.Render(" · ") +
 			st.Key.Render("r") + st.KeyDesc.Render(" run") + st.Faint.Render(" · ") +

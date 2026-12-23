@@ -357,7 +357,7 @@ func (m *Model) openProblem(slug, crumb string) tea.Cmd {
 
 func (m *Model) typing() bool {
 	if m.prob != nil {
-		return m.prob.typing()
+		return m.prob.typing() || m.prob.editorFocused()
 	}
 	switch m.tab {
 	case tabNeet, tabBlind:
@@ -371,7 +371,13 @@ func (m *Model) typing() bool {
 }
 
 func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
+	if m.prob != nil && m.prob.editorFocused() && !m.showHelp {
+		return m.prob.editorKey(msg) // everything goes to vim but ctrl+\
+	}
 	if msg.String() == "ctrl+c" {
+		if m.prob != nil {
+			m.prob.closeEditor(true) // let vim save and quit before leet goes
+		}
 		return tea.Quit
 	}
 	if m.showHelp {
@@ -443,6 +449,7 @@ func (m *Model) globalSearch() tea.Cmd {
 func (m *Model) closeProblem() {
 	if m.prob != nil {
 		m.prob.closeImages()
+		m.prob.closeEditor(false)
 	}
 	m.prob = nil
 }
@@ -614,25 +621,15 @@ type editorDoneMsg struct {
 }
 
 func (m *Model) editorCmd(path string) (*exec.Cmd, error) {
-	fields := strings.Fields(m.o.Backend.Editor(m.o.Env))
-	if len(fields) == 0 {
-		fields = []string{"vim"}
-	}
-	bin, err := exec.LookPath(fields[0])
+	argv, env, err := m.editorSpec()
 	if err != nil {
-		return nil, fmt.Errorf("editor %q not found on PATH", fields[0])
+		return nil, err
 	}
-	cmd := exec.CommandContext(m.ctx, bin, append(fields[1:], path)...)
+	cmd := exec.CommandContext(m.ctx, argv[0], append(argv[1:], path)...)
 	// If the session drops, hang up on the editor like a closed terminal would,
 	// then kill it if it is still there a few seconds later.
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGHUP) }
 	cmd.WaitDelay = 3 * time.Second
-	env := os.Environ()
-	for _, kv := range m.o.Env {
-		if strings.HasPrefix(kv, "LANG=") || strings.HasPrefix(kv, "LC_") || strings.HasPrefix(kv, "COLORTERM=") {
-			env = append(env, kv)
-		}
-	}
 	if m.o.Term != "" {
 		env = append(env, "TERM="+m.o.Term)
 	}
