@@ -1,0 +1,20 @@
+ leet   ▦ NeetCode 150 › T… ▾   ‹   ›   ⤨  3 / 5 ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · S…  ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints 2/4  ·  Solutions     H S ctrl+← → ▕
+▏ ▏ You should aim for a solution with [;mO(n)[0m time and ▕     ▕
+▏ ▏ [;m[0m[;m[0m[;mO(n)[0m space, where [;mn[0m is the size of the input     ▕     ▕
+▏ ▏ array.                                           ▕     ▕
+▏ ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔     ▕
+▏ ▁▁ Hint 1 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁     ▕
+▏ ▏ A brute force solution would be to check every   ▕     ▕
+▏ ▏ element against every other element in the       ▕     ▕
+▏ ▏ array. This would be an [;mO(n^2)[0m solution. Can you ▕     ▕
+▏ ▏ think of a better way?                           ▕     ▕
+▏ ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔     ▕
+▏  ▸ Hint 2   space shows it                               ▕
+▏   ◌ Hint 3                                               ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: exa… 100%
+ space next hint · ↑↓ scroll · ctrl+← → tabs …

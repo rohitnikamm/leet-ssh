@@ -42,14 +42,7 @@ func ProblemMarkdown(q *leetcode.Question) string {
 	md = strings.ReplaceAll(md, "\u00a0", " ")
 	md = reBlank.ReplaceAllString(md, "\n\n")
 	if len(q.Hints) > 0 {
-		md += "\n\n---\n\n**Hints** (scroll on only if you want them)\n\n"
-		for i, hint := range q.Hints {
-			hm, err := htmltomarkdown.ConvertString(hint)
-			if err != nil {
-				hm = hint
-			}
-			md += fmt.Sprintf("%d. %s\n", i+1, strings.TrimSpace(strings.ReplaceAll(hm, "\n", " ")))
-		}
+		md += fmt.Sprintf("\n\n---\n\n_%d hints in the Hints tab (**H**), one at a time._\n", len(q.Hints))
 	}
 	return strings.TrimSpace(md) + "\n"
 }

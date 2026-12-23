@@ -144,29 +144,25 @@ func (m *Model) treeIcon() string {
 	return m.st.Muted.Render("▲") + " "
 }
 
-// treeIconHit reports whether a click at (x, y) is on the header's tree.
-func (m *Model) treeIconHit(x, y int) bool {
-	icon := m.treeIcon()
-	if y != 0 || icon == "" {
-		return false
-	}
-	end := m.w - 1 // the header leaves the last column free
-	return x >= end-ansi.StringWidth(icon) && x < end
-}
-
-// syncMouse asks the terminal for mouse motion only while it snows, and not
-// while the split editor is open (so selecting text there works as before).
+// syncMouse asks the terminal for the mouse when the user wants leet to
+// have it (mouse = "on", or sweeping while it snows), never while the split
+// editor is open (so selecting text there works as before).
 func (m *Model) syncMouse() tea.Cmd {
 	// Mouse reporting takes scrolling away from the terminal (every
-	// trackpad tick comes to leet instead), so snow asks for it only when
-	// the user wants to sweep: snow_sweep = "on".
-	want := m.sweep && m.snow.on && (m.prob == nil || !m.prob.splitShown())
-	if want == m.mouseOn {
+	// trackpad tick comes to leet instead), so it is asked for only when
+	// the user said so: mouse = "on", or snow_sweep = "on" while it snows.
+	free := m.prob == nil || !m.prob.splitShown()
+	sweeping := m.sweep && m.snow.on && free
+	want := (m.mouse || sweeping) && free
+	if want == m.mouseOn && sweeping == m.mouseAll {
 		return nil
 	}
-	m.mouseOn = want
-	if want {
+	m.mouseOn, m.mouseAll = want, sweeping
+	switch {
+	case sweeping:
 		return tea.EnableMouseAllMotion
+	case want:
+		return tea.EnableMouseCellMotion // clicks, the wheel, drags
 	}
 	return tea.DisableMouse
 }
@@ -1059,14 +1055,6 @@ func (m *Model) snowMouse(msg tea.MouseMsg) tea.Cmd {
 			return nil
 		}
 		return m.handleKey(tea.KeyMsg{Type: tea.KeyDown})
-	}
-	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && m.treeIconHit(msg.X, msg.Y) {
-		return m.toggleSnow()
-	}
-	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && m.prob != nil {
-		if cmd, ok := m.headerClick(msg.X, msg.Y); ok {
-			return cmd
-		}
 	}
 	if m.snow.on && msg.Action == tea.MouseActionMotion {
 		// Moves are swept at the next tick: a fast drag over SSH sends

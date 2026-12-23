@@ -172,7 +172,7 @@ func (p *problemView) layout() {
 	w, h := p.w, p.h
 	if !p.splitShown() {
 		p.vp.Width = w - 4
-		p.vp.Height = max(h-4, 3)
+		p.vp.Height = max(h-5, 3) // and the tab row
 		if p.verdict != nil {
 			p.verdict.resize(w, h)
 		}
@@ -194,7 +194,7 @@ func (p *problemView) layout() {
 	}
 	s.edCols, s.edRows = max(s.rw-2, 4), max(s.rows-s.stripH-2, 2)
 	p.vp.Width = max(s.lw-4, 10)
-	p.vp.Height = max(s.rows-2, 3)
+	p.vp.Height = max(s.rows-3, 3) // the box and the tab row
 	if s.pane != nil {
 		s.pane.Resize(s.edCols, s.edRows)
 	}

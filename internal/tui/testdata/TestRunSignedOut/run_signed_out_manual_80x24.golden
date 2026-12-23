@@ -2,14 +2,14 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · Sorting                 ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions                             H S ctrl+← → ▕
 ▏ Given an integer array nums, return all the triplets [nums[i], nums[j],      ▕
-▏ nums[k]] such that i != j, i != k, and j != k, and nums[i] + nums[j] +       ▕
 ▏ n▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▕
-▏  ▏                                                                        ▕  ▕
-▏ N▏  ⚿ Not signed in                                                       ▕  ▕
-▏  ▏                                                                        ▕  ▕
-▏ E▏  leet needs your LeetCode cookies.                                     ▕  ▕
-▏  ▏                                                                        ▕  ▕
+▏ n▏                                                                        ▕  ▕
+▏  ▏  ⚿ Not signed in                                                       ▕  ▕
+▏ N▏                                                                        ▕  ▕
+▏  ▏  leet needs your LeetCode cookies.                                     ▕  ▕
+▏ E▏                                                                        ▕  ▕
 ▏  ▏  Copy LEETCODE_SESSION and csrftoken from your browser into            ▕  ▕
 ▏  ▏  ~/.config/leet/config.toml (the steps are at the top of it).          ▕  ▕
 ▏  ▏  Then press r here. Your code is saved.                                ▕  ▕
@@ -17,8 +17,8 @@
 ▏  ▏  enter close · e edit · r run · s submit                               ▕  ▕
 ▏  ▏                                                                        ▕  ▕
 ▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▕
+▏   The distinct triplets are [-1,0,1] and [-1,-1,2].                          ▕
 ▏   Notice that the order of the output and the order of the triplets does     ▕
-▏ not matter.                                                                  ▕
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                   0%
  e edit · r run · s submit · l lang · i input · o link · ? help · q back

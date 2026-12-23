@@ -35,6 +35,7 @@ type settingsView struct {
 	signing bool
 	signMsg string
 	signBad bool
+	hits    hits // the rows and their choices, where the page drew them
 }
 
 type settingsTickMsg struct{ gen int }
@@ -75,6 +76,8 @@ var settingRows = []setRow{
 		note: "How diagrams are drawn. auto asks the terminal: Ghostty and kitty get real images, Terminal.app coloured blocks. A change applies from your next session."},
 	{key: "panel_backdrop", label: "List panel", group: "Problems", opts: []string{"solid", "frosted"}, segmented: true,
 		note: "How the list panel (L) covers the problem: solid, or frosted, its colours glowing faintly through."},
+	{key: "mouse", label: "Mouse", group: "Problems", opts: []string{"off", "on"}, segmented: true,
+		note: "On, you can click tabs, hints, solutions and buttons, and the wheel scrolls the pane under the pointer. Off by default: while leet has the mouse the trackpad scrolls leet, not your terminal, and selecting text needs Option (⌥) held."},
 
 	{key: "sync_interval", label: "Sync", group: "LeetCode", opts: []string{"1m", "2m", "5m", "15m", "off"}, segmented: true,
 		names: map[string]string{"1m": "1 min", "2m": "2 min", "5m": "5 min", "15m": "15 min"},
@@ -270,6 +273,9 @@ func (m *Model) applySetting(key, v string) tea.Cmd {
 	case "snow_sweep":
 		m.sweep = v == "on"
 		return m.syncMouse()
+	case "mouse":
+		m.mouse = v == "on"
+		return m.syncMouse()
 	case "advent":
 		m.adventSetting = v
 	case "panel_backdrop":
@@ -397,8 +403,13 @@ func (m *Model) settingsPage(w, h int) string {
 		ls = ls[first : first+room]
 	}
 	var body []string
-	for _, l := range ls {
+	pad0 := max((w-bw)/2, 0)
+	s.hits = s.hits[:0]
+	for k, l := range ls {
 		body = append(body, l.s)
+		if l.row >= 0 {
+			m.settingHits(l.row, pad0+2, top+1+k, iw, labelW)
+		}
 	}
 	body = append(body, st.Faint.Render(strings.Repeat("╌", iw)))
 	body = append(body, note...)
@@ -413,6 +424,34 @@ func (m *Model) settingsPage(w, h int) string {
 		out = append(out, pad+l)
 	}
 	return strings.Join(out, "\n")
+}
+
+// settingHits notes row i, drawn at (x, y): a click picks the row, and a
+// click on one of its choices picks that too.
+func (m *Model) settingHits(i, x, y, w, labelW int) {
+	s := m.settings
+	s.hits.click(x, y, w, 1, func() tea.Cmd {
+		s.cursor = i
+		return nil
+	})
+	r := settingRows[i]
+	if !r.segmented {
+		return
+	}
+	ox := x + 2 + labelW + 1
+	for j, o := range r.opts {
+		ow := ansi.StringWidth(s.name(r, o)) + 2
+		j := j
+		s.hits.click(ox, y, ow, 1, func() tea.Cmd {
+			s.cursor = i
+			cur := max(slices.Index(r.opts, s.vals[r.key]), 0)
+			if j == cur {
+				return nil
+			}
+			return m.stepSetting(j - cur)
+		})
+		ox += ow
+	}
 }
 
 // settingLine is one row: the cursor bar, the label, the value.

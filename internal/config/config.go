@@ -96,6 +96,11 @@ type Config struct {
 	// terminal for mouse reporting, which takes the trackpad's scrolling
 	// over); "off" (the default) leaves the mouse to the terminal.
 	SnowSweep string `toml:"snow_sweep"`
+	// Mouse: "on" lets leet take the mouse everywhere but the split editor
+	// (click tabs, hints, solutions and buttons; the wheel scrolls the pane
+	// under the pointer). "off" (the default) leaves it to the terminal,
+	// which keeps its own scrolling and text selection.
+	Mouse string `toml:"mouse"`
 	// PanelBackdrop: how the list panel (L) covers the page. "solid" (the
 	// default) hides it; "frosted" lets its colours glow faintly through,
 	// blurred, with no readable text.
@@ -208,6 +213,11 @@ snow = "auto"
 # snow_sweep: "on" sweeps snow away where the mouse moves. It needs mouse
 # reporting, so your terminal stops scrolling by itself while it snows.
 snow_sweep = "off"
+# mouse: "on" lets you click tabs, hints, solutions and buttons, and the
+# wheel scrolls the pane under the pointer. It needs mouse reporting, so the
+# trackpad scrolls leet instead of your terminal and selecting text needs
+# Option held. "off" (the default) leaves the mouse to the terminal.
+mouse = "off"
 # panel_backdrop: how the list panel (L) covers the page: "solid" or
 # "frosted" (the page's colours show through blurred, no text).
 panel_backdrop = "solid"
@@ -281,6 +291,7 @@ var Settable = map[string][]string{
 	"background":       {"auto", "terminal", "theme"},
 	"snow":             {"auto", "on", "off"},
 	"snow_sweep":       {"on", "off"},
+	"mouse":            {"on", "off"},
 	"panel_backdrop":   {"solid", "frosted"},
 	"animations":       {"on", "off"},
 	"advent":           {"auto", "off"},

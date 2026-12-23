@@ -1,0 +1,40 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                                                   ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                                                         ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions                                                                     H S ctrl+← → ▕
+▏  NeetCode · Contains Duplicate  Solution from NeetCode (neetcode-gh/leetcode, MIT)                                   ▕
+▏                                                                                                                      ▕
+▏  ‹  1 Brute Force · 2 Sorting · 3 Hash Set · 4 Hash Set Length  ›  ← →                                               ▕
+▏  O(n²) time · O(1) space                                                                                             ▕
+▏                                                                                                                      ▕
+▏  Before you start                                                                                                    ▕
+▏  Before attempting this problem, you should be comfortable with:                                                     ▕
+▏                                                                                                                      ▕
+▏  • [;1mHash Sets[0m - The optimal solution uses a hash set for O(1) lookups to detect duplicates efficiently                ▕
+▏  • [;1mSorting[0m - An alternative approach sorts the array to bring duplicates adjacent, then scans linearly               ▕
+▏  • [;1mBasic Array Traversal[0m - The brute force approach uses nested loops to compare all pairs of elements               ▕
+▏                                                                                                                      ▕
+▏  Intuition                                                                                                           ▕
+▏  We can check every pair of different elements in the array and return [;mtrue[0m if any pair has equal values. This       ▕
+▏  is the most intuitive approach because it directly compares all possible pairs, but it is also the least            ▕
+▏  efficient since it examines every combination.                                                                      ▕
+▏                                                                                                                      ▕
+▏  Algorithm                                                                                                           ▕
+▏                                                                                                                      ▕
+▏  1. Iterate through the array using two nested loops to check all possible pairs of distinct indices.                ▕
+▏  2. If any pair of elements has the same value, return [;mtrue[0m.                                                         ▕
+▏  3. If all pairs are checked and no duplicates are found, return [;mfalse[0m.                                              ▕
+▏                                                                                                                      ▕
+▏  Code                                                                                                                ▕
+▏                                                                                                                      ▕
+▏    class Solution:                                                                                                   ▕
+▏        def hasDuplicate(self, nums: List[int]) -> bool:                                                              ▕
+▏            for i in range(len(nums)):                                                                                ▕
+▏                for j in range(i + 1, len(nums)):                                                                     ▕
+▏                    if nums[i] == nums[j]:                                                                            ▕
+▏                        return True                                                                                   ▕
+▏            return False                                                                                              ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                                                           0%
+ ← → approaches · ↑↓ scroll · y copy into my file · w watch the video · esc back

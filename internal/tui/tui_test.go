@@ -31,6 +31,7 @@ import (
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
+	"github.com/rohitnikamm/leet/internal/neetcode"
 	"github.com/rohitnikamm/leet/internal/review"
 	"github.com/rohitnikamm/leet/internal/state"
 )
@@ -45,6 +46,15 @@ type fakeBackend struct {
 	saveErr   error
 	info      app.SignInInfo
 	signIn    func() (app.SignInResult, error)
+	mouse     bool               // mouse = "on"
+	nc        *neetcode.Solution // NeetCodeSolution's answer
+	ncErr     error
+	ncHints   []neetcode.Hint
+	ncCalls   int
+	video     string // VideoTitle's answer
+	mpv       bool
+	videos    []string // OpenVideo calls, "id" or "mpv:id"
+	replaced  []string // ReplaceSolution calls, "lang:code"
 	frosted   bool
 	signedIn  bool
 	premium   bool
@@ -175,7 +185,11 @@ func (f *fakeBackend) Settings() map[string]string {
 	if f.frosted {
 		backdrop = "frosted"
 	}
-	s := map[string]string{"theme": or(f.theme, "leet"), "background": or(f.bg, "auto"), "snow": or(f.snow, "off"),
+	mouse := "off"
+	if f.mouse {
+		mouse = "on"
+	}
+	s := map[string]string{"theme": or(f.theme, "leet"), "background": or(f.bg, "auto"), "snow": or(f.snow, "off"), "mouse": mouse,
 		"snow_sweep": sweep, "panel_backdrop": backdrop, "animations": or(f.anim, "on"), "advent": or(f.advent, "off"),
 		"images": "auto", "default_language": "python3", "editor": "", "sync_interval": "2m"}
 	for k, v := range f.settings {
@@ -195,6 +209,30 @@ func (f *fakeBackend) SetSetting(k, v string) error {
 	return nil
 }
 func (f *fakeBackend) SignInInfo() app.SignInInfo { return f.info }
+func (f *fakeBackend) NeetCodeSolution(_ context.Context, slug, lang string, force bool) (*neetcode.Solution, error) {
+	f.ncCalls++
+	return f.nc, f.ncErr
+}
+func (f *fakeBackend) NeetCodeHints(context.Context, string) ([]neetcode.Hint, error) {
+	return f.ncHints, f.ncErr
+}
+func (f *fakeBackend) VideoTitle(context.Context, string) string { return f.video }
+func (f *fakeBackend) HasMPV() bool                              { return f.mpv }
+func (f *fakeBackend) OpenVideo(id string, mpv bool) error {
+	if mpv {
+		id = "mpv:" + id
+	}
+	f.videos = append(f.videos, id)
+	return nil
+}
+func (f *fakeBackend) ReplaceSolution(q *leetcode.Question, lang, code, from string) (string, int, error) {
+	f.replaced = append(f.replaced, lang+":"+code)
+	path := f.SolutionPath(q.Slug, lang)
+	if err := os.WriteFile(path, []byte(code), 0o644); err != nil {
+		return "", 0, err
+	}
+	return path, 2, nil
+}
 func (f *fakeBackend) SignIn(context.Context, string) (app.SignInResult, error) {
 	if f.signIn == nil {
 		return app.SignInResult{}, errors.New("no browser here")
@@ -202,6 +240,7 @@ func (f *fakeBackend) SignIn(context.Context, string) (app.SignInResult, error) 
 	return f.signIn()
 }
 func (f *fakeBackend) SnowSweep() bool    { return f.sweep }
+func (f *fakeBackend) Mouse() bool        { return f.mouse }
 func (f *fakeBackend) PanelFrosted() bool { return f.frosted }
 func (f *fakeBackend) SetSnow(v string) error {
 	f.snow = v

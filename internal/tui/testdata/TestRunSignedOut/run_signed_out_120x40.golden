@@ -2,6 +2,7 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · Sorting                                                         ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions                                                                     H S ctrl+← → ▕
 ▏ Given an integer array nums, return all the triplets [nums[i], nums[j], nums[k]] such that i != j, i != k, and j     ▕
 ▏ != k, and nums[i] + nums[j] + nums[k] == 0.                                                                          ▕
 ▏                                                                                                                      ▕
@@ -10,22 +11,22 @@
 ▏ Example 1:                                                                                                           ▕
 ▏                                                                                                                      ▕
 ▏   Input: nums = [-1,0,1,2,-1,-4]                                                                                     ▕
-▏   Output: [[-1,-1,2],[-1,0,1]]                                                                                       ▕
-▏   Explanation:    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                   ▕
-▏   nums[0] + nums[1▏                                                                              ▕                   ▕
-▏   nums[1] + nums[2▏  ⚿ Signed out                                                                ▕                   ▕
-▏   nums[0] + nums[3▏                                                                              ▕                   ▕
-▏   The distinct tri▏  Sign in to leetcode.com in Chrome, then press r again.                      ▕                   ▕
-▏   Notice that the ▏                                                                              ▕                   ▕
-▏                   ▏  Then press r here, or run ssh leet signin.                                  ▕                   ▕
-▏ Example 2:        ▏  Your code is saved.                                                         ▕                   ▕
+▏   Output: [[-1,-1,▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                   ▕
+▏   Explanation:    ▏                                                                              ▕                   ▕
+▏   nums[0] + nums[1▏  ⚿ Signed out                                                                ▕                   ▕
+▏   nums[1] + nums[2▏                                                                              ▕                   ▕
+▏   nums[0] + nums[3▏  Sign in to leetcode.com in Chrome, then press r again.                      ▕                   ▕
+▏   The distinct tri▏                                                                              ▕                   ▕
+▏   Notice that the ▏  Then press r here, or run ssh leet signin.                                  ▕                   ▕
+▏                   ▏  Your code is saved.                                                         ▕                   ▕
+▏ Example 2:        ▏                                                                              ▕                   ▕
+▏                   ▏  Or paste the cookies by hand: set cookie_source = "manual" in               ▕                   ▕
+▏   Input: nums = [0▏  ~/.config/leet/config.toml; the steps are in that file.                     ▕                   ▕
+▏   Output: []      ▏                                                                              ▕                   ▕
+▏   Explanation: The▏  enter close · e edit · r run · s submit                                     ▕                   ▕
 ▏                   ▏                                                                              ▕                   ▕
-▏   Input: nums = [0▏  Or paste the cookies by hand: set cookie_source = "manual" in               ▕                   ▕
-▏   Output: []      ▏  ~/.config/leet/config.toml; the steps are in that file.                     ▕                   ▕
-▏   Explanation: The▏                                                                              ▕                   ▕
-▏                   ▏  enter close · e edit · r run · s submit                                     ▕                   ▕
-▏ Example 3:        ▏                                                                              ▕                   ▕
-▏                   ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                   ▕
+▏ Example 3:        ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                   ▕
+▏                                                                                                                      ▕
 ▏   Input: nums = [0,0,0]                                                                                              ▕
 ▏   Output: [[0,0,0]]                                                                                                  ▕
 ▏   Explanation: The only possible triplet sums up to 0.                                                               ▕
@@ -34,7 +35,6 @@
 ▏                                                                                                                      ▕
 ▏ • 3 <= nums.length <= 3000                                                                                           ▕
 ▏ • -10^5 <= nums[i] <= 10^5                                                                                           ▕
-▏                                                                                                                      ▕
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  Python 3 · ~/leet/solutions/3sum.py · run: examples                                                                 0%
  e edit · r run · s submit · l lang · i input · o link · ? help · q back

@@ -132,8 +132,8 @@ password; never commit or share it.
 
 ## Using it
 
-Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5** Companies · **6** All
-(or `tab` / `shift+tab`).
+Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5** Companies · **6** All ·
+**7** Settings (or `tab` / `shift+tab`).
 
 | key            | where          | does                                                       |
 |----------------|----------------|------------------------------------------------------------|
@@ -161,6 +161,13 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `i`            | problem        | edit the custom input (`esc` saves, `ctrl+r` resets)       |
 | `ctrl+t`       | custom input   | a heap problem's array as a tree, and back                 |
 | `v`            | problem, split | visualize your code (Python) on the test cases             |
+| `H` / `S`      | problem, split | the Hints / Solutions tab over the statement (again: back) |
+| `ctrl+←` `→`   | problem, split | the previous / next statement tab                          |
+| `space`        | Hints          | show the next hint                                         |
+| `enter`        | Solutions      | read NeetCode's write-up, or play the focused video        |
+| `← →`          | a write-up     | the previous / next approach                               |
+| `y`            | Solutions      | copy NeetCode's solution into your file (asks first over your code) |
+| `w` / `W`      | Solutions      | watch NeetCode's video in the browser / in a small mpv window |
 | `s`            | problem        | submit                                                     |
 | `l`            | problem        | pick the language (remembered per problem)                 |
 | `o`            | problem        | open the statement's images in Preview (a list if several); with none, show the leetcode.com link |
@@ -201,6 +208,29 @@ state per step. Your code runs on the machine leet runs on (macOS: in a sandbox 
 and no writes outside a temporary folder) and is never sent anywhere. It needs Python 3
 (Homebrew's, or set `LEET_PYTHON`); other languages aren't traced yet.
 
+**Hints and solutions.** A problem's statement pane has tabs: Description · Hints · Solutions
+(`H`, `S`, or `ctrl+←` `→`; `esc` comes back). Hints show one at a time, `space` for the next, so
+they never spoil more than you ask for: NeetCode's when it has them, else LeetCode's own. Solutions
+pins NeetCode's write-up first, marked "NeetCode · recommended": its pattern, every approach from
+brute force to the best with its time and space, and `enter` reads them one approach at a time
+(`←` `→`) with the code in your language (Python when NeetCode has no other). `y` puts NeetCode's
+code in your solution file; if the file holds code of yours it asks first and keeps yours as an
+attempt (`A`). Below it is NeetCode's video, with its thumbnail and title: `enter` on it or `w`
+opens it in your browser on the Mac leet runs on (the link is printed too, clickable in terminals
+that support links), and with mpv installed (`brew install mpv`) `W` plays it in a small window that
+stays on top. Problems NeetCode doesn't cover say so. Solutions come from NeetCode's open-source
+repository: **Solution from NeetCode ([neetcode-gh/leetcode](https://github.com/neetcode-gh/leetcode), MIT)**.
+leet fetches them from GitHub when you first open the tab, pinned to one commit of the repository,
+and keeps them under `~/.config/leet/cache/neetcode/`; it looks for a newer commit once a day, and
+`R` on the tab looks now.
+
+**Mouse.** Off by default, because when leet takes the mouse your trackpad scrolls leet instead of the
+terminal's history, and selecting text takes Option (Shift in some terminals) while you drag. Turn it
+on in Settings (Problems › Mouse, or `mouse = "on"`) and the statement tabs, the next hint, the
+solution and video cards, a write-up's approaches, the list header's buttons, the 🎄 and the Settings
+rows all click, and the wheel scrolls the pane under the pointer. leet lets go of the mouse while
+the split editor is open, so selecting text in vim works as before. Every click has a key.
+
 **Working through a list.** Open a problem from a filtered list (say All with the Depth-First
 Search tag and Easy) and the header becomes that list: "▦ Depth-First Search · Easy ▾ ‹ › ⤨ 2 / 39".
 `[` and `]` go to the previous and next problem in it (a NeetCode or Blind section runs on into the
@@ -231,7 +261,7 @@ from LeetCode (it never touches a file that is there).
 
 **Settings.** `,` (or the Settings tab, `7`) shows the settings you'd otherwise edit in config.toml:
 theme, background and animations; snow, snow sweep and the advent tree; the language problems open
-in, the editor `e` uses, how images are drawn and how the list panel covers a problem; how often leet
+in, the editor `e` uses, how images are drawn, how the list panel covers a problem and the mouse; how often leet
 syncs with leetcode.com (1, 2, 5 or 15 minutes, or off); and the sign-in. `↑` `↓` pick a row, `←` `→`
 change it, and the change is written to config.toml at once (one line, the rest of the file as it
 was, the cookies included) and shows straight away, except images, which apply from your next
@@ -433,3 +463,11 @@ go test -tags live ./internal/lists        # check the list slugs against leetco
 
 LeetCode's GraphQL and judge endpoints are the ones the website uses, not a public API; they can change
 without notice. The judge is never called by the tests (they use a fake server with recorded responses).
+
+## Credits
+
+Hints, write-ups, code and video links in the Solutions and Hints tabs are
+**Solution from NeetCode ([neetcode-gh/leetcode](https://github.com/neetcode-gh/leetcode), MIT)**,
+copyright neetcode-gh, used under the MIT licence kept in
+[third_party/neetcode/LICENSE](third_party/neetcode/LICENSE). leet is not affiliated with NeetCode or
+LeetCode.

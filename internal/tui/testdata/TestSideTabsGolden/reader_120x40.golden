@@ -1,0 +1,40 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                                                   ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                                                         ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions                                                                     H S ctrl+← → ▕
+▏  NeetCode · Contains Duplicate  Solution from NeetCode (neetcode-gh/leetcode, MIT)                                   ▕
+▏                                                                                                                      ▕
+▏  ‹  1 Brute Force · 2 Sorting · 3 Hash Set · 4 Hash Set Length  ›  ← →                                               ▕
+▏  O(n) time · O(n) space  best                                                                                        ▕
+▏                                                                                                                      ▕
+▏  Intuition                                                                                                           ▕
+▏  This approach uses the same idea as the previous hash set method: a set only stores unique values, so               ▕
+▏  duplicates are automatically removed. Instead of checking each element manually, we simply compare the length       ▕
+▏  of the set to the length of the original array. If duplicates exist, the set will contain fewer elements. The       ▕
+▏  logic is identical to the earlier approach — this version is just a shorter and more concise implementation of      ▕
+▏  it.                                                                                                                 ▕
+▏                                                                                                                      ▕
+▏  Algorithm                                                                                                           ▕
+▏                                                                                                                      ▕
+▏  1. Convert the array into a hash set, which removes duplicates.                                                     ▕
+▏  2. Compare the size of the set with the size of the original array.                                                 ▕
+▏  3. If the set is smaller, return [;mtrue[0m because duplicates must have been removed.                                    ▕
+▏  4. Otherwise, return [;mfalse[0m.                                                                                         ▕
+▏                                                                                                                      ▕
+▏  Code                                                                                                                ▕
+▏                                                                                                                      ▕
+▏    class Solution:                                                                                                   ▕
+▏        def hasDuplicate(self, nums: List[int]) -> bool:                                                              ▕
+▏            return len(set(nums)) < len(nums)                                                                         ▕
+▏                                                                                                                      ▕
+▏  Complexity                                                                                                          ▕
+▏                                                                                                                      ▕
+▏  • Time complexity: O(n)                                                                                             ▕
+▏  • Space complexity: O(n)                                                                                            ▕
+▏                                                                                                                      ▕
+▏  Common pitfalls                                                                                                     ▕
+▏  [;1m[0m[;1m[0m[;1m### [0m[;1mUsing Wrong Comparison in Brute[0m[;1m Force[0m                                                                           ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                                                           0%
+ ← → approaches · ↑↓ scroll · y copy into my file · w watch the video · esc back

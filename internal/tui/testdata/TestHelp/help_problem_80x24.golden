@@ -1,24 +1,24 @@
  leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5           ● rohit △ 
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
                                                                                 
-                                                                                
-                                                                                
-                                                                                
-      ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁      
-      ▏                                                                  ▕      
-      ▏  Keys                                                            ▕      
-      ▏                                                                  ▕      
-      ▏  e edit      l            lang          d rate for Review     …  ▕      
-      ▏  r run       o            link          A your attempts          ▕      
-      ▏  s submit    R            refresh       v visualize your code    ▕      
-      ▏  i input     ↑↓ pgup pgdn scroll                                 ▕      
-      ▏              ctrl+f       search all                             ▕      
-      ▏                                                                  ▕      
-      ▏  Press any key to close.                                         ▕      
-      ▏                                                                  ▕      
-      ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔      
-                                                                                
-                                                                                
+    ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁    
+    ▏                                                                      ▕    
+    ▏  Keys                                                                ▕    
+    ▏                                                                      ▕    
+    ▏  e edit      l            lang          d rate for Review            ▕    
+    ▏  r run       o            link          A your attempts              ▕    
+    ▏  s submit    R            refresh       v visualize your code        ▕    
+    ▏  i input     ↑↓ pgup pgdn scroll                                     ▕    
+    ▏              ctrl+f       search all                                 ▕    
+    ▏                                                                      ▕    
+    ▏  H        hints        [ ] prev/next in the list    ,      settings  ▕    
+    ▏  S        solutions    L   the list                 ?      help      ▕    
+    ▏  ctrl+← → tabs         ~   random unsolved          q      back      ▕    
+    ▏                                                     ctrl+c quit      ▕    
+    ▏                                                                      ▕    
+    ▏  Press any key to close.                                             ▕    
+    ▏                                                                      ▕    
+    ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔    
                                                                                 
                                                                                 
  e edit · r run · s submit · l lang · i input · o link · ? help · q back

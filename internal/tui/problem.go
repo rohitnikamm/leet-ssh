@@ -69,6 +69,9 @@ type problemView struct {
 
 	viz *vizView // the visualizer (v); nil when closed
 
+	side sideState // the statement pane's tabs (Hints, Solutions)
+	hits hits      // the view's clickable regions, relative to it
+
 	inputGood map[string]string // the last value of each input line that drew
 	heapTree  bool              // heap arrays drawn as trees
 
@@ -126,6 +129,11 @@ func (p *problemView) resize(w, h int) {
 
 func (p *problemView) render() {
 	p.renderedW = p.vp.Width
+	if p.side.tab != tabDesc {
+		p.overlayCache = map[string]string{}
+		p.vp.SetContent(p.renderTab(p.vp.Width - 2))
+		return
+	}
 	md := ProblemMarkdown(p.q)
 	p.overlayCache = map[string]string{}
 	out := RenderMarkdown(p.m.st, p.m.o.Renderer, md, p.vp.Width-2)
@@ -136,6 +144,8 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 	switch msg.(type) {
 	case vizMsg, vizTickMsg:
 		return p.vizUpdate(msg)
+	case hintsMsg, ncMsg, thumbMsg, videoTitleMsg:
+		return p.sideUpdate(msg)
 	}
 	switch msg := msg.(type) {
 	case questionMsg:
@@ -224,6 +234,11 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	if p.viz != nil && p.modal == modalNone {
 		return p.vizKey(msg), false
+	}
+	if p.modal == modalNone {
+		if cmd, ok := p.tabKey(msg); ok {
+			return cmd, false
+		}
 	}
 	if p.modal == modalNone && p.splitShown() {
 		if cmd, ok := p.statementKey(msg); ok {
@@ -344,6 +359,9 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	case "q", "esc":
 		return nil, true
 	case "R":
+		if p.side.tab != tabDesc {
+			return tea.Batch(p.refreshSide(), p.m.setFlash("Looking for a newer version…", false)), false
+		}
 		return tea.Batch(p.load(true), p.m.startSpin(), p.m.setFlash("Refreshing problem from LeetCode…", false)), false
 	}
 	if p.q == nil {
@@ -607,8 +625,9 @@ func (p *problemView) view() string {
 	case p.err != nil && p.q == nil:
 		content = "\n " + st.FlashErr.Render("Could not load the problem: "+p.err.Error()) + "\n " + st.Muted.Render("R to retry · q to go back")
 	default:
-		content = p.vp.View()
+		content = p.tabRow(p.vp.Width) + "\n" + p.vp.View()
 	}
+	p.hits = p.hits[:0]
 	var body string
 	if p.viz != nil {
 		body = title + "\n" + p.vizBody(p.w, max(p.h-2, 3)) + "\n " + p.vizStatus()
@@ -619,6 +638,9 @@ func (p *problemView) view() string {
 		body = title + "\n" + box + "\n " + p.statusLine()
 	}
 
+	if p.viz == nil && p.modal == modalNone && p.q != nil && !(p.splitShown() && p.split.stacked && p.split.focus == focusEditor) {
+		p.paneHits()
+	}
 	switch p.modal {
 	case modalVerdict:
 		return p.overlay(body, p.verdict.view())

@@ -2,15 +2,15 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · Sorti…  ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-▏ G▏                                                        ▕  ▕
-▏ [▏  ✓ Accepted                                            ▕  ▕
-▏ j▏                                                        ▕  ▕
-▏  ▏  315 / 315 testcases passed · Python3                  ▕  ▕
-▏ N▏                                                        ▕  ▕
-▏ t▏  3/5 in Two Pointers · n next: Trapping Rain Water     ▕  ▕
+▏ D▏                                                        ▕→ ▕
+▏ G▏  ✓ Accepted                                            ▕  ▕
+▏ [▏                                                        ▕  ▕
+▏ j▏  315 / 315 testcases passed · Python3                  ▕  ▕
 ▏  ▏                                                        ▕  ▕
-▏ E▏  Runtime 70 ms · beats 2.36%     █▆▃▁▁▁▁▁▁▁            ▕  ▕
-▏  ▏  Memory  8.3 MB · beats 25.15%   ▂▄▇█▇▄▂▄▃▂            ▕  ▕
+▏ N▏  3/5 in Two Pointers · n next: Trapping Rain Water     ▕  ▕
+▏ t▏                                                        ▕  ▕
+▏  ▏  Runtime 70 ms · beats 2.36%     █▆▃▁▁▁▁▁▁▁            ▕  ▕
+▏ E▏  Memory  8.3 MB · beats 25.15%   ▂▄▇█▇▄▂▄▃▂            ▕  ▕
 ▏  ▏                                                        ▕  ▕
 ▏  ▏  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  ▕  ▕
 ▏  ▏                                                        ▕  ▕

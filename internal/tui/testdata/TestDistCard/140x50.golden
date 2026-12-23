@@ -2,49 +2,49 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · Sorting                                                                             ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions                                                                                         H S ctrl+← → ▕
 ▏ Given an integer array nums, return all the triplets [nums[i], nums[j], nums[k]] such that i != j, i != k, and j != k, and nums[i] +     ▕
 ▏ nums[j] + nums[k] == 0.                                                                                                                  ▕
+▏                          ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                          ▕
+▏ Notice that the solution ▏                                                                                    ▕                          ▕
+▏                          ▏  ✓ Accepted                                                                        ▕                          ▕
+▏ Example 1:               ▏                                                                                    ▕                          ▕
+▏                          ▏  315 / 315 testcases passed · Python3                                              ▕                          ▕
+▏   Input: nums = [-1,0,1,2▏                                                                                    ▕                          ▕
+▏   Output: [[-1,-1,2],[-1,▏  3/5 in Two Pointers · n next: Trapping Rain Water                                 ▕                          ▕
+▏   Explanation:           ▏                                                                                    ▕                          ▕
+▏   nums[0] + nums[1] + num▏  Runtime  70 ms           beats 2.36%   Memory  8.3 MB          beats 25.15%       ▕                          ▕
+▏   nums[1] + nums[2] + num▏                         you                            you                         ▕                          ▕
+▏   nums[0] + nums[3] + num▏                          ▼                              ▼                          ▕                          ▕
+▏   The distinct triplets a▏  37% █┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄    19% ┄┄┄┄┄┄┄┄▇┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄        ▕                          ▕
+▏   Notice that the order o▏      █ ▄                                          ▇ █ █                            ▕                          ▕
+▏                          ▏      █ █                                          █ █ █ ▁                          ▕                          ▕
+▏ Example 2:               ▏  18% █┄█┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄     9% ┄┄┄┄▇┄█┄█┄█┄█┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄        ▕                          ▕
+▏                          ▏      █ █ █                                    ▂ █ █ █ █ █ ▄   ▁     ▁              ▕                          ▕
+▏   Input: nums = [0,1,1]  ▏      █ █ █ █ ▇ ▅ ▄ ▂ ▁ ▁ ▃ ▁ ▁ ▁ ▁ ▁        ▄ █ █ █ █ █ █ █ ▆ █ ▅ ▅ █ ▇ ▇ ▅        ▕                          ▕
+▏   Output: []             ▏      28        48        68     2.5s        7.9       8.3       8.6 12.1 MB        ▕                          ▕
+▏   Explanation: The only p▏                                                                                    ▕                          ▕
+▏                          ▏  ←→ 0.5% ran in 68–76 ms  ·  tab memory                                            ▕                          ▕
+▏ Example 3:               ▏                                                                                    ▕                          ▕
+▏                          ▏  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  ▕                          ▕
+▏   Input: nums = [0,0,0]  ▏                                                                                    ▕                          ▕
+▏   Output: [[0,0,0]]      ▏  How hard was it for you?                                                          ▕                          ▕
+▏   Explanation: The only p▏  You took under a minute — that usually means Easy.                                ▕                          ▕
+▏                          ▏                                                                                    ▕                          ▕
+▏ Constraints:             ▏  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁    ▕                          ▕
+▏                          ▏  ▏ 1 Again        ▕  ▏ 2 Hard         ▕  ▏ 3 Good         ▕  ▏ 4 Easy         ▕    ▕                          ▕
+▏ • 3 <= nums.length <= 300▏  ▏ needed help    ▕  ▏ got it, strug… ▕  ▏ some thinking  ▕  ▏ knew it at on… ▕    ▕                          ▕
+▏ • -10^5 <= nums[i] <= 10^▏  ▏                ▕  ▏                ▕  ▏                ▕  ▏                ▕    ▕                          ▕
+▏                          ▏  ▏ ↻ tomorrow     ▕  ▏ ↻ in 2 days    ▕  ▏ ↻ in 3 days    ▕  ▏ ↻ in 2 weeks   ▕    ▕                          ▕
+▏ --------                 ▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔    ▕                          ▕
+▏                          ▏                                                                                    ▕                          ▕
+▏ 3 hints in the Hints tab ▏  1-4 rate · enter Easy · s skip · esc close                                        ▕                          ▕
+▏                          ▏                                                                                    ▕                          ▕
+▏                          ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                          ▕
 ▏                                                                                                                                          ▕
-▏ Notice that the solution ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                          ▕
-▏                          ▏                                                                                    ▕                          ▕
-▏ Example 1:               ▏  ✓ Accepted                                                                        ▕                          ▕
-▏                          ▏                                                                                    ▕                          ▕
-▏   Input: nums = [-1,0,1,2▏  315 / 315 testcases passed · Python3                                              ▕                          ▕
-▏   Output: [[-1,-1,2],[-1,▏                                                                                    ▕                          ▕
-▏   Explanation:           ▏  3/5 in Two Pointers · n next: Trapping Rain Water                                 ▕                          ▕
-▏   nums[0] + nums[1] + num▏                                                                                    ▕                          ▕
-▏   nums[1] + nums[2] + num▏  Runtime  70 ms           beats 2.36%   Memory  8.3 MB          beats 25.15%       ▕                          ▕
-▏   nums[0] + nums[3] + num▏                         you                            you                         ▕                          ▕
-▏   The distinct triplets a▏                          ▼                              ▼                          ▕                          ▕
-▏   Notice that the order o▏  37% █┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄    19% ┄┄┄┄┄┄┄┄▇┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄        ▕                          ▕
-▏                          ▏      █ ▄                                          ▇ █ █                            ▕                          ▕
-▏ Example 2:               ▏      █ █                                          █ █ █ ▁                          ▕                          ▕
-▏                          ▏  18% █┄█┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄     9% ┄┄┄┄▇┄█┄█┄█┄█┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄        ▕                          ▕
-▏   Input: nums = [0,1,1]  ▏      █ █ █                                    ▂ █ █ █ █ █ ▄   ▁     ▁              ▕                          ▕
-▏   Output: []             ▏      █ █ █ █ ▇ ▅ ▄ ▂ ▁ ▁ ▃ ▁ ▁ ▁ ▁ ▁        ▄ █ █ █ █ █ █ █ ▆ █ ▅ ▅ █ ▇ ▇ ▅        ▕                          ▕
-▏   Explanation: The only p▏      28        48        68     2.5s        7.9       8.3       8.6 12.1 MB        ▕                          ▕
-▏                          ▏                                                                                    ▕                          ▕
-▏ Example 3:               ▏  ←→ 0.5% ran in 68–76 ms  ·  tab memory                                            ▕                          ▕
-▏                          ▏                                                                                    ▕                          ▕
-▏   Input: nums = [0,0,0]  ▏  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  ▕                          ▕
-▏   Output: [[0,0,0]]      ▏                                                                                    ▕                          ▕
-▏   Explanation: The only p▏  How hard was it for you?                                                          ▕                          ▕
-▏                          ▏  You took under a minute — that usually means Easy.                                ▕                          ▕
-▏ Constraints:             ▏                                                                                    ▕                          ▕
-▏                          ▏  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁    ▕                          ▕
-▏ • 3 <= nums.length <= 300▏  ▏ 1 Again        ▕  ▏ 2 Hard         ▕  ▏ 3 Good         ▕  ▏ 4 Easy         ▕    ▕                          ▕
-▏ • -10^5 <= nums[i] <= 10^▏  ▏ needed help    ▕  ▏ got it, strug… ▕  ▏ some thinking  ▕  ▏ knew it at on… ▕    ▕                          ▕
-▏                          ▏  ▏                ▕  ▏                ▕  ▏                ▕  ▏                ▕    ▕                          ▕
-▏ --------                 ▏  ▏ ↻ tomorrow     ▕  ▏ ↻ in 2 days    ▕  ▏ ↻ in 3 days    ▕  ▏ ↻ in 2 weeks   ▕    ▕                          ▕
-▏                          ▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔    ▕                          ▕
-▏ Hints (scroll on only if ▏                                                                                    ▕                          ▕
-▏                          ▏  1-4 rate · enter Easy · s skip · esc close                                        ▕                          ▕
-▏ 1. So, we essentially nee▏                                                                                    ▕x one of the numbers      ▕
-▏ say x, we are left with t▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                          ▕
-▏ 2. For the two-sum problem, if we fix one of the numbers, say x, we have to scan the entire array to find the next number y, which is    ▕
-▏ value - x where value is the input parameter. Can we change our array somehow so that this search becomes faster?                        ▕
-▏ 3. The second train of thought for two-sum is, without changing the array, can we use additional space somehow? Like maybe a hash map    ▕
-▏ to speed up the search?                                                                                                                  ▕
+▏                                                                                                                                          ▕
+▏                                                                                                                                          ▕
+▏                                                                                                                                          ▕
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  Python 3 · ~/leet/solutions/3sum.py · run: examples                                                                                   100%
  e edit · r run · s submit · l lang · i input · o link · ? help · q back

@@ -2,43 +2,43 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · Sorting                                     ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-▏ Given▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁i     ▕
-▏ != j,▏                                                                                    ▕      ▕
-▏      ▏  ✓ Accepted                                                                        ▕      ▕
-▏ Notic▏                                                                                    ▕      ▕
-▏      ▏  315 / 315 testcases passed · Python3                                              ▕      ▕
-▏ Examp▏                                                                                    ▕      ▕
-▏      ▏  3/5 in Two Pointers · n next: Trapping Rain Water                                 ▕      ▕
-▏   Inp▏                                                                                    ▕      ▕
-▏   Out▏  Runtime  70 ms           beats 2.36%   Memory  8.3 MB          beats 25.15%       ▕      ▕
-▏   Exp▏                         you                            you                         ▕      ▕
-▏   num▏                          ▼                              ▼                          ▕      ▕
+▏ Descr▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁l+← → ▕
+▏ Given▏                                                                                    ▕i     ▕
+▏ != j,▏  ✓ Accepted                                                                        ▕      ▕
+▏      ▏                                                                                    ▕      ▕
+▏ Notic▏  315 / 315 testcases passed · Python3                                              ▕      ▕
+▏      ▏                                                                                    ▕      ▕
+▏ Examp▏  3/5 in Two Pointers · n next: Trapping Rain Water                                 ▕      ▕
+▏      ▏                                                                                    ▕      ▕
+▏   Inp▏  Runtime  70 ms           beats 2.36%   Memory  8.3 MB          beats 25.15%       ▕      ▕
+▏   Out▏                         you                            you                         ▕      ▕
+▏   Exp▏                          ▼                              ▼                          ▕      ▕
 ▏   num▏  37% █┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄    19% ┄┄┄┄┄┄┄┄▇┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄        ▕      ▕
 ▏   num▏      █ ▄                                          ▇ █ █                            ▕      ▕
-▏   The▏      █ █                                          █ █ █ ▁                          ▕      ▕
-▏   Not▏  18% █┄█┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄     9% ┄┄┄┄▇┄█┄█┄█┄█┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄        ▕      ▕
-▏      ▏      █ █ █                                    ▂ █ █ █ █ █ ▄   ▁     ▁              ▕      ▕
-▏ Examp▏      █ █ █ █ ▇ ▅ ▄ ▂ ▁ ▁ ▃ ▁ ▁ ▁ ▁ ▁        ▄ █ █ █ █ █ █ █ ▆ █ ▅ ▅ █ ▇ ▇ ▅        ▕      ▕
-▏      ▏      28        48        68     2.5s        7.9       8.3       8.6 12.1 MB        ▕      ▕
-▏   Inp▏                                                                                    ▕      ▕
-▏   Out▏  ←→ 0.5% ran in 68–76 ms  ·  tab memory                                            ▕      ▕
-▏   Exp▏                                                                                    ▕      ▕
-▏      ▏  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  ▕      ▕
-▏ Examp▏                                                                                    ▕      ▕
-▏      ▏  How hard was it for you?                                                          ▕      ▕
-▏   Inp▏  You took under a minute — that usually means Easy.                                ▕      ▕
+▏   num▏      █ █                                          █ █ █ ▁                          ▕      ▕
+▏   The▏  18% █┄█┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄     9% ┄┄┄┄▇┄█┄█┄█┄█┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄        ▕      ▕
+▏   Not▏      █ █ █                                    ▂ █ █ █ █ █ ▄   ▁     ▁              ▕      ▕
+▏      ▏      █ █ █ █ ▇ ▅ ▄ ▂ ▁ ▁ ▃ ▁ ▁ ▁ ▁ ▁        ▄ █ █ █ █ █ █ █ ▆ █ ▅ ▅ █ ▇ ▇ ▅        ▕      ▕
+▏ Examp▏      28        48        68     2.5s        7.9       8.3       8.6 12.1 MB        ▕      ▕
+▏      ▏                                                                                    ▕      ▕
+▏   Inp▏  ←→ 0.5% ran in 68–76 ms  ·  tab memory                                            ▕      ▕
 ▏   Out▏                                                                                    ▕      ▕
-▏   Exp▏  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁    ▕      ▕
-▏      ▏  ▏ 1 Again        ▕  ▏ 2 Hard         ▕  ▏ 3 Good         ▕  ▏ 4 Easy         ▕    ▕      ▕
-▏ Const▏  ▏ needed help    ▕  ▏ got it, strug… ▕  ▏ some thinking  ▕  ▏ knew it at on… ▕    ▕      ▕
-▏      ▏  ▏                ▕  ▏                ▕  ▏                ▕  ▏                ▕    ▕      ▕
-▏ • 3 <▏  ▏ ↻ tomorrow     ▕  ▏ ↻ in 2 days    ▕  ▏ ↻ in 3 days    ▕  ▏ ↻ in 2 weeks   ▕    ▕      ▕
-▏ • -10▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔    ▕      ▕
+▏   Exp▏  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  ▕      ▕
 ▏      ▏                                                                                    ▕      ▕
-▏ -----▏  1-4 rate · enter Easy · s skip · esc close                                        ▕      ▕
-▏      ▏                                                                                    ▕      ▕
-▏ Hints▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔      ▕
-▏                                                                                                  ▕
+▏ Examp▏  How hard was it for you?                                                          ▕      ▕
+▏      ▏  You took under a minute — that usually means Easy.                                ▕      ▕
+▏   Inp▏                                                                                    ▕      ▕
+▏   Out▏  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁  ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁    ▕      ▕
+▏   Exp▏  ▏ 1 Again        ▕  ▏ 2 Hard         ▕  ▏ 3 Good         ▕  ▏ 4 Easy         ▕    ▕      ▕
+▏      ▏  ▏ needed help    ▕  ▏ got it, strug… ▕  ▏ some thinking  ▕  ▏ knew it at on… ▕    ▕      ▕
+▏ Const▏  ▏                ▕  ▏                ▕  ▏                ▕  ▏                ▕    ▕      ▕
+▏      ▏  ▏ ↻ tomorrow     ▕  ▏ ↻ in 2 days    ▕  ▏ ↻ in 3 days    ▕  ▏ ↻ in 2 weeks   ▕    ▕      ▕
+▏ • 3 <▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔    ▕      ▕
+▏ • -10▏                                                                                    ▕      ▕
+▏      ▏  1-4 rate · enter Easy · s skip · esc close                                        ▕      ▕
+▏ -----▏                                                                                    ▕      ▕
+▏      ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔      ▕
+▏ 3 hints in the Hints tab (H), one at a time.                                                     ▕
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
- Python 3 · ~/leet/solutions/3sum.py · run: examples                                             0%
+ Python 3 · ~/leet/solutions/3sum.py · run: examples                                           100%
  e edit · r run · s submit · l lang · i input · o link · ? help · q back

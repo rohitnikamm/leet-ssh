@@ -399,25 +399,3 @@ func (m *Model) pageBase() string {
 	}
 	return "#fbf8f4"
 }
-
-// headerClick handles a click on the header's playlist buttons.
-func (m *Model) headerClick(x, y int) (tea.Cmd, bool) {
-	if y != 0 {
-		return nil, false
-	}
-	for _, h := range m.hdrHits {
-		if x >= h.x0 && x < h.x1 {
-			switch h.act {
-			case "panel":
-				return m.openPanel(), true
-			case "prev":
-				return m.stepPlaylist(-1), true
-			case "next":
-				return m.stepPlaylist(1), true
-			case "shuffle":
-				return m.shuffle(), true
-			}
-		}
-	}
-	return nil, false
-}

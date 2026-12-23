@@ -2,8 +2,9 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  15. 3Sum   Medium   Array · Two Pointers · Sorting                                     ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-▏ Given an integer array nums, return all   ▕▏RED hello 3sum.py                                    ▕
-▏ the triplets [nums[i], nums[j],           ▕▏size 53x23                                           ▕
+▏ Description  ·  Hints  ·  Solutions       ▕▏RED hello 3sum.py                                    ▕
+▏ Given an integer array nums, return all   ▕▏size 53x23                                           ▕
+▏ the triplets [nums[i], nums[j],           ▕▏                                                     ▕
 ▏ nums[k]] such that i != j, i != k, and    ▕▏                                                     ▕
 ▏ j != k, and nums[i] + nums[j] + nums[k]   ▕▏                                                     ▕
 ▏ == 0.                                     ▕▏                                                     ▕
@@ -24,7 +25,6 @@
 ▏ 2 + (-1) = 0.                             ▕▏                                                     ▕
 ▏   The distinct triplets are [-1,0,1]      ▕▏                                                     ▕
 ▏ and [-1,-1,2].                            ▕▏                                                     ▕
-▏   Notice that the order of the output     ▕▏                                                     ▕
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  Python 3 · ~/leet/solutions/3sum.py · focus: editor                                               
  ctrl+\ tab statement · ctrl+\ r run · ctrl+\ s submit · ctrl+\ v visualize · ctrl+\ x close result…

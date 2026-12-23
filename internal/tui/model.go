@@ -79,7 +79,10 @@ type Model struct {
 	anim          bool   // animations on (config animations, not ReduceMotion)
 	snow          *snowState
 	lastMouseX    int
-	mouseOn       bool // mouse motion reporting asked of the terminal
+	mouseOn       bool // mouse reporting asked of the terminal
+	mouseAll      bool // and every motion (for sweeping), not just clicks
+	mouse         bool // mouse = "on": clicks and the wheel work everywhere
+	hits          hits // the last frame's clickable regions
 	sweep         bool // snow_sweep = "on": the mouse sweeps snow
 	frosted       bool // panel_backdrop = "frosted": the page glows through the list panel, blurred
 	wheel         wheelState
@@ -162,6 +165,7 @@ func New(o Options) *Model {
 	snowSetting, animSetting, adventSetting := o.Backend.Effects()
 	m.adventSetting = adventSetting
 	m.sweep = o.Backend.SnowSweep()
+	m.mouse = o.Backend.Mouse()
 	m.frosted = o.Backend.PanelFrosted()
 	m.anim = animSetting != "off" && !o.ReduceMotion
 	seed := o.Seed
@@ -202,8 +206,9 @@ type flashTimeoutMsg struct{ id int }
 func (m *Model) Init() tea.Cmd {
 	var cmds []tea.Cmd
 	if m.snow.on {
-		cmds = append(cmds, m.snowTickCmd(), m.syncMouse())
+		cmds = append(cmds, m.snowTickCmd())
 	}
+	cmds = append(cmds, m.syncMouse())
 	if m.o.NoFetch {
 		return tea.Batch(cmds...)
 	}
@@ -397,7 +402,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.snow.step()
 		return m, m.snowTickCmd()
 	case tea.MouseMsg:
-		return m, m.snowMouse(msg)
+		return m, m.mouseMsg(msg)
 	case spinner.TickMsg:
 		var cmd tea.Cmd
 		m.spin, cmd = m.spin.Update(msg)
@@ -701,14 +706,20 @@ func (m *Model) View() string {
 		return m.tooSmall()
 	}
 	header := m.headerView()
+	m.hits = m.hits[:0]
+	headH := strings.Count(header, "\n") + 1
+	bodyR := rect{0, headH, m.w, headH + m.bodyHeight()}
+	var bodyHits hits // the body's regions, relative to it
 	var body string
 	switch {
 	case m.showHelp:
 		body = m.helpView()
 	case m.settingsShown():
 		body = m.settingsPage(m.w, m.bodyHeight())
+		bodyHits = m.settings.hits
 	case m.prob != nil:
 		body = m.prob.view()
+		bodyHits = m.prob.hits
 	default:
 		switch m.tab {
 		case tabHome:
@@ -753,6 +764,12 @@ func (m *Model) View() string {
 			reset = ""
 		}
 		body = overlay(body, m.themesView(m.bodyHeight()), m.w, m.bodyHeight(), reset)
+	}
+	m.headerHits()
+	covered := m.picker != nil || m.panel != nil || m.rater != nil || m.confirm != nil || m.themes != nil || m.showHelp ||
+		(m.advent.overlay && m.prob == nil && m.tab == tabHome && m.adventOn())
+	if !covered {
+		m.hits.place(bodyHits, 0, headH, bodyR)
 	}
 	lines := strings.Split(header+"\n"+body+"\n"+m.footerView(), "\n")
 	var imgSeq string
@@ -916,13 +933,28 @@ func (m *Model) footerView() string {
 }
 
 func (m *Model) helpView() string {
-	m.help.Width = m.w - 8
+	m.help.Width = 0 // laid out below, so nothing is cut
 	k := m.contextKeys()
 	title := m.st.Section.Render("Keys")
-	body := m.help.FullHelpView(k.full)
+	body := m.helpColumns(k.full, m.w-8)
 	note := m.st.Muted.Render("Press any key to close.")
 	card := m.st.Card.Render(title + "\n\n" + body + "\n\n" + note)
 	return lipgloss.Place(m.w, m.bodyHeight(), lipgloss.Center, lipgloss.Center, card)
+}
+
+// helpColumns lays the key groups out side by side, in as many bands as it
+// takes to fit w.
+func (m *Model) helpColumns(groups [][]key.Binding, w int) string {
+	var bands []string
+	for len(groups) > 0 {
+		n := len(groups)
+		for n > 1 && lipgloss.Width(m.help.FullHelpView(groups[:n])) > w {
+			n--
+		}
+		bands = append(bands, m.help.FullHelpView(groups[:n]))
+		groups = groups[n:]
+	}
+	return strings.Join(bands, "\n\n")
 }
 
 // ---- editor -----------------------------------------------------------------

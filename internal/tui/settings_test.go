@@ -110,11 +110,13 @@ func TestSettingsChangeAndApply(t *testing.T) {
 	press(m, "jjjjj")
 	arrow(m, tea.KeyRight) // list panel: frosted
 	press(m, "j")
+	arrow(m, tea.KeyRight) // mouse on
+	press(m, "j")
 	arrow(m, tea.KeyRight) // sync 5 min
-	if !m.sweep || !m.frosted || m.syncEvery != 5*time.Minute {
-		t.Errorf("sweep %v frosted %v sync %v", m.sweep, m.frosted, m.syncEvery)
+	if !m.sweep || !m.frosted || !m.mouse || !m.mouseOn || m.syncEvery != 5*time.Minute {
+		t.Errorf("sweep %v frosted %v mouse %v/%v sync %v", m.sweep, m.frosted, m.mouse, m.mouseOn, m.syncEvery)
 	}
-	want := "theme=rose-pine theme=leet animations=off snow=on snow=off snow_sweep=on panel_backdrop=frosted sync_interval=5m"
+	want := "theme=rose-pine theme=leet animations=off snow=on snow=off snow_sweep=on panel_backdrop=frosted mouse=on sync_interval=5m"
 	if got := strings.Join(f.saves, " "); got != want {
 		t.Errorf("saves\n got %s\nwant %s", got, want)
 	}

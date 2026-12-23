@@ -1,0 +1,20 @@
+ leet   ▦ NeetCode 150 › T… ▾   ‹   ›   ⤨  3 / 5 ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · S…  ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions         H S ctrl+← → ▕
+▏  NeetCode · Contains Duplicate                           ▕
+▏  Solution from NeetCode (neetcode-gh/leetcode, MIT)      ▕
+▏                                                          ▕
+▏  ‹  4 Hash Set Length  ›  4 of 4  ← →                    ▕
+▏  O(n) time · O(n) space  best                            ▕
+▏                                                          ▕
+▏  Intuition                                               ▕
+▏  This approach uses the same idea as the previous        ▕
+▏  hash set method: a set only stores unique values,       ▕
+▏  so duplicates are automatically removed. Instead of     ▕
+▏  checking each element manually, we simply compare       ▕
+▏  the length of the set to the length of the original     ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: exa…   0%
+ ← → approaches · ↑↓ scroll · y copy into my file …

@@ -2,14 +2,15 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
                                            ▕Sorting                                                                             ◐ Attempted
   ▦ NeetCode 150 › Two Poin…  5 questions  ▕▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-                                           ▕e triplets [nums[i], nums[j], nums[k]] such that i != j, i != k, and j != k, and nums[i] +     ▕
-   / search questions                   ⇅  ▕                                                                                               ▕
+                                           ▕                                                                                  H S ctrl+← → ▕
+   / search questions                   ⇅  ▕e triplets [nums[i], nums[j], nums[k]] such that i != j, i != k, and j != k, and nums[i] +     ▕
                                            ▕                                                                                               ▕
-  ✓   10. Valid Palindrome       ● Medium  ▕ain duplicate triplets.                                                                        ▕
-      11. Two Sum Ii Input Arra… ● Hard    ▕                                                                                               ▕
+  ✓   10. Valid Palindrome       ● Medium  ▕                                                                                               ▕
+      11. Two Sum Ii Input Arra… ● Hard    ▕ain duplicate triplets.                                                                        ▕
  ▎▶   15. 3Sum                   ● Medium  ▕                                                                                               ▕
   ✓   13. Container With Most W… ● Medium  ▕                                                                                               ▕
       14. Trapping Rain Water    ● Hard    ▕                                                                                               ▕
+                                           ▕                                                                                               ▕
                                            ▕                                                                                               ▕
                                            ▕                                                                                               ▕
                                            ▕ 1 = 0.                                                                                        ▕
@@ -29,7 +30,6 @@
                                            ▕                                                                                               ▕
                                            ▕                                                                                               ▕
                                            ▕ums up to 0.                                                                                   ▕
-                                           ▕                                                                                               ▕
                                            ▕                                                                                               ▕
                                            ▕                                                                                               ▕
                                            ▕                                                                                               ▕

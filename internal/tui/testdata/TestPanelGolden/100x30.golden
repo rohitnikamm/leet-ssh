@@ -2,14 +2,15 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
                                            ▕Sorting                                     ◐ Attempted
   ▦ NeetCode 150 › Two Poin…  5 questions  ▕▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
-                                           ▕e triplets [nums[i], nums[j], nums[k]] such that i     ▕
-   / search questions                   ⇅  ▕ms[j] + nums[k] == 0.                                  ▕
-                                           ▕                                                       ▕
-  ✓   10. Valid Palindrome       ● Medium  ▕ain duplicate triplets.                                ▕
-      11. Two Sum Ii Input Arra… ● Hard    ▕                                                       ▕
+                                           ▕                                          H S ctrl+← → ▕
+   / search questions                   ⇅  ▕e triplets [nums[i], nums[j], nums[k]] such that i     ▕
+                                           ▕ms[j] + nums[k] == 0.                                  ▕
+  ✓   10. Valid Palindrome       ● Medium  ▕                                                       ▕
+      11. Two Sum Ii Input Arra… ● Hard    ▕ain duplicate triplets.                                ▕
  ▎▶   15. 3Sum                   ● Medium  ▕                                                       ▕
   ✓   13. Container With Most W… ● Medium  ▕                                                       ▕
       14. Trapping Rain Water    ● Hard    ▕                                                       ▕
+                                           ▕                                                       ▕
                                            ▕                                                       ▕
                                            ▕                                                       ▕
                                            ▕ 1 = 0.                                                ▕
@@ -23,7 +24,6 @@
                                            ▕                                                       ▕
                                            ▕                                                       ▕
                                            ▕oes not sum up to 0.                                   ▕
-                                           ▕                                                       ▕
   ✓ solved  ↻ due for review  ⚿ Premium    ▕                                                       ▕
   enter open  [ ] prev/next  L close       ▕▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
                                            ▕ run: examples                                       0%

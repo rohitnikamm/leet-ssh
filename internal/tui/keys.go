@@ -92,6 +92,22 @@ func (m *Model) contextKeys() helpKeys {
 		}
 		return helpKeys{short: vk, full: [][]key.Binding{vk[:4], vk[4:]}}
 	}
+	if p := m.prob; p != nil && p.side.tab != tabDesc && p.modal == modalNone && (!p.splitShown() || p.split.focus == focusStatement) {
+		tabs := kb("ctrl+← →", "tabs", "ctrl+right")
+		var sk []key.Binding
+		switch {
+		case p.side.tab == tabHints:
+			sk = []key.Binding{kb("space", "next hint", " "), kb("↑↓", "scroll", "up"), tabs, kb("esc", "description", "esc")}
+		case p.side.reading:
+			sk = []key.Binding{kb("← →", "approaches", "left"), kb("↑↓", "scroll", "up"), kb("y", "copy into my file", "y"), kb("w", "watch the video", "w"), kb("esc", "back", "esc")}
+		default:
+			sk = []key.Binding{kb("↑↓", "move", "up"), kb("enter", "open", "enter"), kb("w", "watch the video", "w"), kb("y", "copy into my file", "y"), tabs, kb("esc", "description", "esc")}
+		}
+		if p.side.tab == tabSols && p.m.o.Backend.HasMPV() {
+			sk = append(sk, kb("W", "video in mpv", "W"))
+		}
+		return helpKeys{short: sk, full: [][]key.Binding{sk, {kb("H", "hints", "H"), kb("S", "solutions", "S"), kb("R", "look for newer", "R"), keys.Help}}}
+	}
 	if m.prob != nil && m.prob.splitShown() {
 		L := leaderKey + " "
 		editorKeys := []key.Binding{kb(L+"tab", "statement", "tab"), kb(L+"r", "run", "r"), kb(L+"s", "submit", "s"), kb(L+"v", "visualize", "v"),
@@ -102,6 +118,7 @@ func (m *Model) contextKeys() helpKeys {
 			{kb("in the editor:", "", "")}, editorKeys[:4], editorKeys[4:],
 			{kb("in the statement:", "", "")}, stmtKeys[:4], stmtKeys[4:],
 			{kb(L+L, "a ctrl+\\ for vim", ""), keys.Lang, keys.Input, kb("E", "vim full screen", "E")},
+			{kb("H S", "hints / solutions", "H"), kb("ctrl+← →", "statement tabs", "ctrl+right")},
 		}
 		if m.prob.split.focus == focusEditor {
 			return helpKeys{short: editorKeys, full: full}
@@ -119,6 +136,7 @@ func (m *Model) contextKeys() helpKeys {
 				{keys.Edit, keys.Run, keys.Submit, keys.Input},
 				{keys.Lang, link, keys.Refresh, keys.Scroll, keys.Search},
 				{kb("d", "rate for Review", "d"), kb("A", "your attempts", "A"), kb("v", "visualize your code", "v")},
+				{kb("H", "hints", "H"), kb("S", "solutions", "S"), kb("ctrl+← →", "tabs", "ctrl+right")},
 				{kb("[ ]", "prev/next in the list", "["), kb("L", "the list", "L"), kb("~", "random unsolved", "~")},
 				{kb(",", "settings", ","), keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
 			},

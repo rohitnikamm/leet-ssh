@@ -20,6 +20,7 @@ import (
 	"github.com/rohitnikamm/leet/internal/config"
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
+	"github.com/rohitnikamm/leet/internal/neetcode"
 	"github.com/rohitnikamm/leet/internal/review"
 	"github.com/rohitnikamm/leet/internal/state"
 )
@@ -70,6 +71,8 @@ type Backend interface {
 	Effects() (snow, animations, advent string)
 	// SnowSweep is config.toml's snow_sweep = "on".
 	SnowSweep() bool
+	// Mouse is config.toml's mouse = "on".
+	Mouse() bool
 	PanelFrosted() bool
 	// SetSnow writes config.toml's snow ("auto", "on" or "off").
 	SetSnow(value string) error
@@ -123,6 +126,15 @@ type Backend interface {
 	SignInInfo() SignInInfo
 	// SignIn reads the cookies from the browser again (leet signin).
 	SignIn(ctx context.Context, profile string) (SignInResult, error)
+
+	// NeetCodeSolution, NeetCodeHints, VideoTitle, HasMPV, OpenVideo and
+	// ReplaceSolution are in neetcode.go.
+	NeetCodeSolution(ctx context.Context, slug, lang string, force bool) (*neetcode.Solution, error)
+	NeetCodeHints(ctx context.Context, slug string) ([]neetcode.Hint, error)
+	VideoTitle(ctx context.Context, id string) string
+	HasMPV() bool
+	OpenVideo(id string, mpv bool) error
+	ReplaceSolution(q *leetcode.Question, lang, code, from string) (path string, kept int, err error)
 }
 
 // Service is the real Backend.
@@ -137,6 +149,11 @@ type Service struct {
 	Cookies CookieReader
 	Now     func() time.Time
 	Open    func(path string) error // OpenFile; nil runs /usr/bin/open
+	// NeetCode is NeetCode's repository (made on first use); tests point it
+	// at a fake.
+	NeetCode *neetcode.Source
+	OEmbed   string                 // YouTube's oEmbed endpoint; "" is the real one
+	OpenURL  func(url string) error // OpenVideo; nil runs open or mpv
 
 	mu       sync.Mutex
 	problems []leetcode.Problem
@@ -467,6 +484,7 @@ func (s *Service) Settings() map[string]string {
 		"background":       or(c.Background, "auto"),
 		"snow":             or(c.Snow, "auto"),
 		"snow_sweep":       or(c.SnowSweep, "off"),
+		"mouse":            or(c.Mouse, "off"),
 		"panel_backdrop":   or(c.PanelBackdrop, "solid"),
 		"animations":       or(c.Animations, "on"),
 		"advent":           or(c.Advent, "auto"),
@@ -495,6 +513,9 @@ func (s *Service) SetSnow(value string) error {
 
 // SnowSweep reports whether the mouse may sweep snow (snow_sweep = "on").
 func (s *Service) SnowSweep() bool { return s.Config().SnowSweep == "on" }
+
+// Mouse reports whether leet may take the mouse (mouse = "on").
+func (s *Service) Mouse() bool { return s.Config().Mouse == "on" }
 
 func (s *Service) PanelFrosted() bool { return s.Config().PanelBackdrop == "frosted" }
 
