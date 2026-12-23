@@ -79,10 +79,13 @@ type Model struct {
 	anim          bool   // animations on (config animations, not ReduceMotion)
 	snow          *snowState
 	lastMouseX    int
-	mouseOn       bool // mouse reporting asked of the terminal
-	mouseAll      bool // and every motion (for sweeping), not just clicks
-	mouse         bool // mouse = "on": clicks and the wheel work everywhere
-	hits          hits // the last frame's clickable regions
+	mouseOn       bool    // mouse reporting asked of the terminal
+	mouseAll      bool    // and every motion (for sweeping), not just clicks
+	mouse         bool    // mouse = "on": clicks and the wheel work everywhere
+	hits          hits    // the last frame's clickable regions
+	pressed       *region // the region a button went down on
+	fired         region  // the last region a click ran, and when
+	firedAt       time.Time
 	sweep         bool // snow_sweep = "on": the mouse sweeps snow
 	frosted       bool // panel_backdrop = "frosted": the page glows through the list panel, blurred
 	wheel         wheelState
@@ -325,6 +328,15 @@ func (m *Model) noticeSignIn(reload bool) tea.Cmd {
 // Update handles a message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.quiet = false
+	if _, ok := msg.(tea.MouseMsg); !ok {
+		// Anything else may change what is where: the regions come back
+		// with the next frame, so no click lands on an old layout.
+		m.hits = nil
+	}
+	if _, ok := msg.(editorDoneMsg); ok {
+		// Running the editor full screen gave the terminal its mouse back.
+		m.mouseOn, m.mouseAll = false, false
+	}
 	mod, cmd := m.update(msg)
 	if c := m.adventCheck(); c != nil {
 		cmd = tea.Batch(cmd, c)
@@ -765,10 +777,8 @@ func (m *Model) View() string {
 		}
 		body = overlay(body, m.themesView(m.bodyHeight()), m.w, m.bodyHeight(), reset)
 	}
-	m.headerHits()
-	covered := m.picker != nil || m.panel != nil || m.rater != nil || m.confirm != nil || m.themes != nil || m.showHelp ||
-		(m.advent.overlay && m.prob == nil && m.tab == tabHome && m.adventOn())
-	if !covered {
+	if !m.covered() {
+		m.headerHits()
 		m.hits.place(bodyHits, 0, headH, bodyR)
 	}
 	lines := strings.Split(header+"\n"+body+"\n"+m.footerView(), "\n")

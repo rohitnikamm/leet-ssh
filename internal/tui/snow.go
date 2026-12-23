@@ -157,14 +157,22 @@ func (m *Model) syncMouse() tea.Cmd {
 	if want == m.mouseOn && sweeping == m.mouseAll {
 		return nil
 	}
+	was := m.mouseOn
 	m.mouseOn, m.mouseAll = want, sweeping
-	switch {
-	case sweeping:
-		return tea.EnableMouseAllMotion
-	case want:
-		return tea.EnableMouseCellMotion // clicks, the wheel, drags
+	enable := tea.EnableMouseCellMotion // clicks, the wheel, drags
+	if sweeping {
+		enable = tea.EnableMouseAllMotion
 	}
-	return tea.DisableMouse
+	switch {
+	case !want:
+		m.pressed = nil
+		return tea.DisableMouse
+	case was:
+		// From one mode to the other: the old one off first, or the
+		// terminal keeps sending every motion.
+		return tea.Sequence(tea.DisableMouse, enable)
+	}
+	return enable
 }
 
 func (s *snowState) blank(x, y int) bool {

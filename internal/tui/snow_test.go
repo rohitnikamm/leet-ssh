@@ -258,7 +258,9 @@ func TestTreeToggle(t *testing.T) {
 		t.Errorf("saved %q, want off,auto (on in season goes back to auto)", got)
 	}
 	// A click on the tree toggles too (when leet has the mouse).
+	m.View()
 	m.Update(tea.MouseMsg{X: 117, Y: 0, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	m.Update(tea.MouseMsg{X: 117, Y: 0, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
 	if m.snow.on {
 		t.Error("a click on the tree should stop the snow")
 	}

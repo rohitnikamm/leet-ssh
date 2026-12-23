@@ -45,6 +45,22 @@ func (h hits) clickAt(x, y int) func() tea.Cmd {
 	return nil
 }
 
+// clickRegion is the topmost clickable region at (x, y).
+func (h hits) clickRegion(x, y int) (region, bool) {
+	for i := len(h) - 1; i >= 0; i-- {
+		if h[i].click != nil && h[i].has(x, y) {
+			return h[i], true
+		}
+	}
+	return region{}, false
+}
+
+// same reports whether r and o cover the same cells: the same control in
+// two frames of one layout.
+func (r region) same(o region) bool {
+	return r.x0 == o.x0 && r.y0 == o.y0 && r.x1 == o.x1 && r.y1 == o.y1 && o.x1 > o.x0
+}
+
 // wheelAt is what the wheel at (x, y) scrolls, nil for nothing.
 func (h hits) wheelAt(x, y int) func(int) tea.Cmd {
 	for i := len(h) - 1; i >= 0; i-- {
