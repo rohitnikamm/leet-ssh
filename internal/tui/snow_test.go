@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"bytes"
+	"io"
 	"strings"
 	"testing"
 	"time"
@@ -8,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/exp/golden"
+	"github.com/charmbracelet/x/exp/teatest"
 	"github.com/muesli/termenv"
 )
 
@@ -170,19 +173,79 @@ func TestSnowBandwidth(t *testing.T) {
 }
 
 func TestSnowMouseOnlyWhileSnowing(t *testing.T) {
-	m, _ := snowModel(t, termenv.Ascii, 100, 30)
+	m, f := snowModel(t, termenv.Ascii, 100, 30)
+	m.Init()
+	if m.mouseOn {
+		t.Fatal("mouse reporting with snow_sweep off: the terminal can't scroll by itself")
+	}
+	f.sweep = true
+	m = New(Options{Backend: f, Renderer: testRenderer(), Now: func() time.Time { return now }, NoFetch: true})
 	m.Init()
 	if !m.mouseOn {
-		t.Fatal("no mouse reporting while it snows")
+		t.Fatal("no mouse reporting with snow_sweep on while it snows")
 	}
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("*")})
 	if m.mouseOn {
 		t.Error("mouse reporting left on with the snow off")
 	}
-	f := newFake(t, true) // out of season: no mouse at all
+	f = newFake(t, true) // out of season: no mouse at all
 	m = New(Options{Backend: f, Renderer: testRenderer(), Now: func() time.Time { return now }, NoFetch: true})
 	m.Init()
 	if m.mouseOn || m.snow.on {
 		t.Error("snow or mouse with snow = off")
+	}
+}
+
+// Snow with snow_sweep off never asks the terminal for the mouse: no
+// mouse-mode sequence goes out.
+func TestSnowLeavesTheMouseAlone(t *testing.T) {
+	f := newFake(t, true)
+	f.snow = "on"
+	m := New(Options{Backend: f, Renderer: testRenderer(), Now: func() time.Time { return now }, NoFetch: true, Seed: 7})
+	m.SetProblems(fixtureProblems())
+	tm := teatest.NewTestModel(t, m, teatest.WithInitialTermSize(100, 30))
+	time.Sleep(300 * time.Millisecond)
+	send(tm, "2")
+	time.Sleep(200 * time.Millisecond)
+	if err := tm.Quit(); err != nil {
+		t.Fatal(err)
+	}
+	out, err := io.ReadAll(tm.FinalOutput(t, teatest.WithFinalTimeout(5*time.Second)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"1000", "1001", "1002", "1003", "1004", "1005", "1006"} {
+		if bytes.Contains(out, []byte("\x1b[?"+mode+"h")) {
+			t.Errorf("mouse mode %s turned on with snow_sweep off", mode)
+		}
+	}
+	if !m.snow.on {
+		t.Error("it should be snowing")
+	}
+}
+
+// A trackpad swipe: 30 wheel events 5 ms apart move at most 3 lines, and
+// nothing moves once they stop.
+func TestWheelBurstCoalesced(t *testing.T) {
+	m, _ := snowModel(t, termenv.Ascii, 100, 30)
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("5")}) // the All list
+	clock := now
+	m.wheelClock = func() time.Time { return clock }
+	start := m.all.plist.Index()
+	for i := 0; i < 30; i++ {
+		m.Update(tea.MouseMsg{X: 10, Y: 10, Button: tea.MouseButtonWheelDown, Action: tea.MouseActionPress})
+		clock = clock.Add(5 * time.Millisecond)
+	}
+	if moved := m.all.plist.Index() - start; moved < 1 || moved > 3 {
+		t.Errorf("a 30-event burst moved %d lines, want 1-3", moved)
+	}
+	// Separate notches, 200 ms apart, each move one line.
+	at := m.all.plist.Index()
+	for i := 0; i < 3; i++ {
+		clock = clock.Add(200 * time.Millisecond)
+		m.Update(tea.MouseMsg{X: 10, Y: 10, Button: tea.MouseButtonWheelDown, Action: tea.MouseActionPress})
+	}
+	if moved := m.all.plist.Index() - at; moved != 3 {
+		t.Errorf("3 slow notches moved %d lines, want 3", moved)
 	}
 }

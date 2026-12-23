@@ -87,7 +87,10 @@ func (m *Model) toggleSnow() tea.Cmd {
 // syncMouse asks the terminal for mouse motion only while it snows, and not
 // while the split editor is open (so selecting text there works as before).
 func (m *Model) syncMouse() tea.Cmd {
-	want := m.snow.on && (m.prob == nil || !m.prob.splitShown())
+	// Mouse reporting takes scrolling away from the terminal (every
+	// trackpad tick comes to leet instead), so snow asks for it only when
+	// the user wants to sweep: snow_sweep = "on".
+	want := m.sweep && m.snow.on && (m.prob == nil || !m.prob.splitShown())
 	if want == m.mouseOn {
 		return nil
 	}
@@ -457,11 +460,57 @@ func escEnd(line string, i int) int {
 }
 
 // snowMouse handles mouse motion: sweeping, and the wheel as arrow keys.
+// wheelState coalesces wheel events while leet has the mouse.
+type wheelState struct {
+	dir       int // the burst's direction
+	lastEvent time.Time
+	lastMove  time.Time
+	events    int // events in the burst
+	moved     int // lines moved in the burst
+}
+
+const (
+	wheelGap      = 40 * time.Millisecond  // at most one line per gap
+	wheelBurstGap = 100 * time.Millisecond // events closer than this are one burst
+	wheelBurst    = 6                      // more events than this in a burst: momentum
+	wheelBurstMax = 3                      // lines a momentum burst may move
+)
+
+// step reports whether a wheel event at t in dir moves a line. A trackpad
+// swipe sends dozens of events with momentum; without this each became a
+// key press and the page kept running on after the swipe stopped.
+func (w *wheelState) step(t time.Time, dir int) bool {
+	if dir != w.dir || t.Sub(w.lastEvent) > wheelBurstGap {
+		*w = wheelState{dir: dir}
+	}
+	w.lastEvent = t
+	w.events++
+	if w.events > wheelBurst && w.moved >= wheelBurstMax {
+		return false
+	}
+	if w.moved > 0 && t.Sub(w.lastMove) < wheelGap {
+		return false
+	}
+	w.moved++
+	w.lastMove = t
+	return true
+}
+
 func (m *Model) snowMouse(msg tea.MouseMsg) tea.Cmd {
+	clock := m.wheelClock
+	if clock == nil {
+		clock = time.Now
+	}
 	switch msg.Button {
 	case tea.MouseButtonWheelUp:
+		if !m.wheel.step(clock(), -1) {
+			return nil
+		}
 		return m.handleKey(tea.KeyMsg{Type: tea.KeyUp})
 	case tea.MouseButtonWheelDown:
+		if !m.wheel.step(clock(), 1) {
+			return nil
+		}
 		return m.handleKey(tea.KeyMsg{Type: tea.KeyDown})
 	}
 	if m.snow.on && msg.Action == tea.MouseActionMotion {

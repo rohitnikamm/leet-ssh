@@ -50,6 +50,7 @@ type fakeBackend struct {
 	editor        string          // the editor command; "" is true(1)
 	theme, bg     string
 	snow          string // "" is off
+	sweep         bool   // snow_sweep = "on"
 	anim          string // "" is on
 	accepted      map[string]bool
 	acceptedSince string
@@ -144,6 +145,7 @@ func (f *fakeBackend) PrefillSolution(q *leetcode.Question, lang, code string) (
 func (f *fakeBackend) AcceptedDays() (map[string]bool, string) { return f.accepted, f.acceptedSince }
 func (f *fakeBackend) TreeShown() string                       { return f.treeShown }
 func (f *fakeBackend) SetTreeShown(d string)                   { f.treeShown = d }
+func (f *fakeBackend) SnowSweep() bool                         { return f.sweep }
 func (f *fakeBackend) Effects() (string, string, string) {
 	anim := f.anim
 	if anim == "" {

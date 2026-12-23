@@ -89,6 +89,10 @@ type Config struct {
 
 	// Snow: "auto" (December 1 to January 6), "on" or "off".
 	Snow string `toml:"snow"`
+	// SnowSweep: "on" lets the mouse sweep snow off (leet then asks the
+	// terminal for mouse reporting, which takes the trackpad's scrolling
+	// over); "off" (the default) leaves the mouse to the terminal.
+	SnowSweep string `toml:"snow_sweep"`
 	// Animations: "on" or "off" (off shows every animation's last frame).
 	Animations string `toml:"animations"`
 	// Advent: "auto" (the December tree on Home) or "off".
@@ -186,6 +190,9 @@ background = "auto"
 # toggles it for a session. animations: "on" or "off". advent: "auto" (the
 # December tree on Home) or "off".
 snow = "auto"
+# snow_sweep: "on" sweeps snow away where the mouse moves. It needs mouse
+# reporting, so your terminal stops scrolling by itself while it snows.
+snow_sweep = "off"
 animations = "on"
 advent = "auto"
 

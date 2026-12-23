@@ -66,6 +66,8 @@ type Backend interface {
 	SetTheme(theme, background string) error
 	// Effects is config.toml's snow, animations and advent settings.
 	Effects() (snow, animations, advent string)
+	// SnowSweep is config.toml's snow_sweep = "on".
+	SnowSweep() bool
 
 	// Sync applies the user's latest LeetCode submissions to the problem
 	// statuses (see sync.go).
@@ -421,6 +423,9 @@ func (s *Service) ThemeSetting() (string, string) {
 }
 
 // Effects reads snow, animations and advent from config.toml.
+// SnowSweep reports whether the mouse may sweep snow (snow_sweep = "on").
+func (s *Service) SnowSweep() bool { return s.Config().SnowSweep == "on" }
+
 func (s *Service) Effects() (string, string, string) {
 	c := s.Config()
 	return c.Snow, c.Animations, c.Advent

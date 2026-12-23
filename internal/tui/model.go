@@ -76,6 +76,9 @@ type Model struct {
 	snow          *snowState
 	lastMouseX    int
 	mouseOn       bool // mouse motion reporting asked of the terminal
+	sweep         bool // snow_sweep = "on": the mouse sweeps snow
+	wheel         wheelState
+	wheelClock    func() time.Time // time.Now; tests set it
 	advent        adventState
 	adventSetting string
 	lastFrame     []string          // the last frame before snow
@@ -136,6 +139,7 @@ func New(o Options) *Model {
 	m := &Model{o: o, st: st, ctx: o.Context, bySlug: map[string]leetcode.Problem{}, w: 80, h: 24, background: bg}
 	snowSetting, animSetting, adventSetting := o.Backend.Effects()
 	m.adventSetting = adventSetting
+	m.sweep = o.Backend.SnowSweep()
 	m.anim = animSetting != "off" && !o.ReduceMotion
 	seed := o.Seed
 	if seed == 0 {

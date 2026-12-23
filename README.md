@@ -206,11 +206,15 @@ submission calendar. `advent = "off"` in config.toml takes the tree away; `anima
 shows it without the animations.
 
 **Snow.** From December 1 to January 6 a light snow drifts over the empty parts of the screen
-(never over text, inside a box, the statement or the editor) and settles on the tops of the boxes;
-run the mouse over it to sweep it off. `*` turns it off or on for the session, and `snow = "off"`
-(or `"on"`, all year) in config.toml decides for good; `animations = "off"` stops it too. While it
-snows leet asks the terminal for mouse movement, so to select text hold Option (iTerm2, Terminal,
-Ghostty, WezTerm) or Shift (most others) while you drag. It costs a few kilobytes a second over ssh.
+(never over text, inside a box, the statement or the editor) and settles on the tops of the boxes.
+`*` turns it off or on for the session, and `snow = "off"` (or `"on"`, all year) in config.toml
+decides for good; `animations = "off"` stops it too. It costs a few kilobytes a second over ssh.
+
+Hover to sweep snow: set `snow_sweep = "on"` and running the mouse over settled snow sweeps it
+off. That needs mouse reporting, so while it snows your trackpad scrolls through leet (a line per
+notch, a swipe's momentum capped at three lines) rather than the terminal, and selecting text takes
+Option (iTerm2, Terminal, Ghostty, WezTerm) or Shift (most others) while you drag. With it off (the
+default) leet leaves the mouse to the terminal.
 
 **Images.** Tree, graph and grid diagrams in a statement are drawn where they are in the text, as
 wide as the pane allows and at most about 60% of its height. How depends on the terminal, which leet
