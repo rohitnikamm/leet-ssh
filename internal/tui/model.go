@@ -79,6 +79,7 @@ type Model struct {
 	sweep         bool // snow_sweep = "on": the mouse sweeps snow
 	wheel         wheelState
 	wheelClock    func() time.Time // time.Now; tests set it
+	pileRenderer  pileRenderer     // how settled snow is drawn (columnPiles)
 	advent        adventState
 	adventSetting string
 	lastFrame     []string          // the last frame before snow
@@ -696,6 +697,9 @@ func (m *Model) headerView() string {
 		right += st.Warn.Render("●") + " " + st.Muted.Render("signing in")
 	} else {
 		right += st.Faint.Render("○") + " " + st.Muted.Render("signed out")
+	}
+	if icon := m.treeIcon(); icon != "" {
+		right += " " + icon
 	}
 	gap := m.w - lipgloss.Width(left) - lipgloss.Width(right) - 1
 	if gap < 1 {

@@ -207,8 +207,9 @@ shows it without the animations.
 
 **Snow.** From December 1 to January 6 a light snow drifts over the empty parts of the screen
 (never over text, inside a box, the statement or the editor) and settles on the tops of the boxes.
-`*` turns it off or on for the session, and `snow = "off"` (or `"on"`, all year) in config.toml
-decides for good; `animations = "off"` stops it too. It costs a few kilobytes a second over ssh.
+`*` (or a click on the 🎄 beside your name, when leet has the mouse) turns it off or on and
+config.toml remembers: `snow = "off"`, `"auto"` (the season) or `"on"` (all year). The 🎄 is grey
+▲ while the snow is off. `animations = "off"` stops it too. It costs a few kilobytes a second over ssh.
 
 Hover to sweep snow: set `snow_sweep = "on"` and running the mouse over settled snow sweeps it
 off. That needs mouse reporting, so while it snows your trackpad scrolls through leet (a line per

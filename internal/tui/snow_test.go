@@ -77,7 +77,7 @@ func TestSnowStaysOffText(t *testing.T) {
 		for y := range plain {
 			a, b := []rune(plain[y]), []rune(snowy[y])
 			for x := 0; x < len(a) && x < len(b); x++ {
-				if a[x] == b[x] {
+				if a[x] == b[x] || y == 0 && x >= len(a)-2 { // the header's tree shows the snow's state
 					continue
 				}
 				changed++
@@ -247,5 +247,39 @@ func TestWheelBurstCoalesced(t *testing.T) {
 	}
 	if moved := m.all.plist.Index() - at; moved != 3 {
 		t.Errorf("3 slow notches moved %d lines, want 3", moved)
+	}
+}
+
+// The header's tree: 🎄 while it snows, a grey ▲ when not, the row the
+// same width either way; * toggles and config.toml remembers.
+func TestTreeToggle(t *testing.T) {
+	m, f := snowModel(t, termenv.TrueColor, 120, 40)
+	m.profile.Username = "rohit"
+	row0 := func() string { return strings.Split(m.View(), "\n")[0] }
+	on := row0()
+	if !strings.Contains(ansi.Strip(on), "rohit 🎄") {
+		t.Fatalf("no tree after the username:\n%q", ansi.Strip(on))
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("*")})
+	off := row0()
+	if strings.Contains(off, "🎄") || !strings.Contains(ansi.Strip(off), "rohit ▲ ") {
+		t.Fatalf("snow off should show a grey ▲:\n%q", ansi.Strip(off))
+	}
+	if w1, w2 := ansi.StringWidth(on), ansi.StringWidth(off); w1 != w2 || w1 != 119 {
+		t.Errorf("row 0 is %d wide with snow on and %d off, want 119", w1, w2)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("*")})
+	if got := strings.Join(f.snowSaved, ","); got != "off,auto" {
+		t.Errorf("saved %q, want off,auto (on in season goes back to auto)", got)
+	}
+	// A click on the tree toggles too (when leet has the mouse).
+	m.Update(tea.MouseMsg{X: 117, Y: 0, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	if m.snow.on {
+		t.Error("a click on the tree should stop the snow")
+	}
+	// Without colour: ▲• / △.
+	a, _ := snowModel(t, termenv.Ascii, 100, 30)
+	if r := strings.Split(a.View(), "\n")[0]; !strings.Contains(r, "▲•") {
+		t.Errorf("no plain tree: %q", r)
 	}
 }

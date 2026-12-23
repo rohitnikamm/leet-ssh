@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
+	"github.com/muesli/termenv"
 	"unicode/utf8"
 )
 
@@ -74,14 +75,57 @@ func (m *Model) snowTickCmd() tea.Cmd {
 }
 
 // toggleSnow is the * key. Mouse motion is reported only while it snows.
+// toggleSnow is * (and a click on the header's tree): snow on or off, and
+// config.toml remembers. Turned on in season it goes back to "auto", so it
+// stops after January 6; out of season "on" means all year.
 func (m *Model) toggleSnow() tea.Cmd {
 	m.snow.on = !m.snow.on
+	value := "off"
 	if m.snow.on {
-		return tea.Batch(m.snowTickCmd(), m.setFlash("Snow on · * to stop it", false))
+		value = "on"
+		if snowSeason(m.o.Now()) {
+			value = "auto"
+		}
+	}
+	saved := " · saved"
+	if err := m.o.Backend.SetSnow(value); err != nil {
+		saved = " · could not save it: " + err.Error()
+	}
+	if m.snow.on {
+		return tea.Batch(m.snowTickCmd(), m.setFlash("Snow on · * to stop it"+saved, false))
 	}
 	m.snow.flakes = nil
 	m.snow.piles = map[[2]int]int{}
-	return m.setFlash("Snow off · * to bring it back", false)
+	return m.setFlash("Snow off · * to bring it back"+saved, false)
+}
+
+// treeIcon is the snow toggle at the right of the header: 🎄 while it
+// snows, a grey ▲ when it doesn't (two columns either way). Without colour
+// it is ▲• on and △ off. It shows in the season, or when snow is on.
+func (m *Model) treeIcon() string {
+	if !m.snow.on && !snowSeason(m.o.Now()) {
+		return ""
+	}
+	if m.o.Renderer.ColorProfile() == termenv.Ascii {
+		if m.snow.on {
+			return "▲•"
+		}
+		return "△ "
+	}
+	if m.snow.on {
+		return "🎄"
+	}
+	return m.st.Muted.Render("▲") + " "
+}
+
+// treeIconHit reports whether a click at (x, y) is on the header's tree.
+func (m *Model) treeIconHit(x, y int) bool {
+	icon := m.treeIcon()
+	if y != 0 || icon == "" {
+		return false
+	}
+	end := m.w - 1 // the header leaves the last column free
+	return x >= end-ansi.StringWidth(icon) && x < end
 }
 
 // syncMouse asks the terminal for mouse motion only while it snows, and not
@@ -325,7 +369,6 @@ func (m *Model) drawSnow(lines []string) []string {
 	far := st.r.NewStyle().Foreground(st.T.Faint)
 	mid := st.r.NewStyle().Foreground(st.T.Muted)
 	near := st.r.NewStyle().Foreground(st.T.Snow)
-	pile := st.r.NewStyle().Foreground(st.T.Snow)
 	cells := map[int]map[int]string{}
 	put := func(x, y int, v string) {
 		if cells[y] == nil {
@@ -333,19 +376,11 @@ func (m *Model) drawSnow(lines []string) []string {
 		}
 		cells[y][x] = v
 	}
-	for k, lv := range s.piles {
-		if !s.blank(k[0], k[1]) {
-			continue
-		}
-		if lv <= 8 {
-			put(k[0], k[1], pile.Render(string([]rune("▁▂▃▄▅▆▇█")[lv-1])))
-			continue
-		}
-		put(k[0], k[1], pile.Render("█"))
-		if s.blank(k[0], k[1]-1) {
-			put(k[0], k[1]-1, pile.Render(string([]rune("▁▂▃▄▅▆▇█")[lv-9])))
-		}
+	draw := m.pileRenderer
+	if draw == nil {
+		draw = columnPiles
 	}
+	draw(st, s, put)
 	for _, f := range s.flakes {
 		x, y := int(math.Floor(f.x)), int(math.Floor(f.y))
 		if !s.open(x, y) {
@@ -373,6 +408,29 @@ func (m *Model) drawSnow(lines []string) []string {
 		}
 	}
 	return lines
+}
+
+// A pileRenderer draws the settled snow (s.piles: heights in eighths at
+// cells just above a box edge or the header rule) by calling put for each
+// cell it covers; it must only put on cells s.blank reports free.
+type pileRenderer func(st Styles, s *snowState, put func(x, y int, cell string))
+
+// columnPiles draws each pile cell as a column of eighth blocks.
+func columnPiles(st Styles, s *snowState, put func(x, y int, cell string)) {
+	pile := st.r.NewStyle().Foreground(st.T.Snow)
+	for k, lv := range s.piles {
+		if !s.blank(k[0], k[1]) {
+			continue
+		}
+		if lv <= 8 {
+			put(k[0], k[1], pile.Render(string([]rune("▁▂▃▄▅▆▇█")[lv-1])))
+			continue
+		}
+		put(k[0], k[1], pile.Render("█"))
+		if s.blank(k[0], k[1]-1) {
+			put(k[0], k[1]-1, pile.Render(string([]rune("▁▂▃▄▅▆▇█")[lv-9])))
+		}
+	}
 }
 
 // spliceCells replaces single-width cells of an ANSI line: cells[x] is
@@ -512,6 +570,9 @@ func (m *Model) snowMouse(msg tea.MouseMsg) tea.Cmd {
 			return nil
 		}
 		return m.handleKey(tea.KeyMsg{Type: tea.KeyDown})
+	}
+	if msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft && m.treeIconHit(msg.X, msg.Y) {
+		return m.toggleSnow()
 	}
 	if m.snow.on && msg.Action == tea.MouseActionMotion {
 		dir := 0
