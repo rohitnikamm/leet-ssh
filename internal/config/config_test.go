@@ -27,7 +27,7 @@ func TestLoadCreatesTemplate(t *testing.T) {
 		t.Errorf("config.toml mode = %v, want 0600", fi.Mode().Perm())
 	}
 	b, _ := os.ReadFile(p.ConfigFile)
-	for _, want := range []string{"LEETCODE_SESSION", "csrftoken", "Developer Tools", "Web Inspector", `leetcode_session = ""`} {
+	for _, want := range []string{"LEETCODE_SESSION", "csrftoken", "Developer Tools", "Web Inspector", `leetcode_session = ""`, `cookie_source = "chrome"`, "leet signin", "Always Allow"} {
 		if !strings.Contains(string(b), want) {
 			t.Errorf("template is missing %q", want)
 		}
@@ -81,5 +81,65 @@ func TestPaths(t *testing.T) {
 	t.Setenv("LEET_HOME", "/x")
 	if d, _ := DefaultPaths(); d.Home != "/x" {
 		t.Errorf("LEET_HOME ignored: %v", d.Home)
+	}
+}
+
+func TestCookieSource(t *testing.T) {
+	c, _ := Parse([]byte(Template))
+	if c.CookieSource != "chrome" || !c.AutoSignIn() || c.ChromeProfile != "" {
+		t.Errorf("template: source %q profile %q", c.CookieSource, c.ChromeProfile)
+	}
+	old, _ := Parse([]byte(`leetcode_session = "a"` + "\n" + `csrftoken = "b"`))
+	if old.CookieSource != "chrome" {
+		t.Errorf("a config from before cookie_source should default to chrome, got %q", old.CookieSource)
+	}
+	m, _ := Parse([]byte(`cookie_source = " Manual "` + "\n" + `chrome_profile = "Profile 1"`))
+	if m.AutoSignIn() || m.ChromeProfile != "Profile 1" {
+		t.Errorf("manual: %+v", m)
+	}
+}
+
+func TestSetCookies(t *testing.T) {
+	p := PathsFor(t.TempDir())
+	if _, err := Load(p); err != nil {
+		t.Fatal(err)
+	}
+	cfg := strings.Replace(Template, `editor = ""`, `editor = "nvim"`, 1)
+	if err := os.WriteFile(p.ConfigFile, []byte(cfg), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetCookies(p, `se"ss\ion`, "csrf1"); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.LeetcodeSession != `se"ss\ion` || c.CSRFToken != "csrf1" || c.Editor != "nvim" || c.CookieSource != "chrome" {
+		t.Errorf("after SetCookies: session ok=%v csrf ok=%v editor %q", c.LeetcodeSession == `se"ss\ion`, c.CSRFToken == "csrf1", c.Editor)
+	}
+	b, _ := os.ReadFile(p.ConfigFile)
+	if !strings.Contains(string(b), "leet signin") || strings.Count(string(b), "leetcode_session =") != 1 {
+		t.Error("comments lost or key duplicated")
+	}
+	if fi, _ := os.Stat(p.ConfigFile); fi.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v", fi.Mode().Perm())
+	}
+	// A file without the cookie lines gets them added.
+	if err := os.WriteFile(p.ConfigFile, []byte("editor = \"hx\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := SetCookies(p, "s2", "c2"); err != nil {
+		t.Fatal(err)
+	}
+	c, _ = Load(p)
+	if c.LeetcodeSession != "s2" || c.CSRFToken != "c2" || c.Editor != "hx" {
+		t.Errorf("appended: editor %q signed in %v", c.Editor, c.SignedIn())
+	}
+	entries, _ := os.ReadDir(p.ConfigDir)
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), ".config-") {
+			t.Errorf("temp file left behind: %s", e.Name())
+		}
 	}
 }

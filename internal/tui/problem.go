@@ -272,9 +272,10 @@ func (p *problemView) edit() tea.Cmd {
 }
 
 // code reads the solution file; ok is false when there is nothing to judge
-// (signed out, or no file yet), and cmd then shows why.
+// (signed out with hand-pasted cookies, or no file yet), and cmd then shows
+// why. With a browser as cookie source the backend signs in by itself.
 func (p *problemView) code() (code string, cmd tea.Cmd, ok bool) {
-	if !p.m.o.Backend.SignedIn() {
+	if !p.m.o.Backend.SignedIn() && p.m.o.Backend.SignInSource() == "" {
 		p.verdict = newVerdictView(p.m, leetcode.KindRun)
 		p.verdict.resize(p.w, p.h)
 		p.modal = modalVerdict

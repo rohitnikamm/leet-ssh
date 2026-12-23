@@ -160,6 +160,11 @@ func (m *Model) progress() *leetcode.Progress {
 func (h *homeView) solvedBox(m *Model, w int) string {
 	st := m.st
 	if !m.o.Backend.SignedIn() {
+		if src := m.o.Backend.SignInSource(); src != "" {
+			return st.Section.Render("Not signed in") + "\n" +
+				st.Text.Width(w-4).Render("Browse freely. To run, submit and see your progress, sign in to leetcode.com in "+src+"; leet picks it up from there.") + "\n" +
+				st.Muted.Width(w-4).Render("First time: run leet signin in a terminal.")
+		}
 		return st.Section.Render("Not signed in") + "\n" +
 			st.Text.Width(w-4).Render("Browse freely. To run, submit and see your progress, add your LeetCode cookies to") + "\n" +
 			st.Accent.Render("~/.config/leet/config.toml") + "\n" +

@@ -6,11 +6,11 @@
   ╭───────────────────────────────────╮  ╭───────────────────────────────────╮
   │ Not signed in                     │  │ Lists                             │
   │ Browse freely. To run, submit and │  │ NeetCode 150  ━━━━━━━━━   6 / 150 │
-  │ see your progress, add your       │  │ Blind 75      ━━━━━━━━━   6 / 75  │
-  │ LeetCode cookies to               │  │ 151 problems on LeetCode          │
-  │ ~/.config/leet/config.toml        │  │                                   │
-  │ The steps are at the top of that  │  │                                   │
-  │ file.                             │  │                                   │
+  │ see your progress, sign in to     │  │ Blind 75      ━━━━━━━━━   6 / 75  │
+  │ leetcode.com in Chrome; leet      │  │ 151 problems on LeetCode          │
+  │ picks it up from there.           │  │                                   │
+  │ First time: run leet signin in a  │  │                                   │
+  │ terminal.                         │  │                                   │
   ╰───────────────────────────────────╯  ╰───────────────────────────────────╯
 
   Recently solved

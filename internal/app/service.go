@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rohitnikamm/leet/internal/browser"
 	"github.com/rohitnikamm/leet/internal/cache"
 	"github.com/rohitnikamm/leet/internal/config"
 	"github.com/rohitnikamm/leet/internal/leetcode"
@@ -48,6 +49,12 @@ type Backend interface {
 	ReadSolution(slug, lang string) (string, error)
 	Editor(sessionEnv []string) string
 	DisplayPath(path string) string
+
+	// SignInSource is the browser the cookies come from ("Chrome"), or ""
+	// when they are pasted by hand.
+	SignInSource() string
+	// SignInStatus is the latest automatic sign-in refresh.
+	SignInStatus() SignInEvent
 }
 
 // Service is the real Backend.
@@ -58,9 +65,18 @@ type Service struct {
 
 	// NewClient builds a LeetCode client from the cookies; tests point it elsewhere.
 	NewClient func(cfg config.Config) *leetcode.Client
+	// Cookies reads the sign-in from the browser; tests fake it.
+	Cookies CookieReader
+	Now     func() time.Time
 
 	mu       sync.Mutex
 	problems []leetcode.Problem
+	event    SignInEvent
+
+	refreshMu sync.Mutex // one browser read at a time
+	lastRead  time.Time
+	lastFP    string
+	lastErr   error
 }
 
 // NewService opens the cache and state under p.
@@ -79,6 +95,8 @@ func NewService(p config.Paths) (*Service, error) {
 		NewClient: func(cfg config.Config) *leetcode.Client {
 			return leetcode.New(cfg.LeetcodeSession, cfg.CSRFToken)
 		},
+		Cookies: browser.New(p.Home),
+		Now:     time.Now,
 	}, nil
 }
 
@@ -168,7 +186,18 @@ func (s *Service) Question(ctx context.Context, slug string, force bool) (*leetc
 }
 
 // Profile returns the signed-in user's progress (cached for 15 minutes).
+// With a browser as cookie source it first reads the browser if there are no
+// cookies yet or the stored session has expired.
 func (s *Service) Profile(ctx context.Context, force bool) (*Profile, error) {
+	cfg := s.Config()
+	if cfg.AutoSignIn() && (!cfg.SignedIn() || s.sessionExpired()) {
+		if _, err := s.refresh(ctx, cfg); err != nil && !cfg.SignedIn() {
+			if quietSignedOut(err) {
+				return &Profile{}, nil
+			}
+			return &Profile{}, s.signInError(cfg, err)
+		}
+	}
 	if !s.SignedIn() {
 		return &Profile{}, nil
 	}
@@ -178,22 +207,28 @@ func (s *Service) Profile(ctx context.Context, force bool) (*Profile, error) {
 	if found && fresh && !force {
 		return &p, nil
 	}
-	c := s.client()
-	me, err := c.Me(ctx)
+	var me leetcode.UserStatus
+	var client *leetcode.Client
+	err := s.withAuth(ctx, func(c *leetcode.Client) error {
+		var err error
+		me, err = c.Me(ctx)
+		if err == nil && (!me.IsSignedIn || me.Username == "") {
+			err = leetcode.ErrRejected
+		}
+		client = c
+		return err
+	})
 	if err != nil {
-		if found {
+		if found && !authFailed(err) {
 			return &p, nil
 		}
 		return nil, err
 	}
-	if !me.IsSignedIn || me.Username == "" {
-		return nil, leetcode.ErrRejected
-	}
 	p = Profile{SignedIn: true, Username: me.Username, Premium: me.IsPremium != nil && *me.IsPremium}
-	if prog, err := c.Progress(ctx, me.Username); err == nil {
+	if prog, err := client.Progress(ctx, me.Username); err == nil {
 		p.Progress = prog
 	}
-	_ = s.Cache.Put(key, p)
+	_ = s.Cache.Put(s.cacheKey("profile"), p)
 	return &p, nil
 }
 
@@ -238,12 +273,23 @@ func (s *Service) CompanyProblems(ctx context.Context, company, period string, f
 
 // Run runs code on the sample (or custom) input.
 func (s *Service) Run(ctx context.Context, q *leetcode.Question, lang, code, input string) (leetcode.Verdict, error) {
-	return s.client().Run(ctx, q, lang, code, input)
+	var v leetcode.Verdict
+	err := s.withAuth(ctx, func(c *leetcode.Client) error {
+		var err error
+		v, err = c.Run(ctx, q, lang, code, input)
+		return err
+	})
+	return v, err
 }
 
 // Submit sends code to the judge.
 func (s *Service) Submit(ctx context.Context, q *leetcode.Question, lang, code string) (leetcode.Verdict, error) {
-	v, err := s.client().Submit(ctx, q, lang, code)
+	var v leetcode.Verdict
+	err := s.withAuth(ctx, func(c *leetcode.Client) error {
+		var err error
+		v, err = c.Submit(ctx, q, lang, code)
+		return err
+	})
 	if err == nil && v.Accepted {
 		s.markSolved(q.Slug)
 	}

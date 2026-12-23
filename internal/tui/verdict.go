@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 )
 
@@ -205,8 +206,14 @@ func (v *verdictView) content(inner int) (string, bool) {
 			title = "Not signed in"
 		}
 		body := v.heading(false, title) + "\n\n" + st.Text.Render(ansi.Wordwrap(v.err.Error(), inner, " "))
-		if errors.Is(v.err, leetcode.ErrSignedOut) {
-			body += "\n\n" + st.Muted.Render("Copy the LEETCODE_SESSION and csrftoken cookies from your browser into that file; the steps are at the top of it.")
+		var se *app.SignInError
+		switch {
+		case errors.As(v.err, &se):
+			if se.Hint != "" {
+				body += "\n\n" + st.Muted.Render(ansi.Wordwrap(se.Hint, inner, " "))
+			}
+		case errors.Is(v.err, leetcode.ErrSignedOut):
+			body += "\n\n" + st.Muted.Render(ansi.Wordwrap("Copy the LEETCODE_SESSION and csrftoken cookies from your browser into that file; the steps are at the top of it.", inner, " "))
 		}
 		return body, false
 	}

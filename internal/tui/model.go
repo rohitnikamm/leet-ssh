@@ -85,6 +85,8 @@ type Model struct {
 	flash    string
 	flashErr bool
 	flashID  int
+
+	seenSignIn time.Time // the last sign-in refresh this session has shown
 }
 
 // New builds the root model.
@@ -106,6 +108,7 @@ func New(o Options) *Model {
 	m.curated[1] = newCuratedView(m, lists.Blind75())
 	m.companies = newCompaniesView(m)
 	m.all = newAllView(m)
+	m.seenSignIn = o.Backend.SignInStatus().At
 	return m
 }
 
@@ -217,15 +220,40 @@ func titleFromSlug(slug string) string {
 
 // ---- update -----------------------------------------------------------------
 
+// noticeSignIn shows "Refreshed sign-in from Chrome" once per refresh, and
+// reloads the profile (so the header shows who is signed in) if asked.
+func (m *Model) noticeSignIn(reload bool) tea.Cmd {
+	ev := m.o.Backend.SignInStatus()
+	if ev.Message == "" || !ev.At.After(m.seenSignIn) {
+		return nil
+	}
+	m.seenSignIn = ev.At
+	cmds := []tea.Cmd{m.setFlash(ev.Message, false)}
+	if reload {
+		cmds = append(cmds, m.loadProfile(true))
+	}
+	return tea.Batch(cmds...)
+}
+
 // Update handles a message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	mod, cmd := m.update(msg)
+	if _, ok := msg.(verdictMsg); ok {
+		if c := m.noticeSignIn(true); c != nil {
+			cmd = tea.Batch(cmd, c)
+		}
+	}
+	return mod, cmd
+}
+
+func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 		m.resize()
 		return m, nil
 	case chanMsg:
-		_, cmd := m.Update(msg.msg)
+		_, cmd := m.update(msg.msg)
 		return m, tea.Batch(cmd, waitFor(msg.ch))
 	case loadProgressMsg:
 		m.loadDone, m.loadTotal = msg.done, msg.total
@@ -241,10 +269,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case profileMsg:
 		m.profileLoading = false
 		m.profile, m.profileErr = msg.p, msg.err
-		if msg.err != nil && errors.Is(msg.err, leetcode.ErrRejected) {
+		var se *app.SignInError
+		switch {
+		case errors.As(msg.err, &se):
+			return m, m.setFlash(se.Message, true)
+		case msg.err != nil && errors.Is(msg.err, leetcode.ErrRejected):
 			return m, m.setFlash("LeetCode did not accept your cookies; copy them again into ~/.config/leet/config.toml", true)
 		}
-		return m, nil
+		return m, m.noticeSignIn(false)
 	case flashTimeoutMsg:
 		if msg.id == m.flashID {
 			m.flash = ""

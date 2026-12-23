@@ -23,6 +23,7 @@ type Paths struct {
 	ConfigFile   string // ~/.config/leet/config.toml
 	CacheDir     string // ~/.config/leet/cache
 	StateFile    string // ~/.config/leet/state.json (per-problem language, custom input)
+	SignInFile   string // ~/.config/leet/signin.json (where the cookies came from, when they expire; no values)
 	HostKey      string // ~/.config/leet/host_ed25519
 	AuthKeys     string // ~/.config/leet/authorized_keys
 	GitHubKeys   string // ~/.config/leet/github_keys (cached copy of github.com/<user>.keys)
@@ -39,6 +40,7 @@ func PathsFor(home string) Paths {
 		ConfigFile:   filepath.Join(cfg, "config.toml"),
 		CacheDir:     filepath.Join(cfg, "cache"),
 		StateFile:    filepath.Join(cfg, "state.json"),
+		SignInFile:   filepath.Join(cfg, "signin.json"),
 		HostKey:      filepath.Join(cfg, "host_ed25519"),
 		AuthKeys:     filepath.Join(cfg, "authorized_keys"),
 		GitHubKeys:   filepath.Join(cfg, "github_keys"),
@@ -67,7 +69,23 @@ type Config struct {
 	Editor          string `toml:"editor"`
 	DefaultLanguage string `toml:"default_language"`
 	GitHubKeysUser  string `toml:"github_keys_user"`
+
+	// CookieSource is where the cookies come from: "chrome" (the default;
+	// also brave, edge, arc, chromium) reads them from the browser and
+	// refreshes them when LeetCode stops accepting them; "manual" uses the
+	// pasted values as they are.
+	CookieSource  string `toml:"cookie_source"`
+	ChromeProfile string `toml:"chrome_profile"` // force a browser profile ("Default", "Profile 1"); empty picks
 }
+
+// Manual is the cookie_source value for hand-pasted cookies.
+const Manual = "manual"
+
+// DefaultCookieSource is used when cookie_source is not set.
+const DefaultCookieSource = "chrome"
+
+// AutoSignIn reports whether leet reads the cookies from a browser.
+func (c Config) AutoSignIn() bool { return c.CookieSource != Manual }
 
 // SignedIn reports whether both LeetCode cookies are filled in.
 func (c Config) SignedIn() bool {
@@ -83,14 +101,37 @@ func (c *Config) applyDefaults() {
 	}
 	c.LeetcodeSession = strings.TrimSpace(c.LeetcodeSession)
 	c.CSRFToken = strings.TrimSpace(c.CSRFToken)
+	c.CookieSource = strings.ToLower(strings.TrimSpace(c.CookieSource))
+	if c.CookieSource == "" {
+		c.CookieSource = DefaultCookieSource
+	}
+	c.ChromeProfile = strings.TrimSpace(c.ChromeProfile)
 }
 
 // Template is written to config.toml the first time leet runs.
 const Template = `# leet configuration
 #
-# LeetCode sign-in: leet talks to LeetCode as you, using two cookies from your
-# browser. Paste their values between the quotes below. Never share this file.
+# LeetCode sign-in. leet talks to LeetCode as you, with two cookies
+# (LEETCODE_SESSION and csrftoken). By default it reads them from Chrome:
+# sign in to https://leetcode.com in Chrome, then run this once in a terminal:
 #
+#   leet signin
+#
+# macOS asks once for access to "Chrome Safe Storage" in your Keychain;
+# choose Always Allow. leet writes the cookies below and reads Chrome again by
+# itself when LeetCode stops accepting them (they last about two weeks).
+#
+# Other Chromium browsers work the same way: brave, edge, arc, chromium.
+cookie_source = "chrome"
+
+# Chrome profile to read ("Default", "Profile 1", ...). Empty picks the profile
+# signed in to leetcode.com whose sign-in lasts longest.
+chrome_profile = ""
+
+# The cookies. leet fills these in; never share this file.
+#
+# To paste them by hand instead, set cookie_source = "manual" (leet then never
+# changes them) and copy the two values from your browser:
 #   1. Open https://leetcode.com in Chrome or Safari and sign in.
 #   2. Open the developer tools:
 #        Chrome: View > Developer > Developer Tools (Cmd+Option+I),
@@ -101,10 +142,8 @@ const Template = `# leet configuration
 #   3. Find the row named LEETCODE_SESSION, double-click its Value, copy it,
 #      and paste it into leetcode_session below.
 #   4. Do the same for the row named csrftoken, into csrftoken below.
-#
-# The cookies last a few weeks. When Run/Submit says you are signed out,
-# copy them again. leet reads this file again for every new SSH session,
-# so there is no need to restart it.
+# leet reads this file again for every new SSH session, so there is no need
+# to restart it.
 leetcode_session = ""
 csrftoken = ""
 
@@ -148,4 +187,83 @@ func Parse(data []byte) (Config, error) {
 	}
 	c.applyDefaults()
 	return c, nil
+}
+
+// SetCookies writes new cookie values into config.toml, keeping everything
+// else in the file (comments included), and leaves it mode 0600.
+func SetCookies(p Paths, session, csrf string) error {
+	if _, err := Load(p); err != nil {
+		return err
+	}
+	data, err := os.ReadFile(p.ConfigFile)
+	if err != nil {
+		return err
+	}
+	lines := strings.Split(string(data), "\n")
+	set := map[string]string{"leetcode_session": session, "csrftoken": csrf}
+	done := map[string]bool{}
+	for i, l := range lines {
+		k, _, ok := strings.Cut(strings.TrimSpace(l), "=")
+		k = strings.TrimSpace(k)
+		if v, want := set[k]; ok && want && !done[k] {
+			lines[i] = k + " = " + tomlString(v)
+			done[k] = true
+		}
+	}
+	var extra []string
+	for _, k := range []string{"leetcode_session", "csrftoken"} {
+		if !done[k] {
+			extra = append(extra, k+" = "+tomlString(set[k]))
+		}
+	}
+	out := strings.Join(lines, "\n")
+	if len(extra) > 0 {
+		// Top-level keys must come before any [table]; leet's file has none,
+		// so the end is fine unless someone added one.
+		if strings.Contains(out, "\n[") {
+			out = strings.Join(extra, "\n") + "\n" + out
+		} else {
+			out = strings.TrimRight(out, "\n") + "\n" + strings.Join(extra, "\n") + "\n"
+		}
+	}
+	if _, err := Parse([]byte(out)); err != nil {
+		// Not err itself: a TOML error quotes the line, which may hold a cookie.
+		return errors.New("config.toml would not parse with the new cookies in it; left it as it was")
+	}
+	tmp, err := os.CreateTemp(p.ConfigDir, ".config-*.toml")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	if err := tmp.Chmod(0o600); err != nil {
+		tmp.Close()
+		return err
+	}
+	if _, err := tmp.WriteString(out); err != nil {
+		tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), p.ConfigFile)
+}
+
+// tomlString quotes s as a TOML basic string.
+func tomlString(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r < 0x20 || r == 0x7f:
+			fmt.Fprintf(&b, "\\u%04X", r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }

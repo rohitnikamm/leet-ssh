@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -36,6 +37,11 @@ type fakeBackend struct {
 	langs    map[string]string
 	inputs   map[string]string
 	company  []leetcode.Problem
+
+	source    string // SignInSource: "Chrome", or "" for hand-pasted cookies
+	refreshOn bool   // Run reports a sign-in refresh
+	mu        sync.Mutex
+	event     app.SignInEvent
 }
 
 func loadQuestion(t *testing.T, slug string) *leetcode.Question {
@@ -78,6 +84,7 @@ func newFake(t *testing.T, signedIn bool) *fakeBackend {
 		sub:      loadVerdict(t, "submit_accepted.json", leetcode.KindSubmit, "", 0),
 		langs:    map[string]string{},
 		inputs:   map[string]string{},
+		source:   "Chrome",
 	}
 }
 
@@ -101,13 +108,36 @@ func (f *fakeBackend) Companies(context.Context, bool) ([]leetcode.Company, erro
 func (f *fakeBackend) CompanyProblems(context.Context, string, string, bool) ([]leetcode.Problem, error) {
 	return f.company, nil
 }
+func (f *fakeBackend) signInErr() error {
+	if f.source == "" {
+		return leetcode.ErrSignedOut
+	}
+	return &app.SignInError{Message: "Sign in to leetcode.com in " + f.source + ", then press r again.", Hint: app.ManualHint}
+}
 func (f *fakeBackend) Run(context.Context, *leetcode.Question, string, string, string) (leetcode.Verdict, error) {
 	time.Sleep(30 * time.Millisecond)
+	if !f.signedIn {
+		return leetcode.Verdict{}, f.signInErr()
+	}
+	if f.refreshOn {
+		f.mu.Lock()
+		f.event = app.SignInEvent{At: now.Add(time.Second), Message: "Refreshed sign-in from Chrome"}
+		f.mu.Unlock()
+	}
 	return f.run, nil
 }
 func (f *fakeBackend) Submit(context.Context, *leetcode.Question, string, string) (leetcode.Verdict, error) {
 	time.Sleep(30 * time.Millisecond)
+	if !f.signedIn {
+		return leetcode.Verdict{}, f.signInErr()
+	}
 	return f.sub, nil
+}
+func (f *fakeBackend) SignInSource() string { return f.source }
+func (f *fakeBackend) SignInStatus() app.SignInEvent {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.event
 }
 func (f *fakeBackend) Lang(slug string) string {
 	if l := f.langs[slug]; l != "" {
@@ -258,10 +288,16 @@ func goldenScreens(t *testing.T, name string, mk func(t *testing.T) *Model, step
 
 func signedIn(t *testing.T) *Model  { return newTestModel(newFake(t, true)) }
 func signedOut(t *testing.T) *Model { return newTestModel(newFake(t, false)) }
+func signedOutManual(t *testing.T) *Model {
+	f := newFake(t, false)
+	f.source = ""
+	return newTestModel(f)
+}
 
 func TestHome(t *testing.T) {
 	goldenScreens(t, "signed_in", signedIn, step{wait: "Recently solved"})
 	goldenScreens(t, "signed_out", signedOut, step{wait: "Not signed in"})
+	goldenScreens(t, "signed_out_manual", signedOutManual, step{wait: "Not signed in"})
 }
 
 func TestNeetCodeTwoPointers(t *testing.T) {
@@ -291,7 +327,25 @@ func TestRunWrongAnswer(t *testing.T) {
 }
 
 func TestRunSignedOut(t *testing.T) {
-	goldenScreens(t, "run_signed_out", signedOut, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "r", wait: "Sign in"})
+	// Chrome as cookie source: the backend tried Chrome and found no sign-in.
+	goldenScreens(t, "run_signed_out", signedOut,
+		step{keys: "2j\rjj\r", wait: "triplets"},
+		step{keys: "e", wait: "Saved"},
+		step{keys: "r", wait: "press r again"})
+	// Hand-pasted cookies: the card shows before anything is sent.
+	goldenScreens(t, "run_signed_out_manual", signedOutManual, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "r", wait: "Sign in"})
+}
+
+func TestSignInRefreshNotice(t *testing.T) {
+	f := newFake(t, true)
+	f.refreshOn = true
+	out := ansi.Strip(screen(t, newTestModel(f), 100, 30,
+		step{keys: "2j\rjj\r", wait: "triplets"},
+		step{keys: "e", wait: "Saved"},
+		step{keys: "r", wait: "Refreshed sign-in from Chrome"}))
+	if !strings.Contains(out, "Refreshed sign-in from Chrome") {
+		t.Errorf("no refresh notice in the status line:\n%s", out)
+	}
 }
 
 func TestSubmitWrongAnswerCard(t *testing.T) {

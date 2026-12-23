@@ -19,8 +19,11 @@ progress match leetcode.com.
 - Runs on his Mac as a launchd LaunchAgent, port 23234. `~/.ssh/config` gets `Host leet` → 127.0.0.1:23234.
   Remote use (phone/iPad) needs Tailscale or similar; not installed yet.
 - Auth: SSH public key only; allowed keys = his keys (`~/.ssh/id_ed25519.pub`, plus github.com/rohitnikamm.keys).
-- LeetCode login: he pastes his `LEETCODE_SESSION` and `csrftoken` cookie values into
-  `~/.config/leet/config.toml` himself. Claude never handles the cookie.
+- LeetCode login: `leet signin` reads the `LEETCODE_SESSION` and `csrftoken` cookies from Chrome's cookie
+  store (decrypted with the "Chrome Safe Storage" Keychain password; macOS asks once) into
+  `~/.config/leet/config.toml`, and the server reads Chrome again when LeetCode stops accepting them
+  (at most once a minute). Hand-pasting stays as a fallback (`cookie_source = "manual"`). Claude never
+  handles the cookie; the values are never logged or printed. Added 2026-12-23 at Rohit's request.
 - Problem text, lists, company tags: fetched from LeetCode at runtime and cached locally (never committed).
   NeetCode 150 / Blind 75 are lists of problem slugs grouped by pattern, kept in the repo.
 - Editing: `e` opens the solution file in his terminal editor ($EDITOR, default vim) through the SSH PTY.

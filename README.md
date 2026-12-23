@@ -58,41 +58,63 @@ Other commands:
 |--------------|-----------------------------------------------------------|
 | `leet`       | run the TUI right here, no SSH (handy for a quick look)   |
 | `leet serve` | run the SSH server in the foreground (what launchd runs)  |
+| `leet signin`| read your LeetCode sign-in from Chrome (see below)        |
 
 After rebuilding, restart the agent: `launchctl kickstart -k gui/$(id -u)/com.rohit.leet`.
 
-## Sign in to LeetCode (once every few weeks)
+## Sign in
 
-Browsing works without signing in. Run, Submit, your progress, and company lists need two cookies from
-your browser. They go in `~/.config/leet/config.toml`, which leet created with empty values on first run
-(mode 0600, so only you can read it). leet reads the file again for each new session, so there is no
-restart.
+Browsing works without signing in. Run, Submit, your progress, and company lists need your LeetCode
+sign-in, which leet reads from Chrome. Sign in to <https://leetcode.com> in Chrome, then once:
 
-**Chrome**
+```sh
+leet signin
+```
 
-1. Open <https://leetcode.com> and sign in.
-2. View › Developer › Developer Tools (⌥⌘I).
-3. Open the **Application** tab, then in the sidebar **Storage › Cookies › https://leetcode.com**.
-4. Find the row `LEETCODE_SESSION`. Double-click its **Value**, copy it, and paste it between the quotes
-   of `leetcode_session = ""`.
-5. Same for the row `csrftoken`, into `csrftoken = ""`.
+```
+Signed in as rohit from Chrome (Default profile), session cookie expires Jan 6, 2027.
+```
 
-**Safari**
+- **The one Keychain prompt.** Chrome encrypts its cookies with a password kept in your login Keychain
+  ("Chrome Safe Storage"). The first `leet signin` makes macOS ask whether `security` may read it: type
+  your Mac password and choose **Always Allow**. After that leet reads it silently, from the terminal and
+  from the SSH server alike. (Always Allow lets the `/usr/bin/security` tool read that one item without
+  asking; choose **Allow** instead if you would rather be asked each time leet reads Chrome.)
+- **What it does.** leet copies Chrome's cookie file, takes the `LEETCODE_SESSION` and `csrftoken` cookies
+  for leetcode.com, checks them with LeetCode, and writes them into `~/.config/leet/config.toml`
+  (mode 0600). It never prints or logs the values. When to expect a refresh (the session cookie's expiry
+  date, the profile it came from) goes in `~/.config/leet/signin.json`, without the values.
+- **Profiles.** leet looks at every Chrome profile (`Default`, `Profile 1`, …) and uses the one signed in
+  to leetcode.com whose session lasts longest. To pick one: `leet signin --profile "Profile 1"`, or
+  `chrome_profile = "Profile 1"` in config.toml.
+- **Auto refresh.** The session cookie lasts about two weeks. When the cookies are missing, have passed
+  their expiry date, or LeetCode refuses them (signed out, 401/403, CSRF failure), leet reads Chrome
+  again by itself, retries the request once, and says *Refreshed sign-in from Chrome* in the status line.
+  It reads Chrome at most once a minute, unless Chrome's cookie file changed in between.
+- **Signed out of Chrome too?** Run and Submit show *Not signed in: Sign in to leetcode.com in Chrome,
+  then press r again.* Do that and press `r`; no restart needed.
+- **If the SSH server cannot reach the Keychain** (the card says macOS could not show its prompt), run
+  `leet signin` once in a terminal and choose Always Allow.
+- **Brave, Edge, Arc or Chromium** keep cookies the same way: set `cookie_source = "brave"` (or `edge`,
+  `arc`, `chromium`) in config.toml. Only Chrome has been tried.
 
-1. Safari › Settings › Advanced: tick **Show features for web developers**.
-2. Open <https://leetcode.com> and sign in.
-3. Develop › Show Web Inspector (⌥⌘I), then the **Storage** tab › **Cookies** › leetcode.com.
-4. Copy the values of `LEETCODE_SESSION` and `csrftoken` into the file as above.
+**Pasting the cookies by hand (fallback).** Set `cookie_source = "manual"` in config.toml; leet then uses
+the values in the file as they are and never reads a browser. To copy them:
 
-The file then looks like this (values shortened):
+1. Chrome: open <https://leetcode.com>, sign in, View › Developer › Developer Tools (⌥⌘I), the
+   **Application** tab, **Storage › Cookies › https://leetcode.com**. Safari: Settings › Advanced › tick
+   **Show features for web developers**, then Develop › Show Web Inspector (⌥⌘I), **Storage** › **Cookies**.
+2. Copy the value of `LEETCODE_SESSION` between the quotes of `leetcode_session = ""`, and `csrftoken`
+   into `csrftoken = ""`.
 
 ```toml
+cookie_source = "manual"
 leetcode_session = "eyJ0eXAiOiJKV1Qi…"
 csrftoken = "Xc3…"
 ```
 
-When leet says your cookies were refused, or Run says you are signed out, they have expired: copy them
-again. Treat the file like a password; never commit or share it.
+leet reads config.toml again for each new session, so there is no restart. Treat the file like a
+password; never commit or share it.
 
 ## Using it
 
@@ -136,6 +158,7 @@ Time Limit Exceeded with the last input. Run results show each sample case.
 | path                              | what                                                    |
 |-----------------------------------|---------------------------------------------------------|
 | `~/.config/leet/config.toml`      | cookies, port, editor, default language (yours to edit) |
+| `~/.config/leet/signin.json`      | where the cookies came from and when they expire        |
 | `~/.config/leet/host_ed25519`     | the server's SSH host key (made on first start)         |
 | `~/.config/leet/authorized_keys`  | extra public keys allowed in (optional)                 |
 | `~/.config/leet/github_keys`      | cached copy of github.com/rohitnikamm.keys              |
@@ -162,8 +185,13 @@ checks every slug against LeetCode.
   `~/.config/leet/host_ed25519`). Remove the old entry: `ssh-keygen -R "[127.0.0.1]:23234"`.
 - **"Requires an active PTY".** Something ran ssh without a terminal; use `ssh leet` (the config block
   sets `RequestTTY yes`) or `ssh -t`.
-- **Run/Submit: "LeetCode refused the request" / "did not accept your cookies".** Copy the two cookies
-  again (they expire, and signing out of leetcode.com ends them).
+- **Run/Submit: "Not signed in".** Sign in to leetcode.com in Chrome and press `r` again, or run
+  `leet signin` in a terminal to see what is wrong (Chrome profile, Keychain, cookie file).
+- **"The macOS Keychain did not let leet read Chrome's cookies".** Run `leet signin` in a terminal and
+  choose Always Allow. If you once chose Deny: Keychain Access › login › "Chrome Safe Storage" › Access
+  Control, and add `/usr/bin/security` (or remove it from the denied list).
+- **"LeetCode refused the request" / "did not accept your cookies"** with `cookie_source = "manual"`: copy
+  the two cookies again (they expire, and signing out of leetcode.com ends them).
 - **Statements look stale.** Press `R` on the problem, or delete `~/.config/leet/cache`.
 - **No colours, or odd colours.** leet assumes at least 256 colours. Make sure `TERM` is something like
   `xterm-256color`.

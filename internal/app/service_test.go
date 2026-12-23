@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -144,7 +145,7 @@ func TestSignedOutRunAndProfile(t *testing.T) {
 		t.Fatal("fresh config should be signed out")
 	}
 	q, _ := s.Question(context.Background(), "3sum", false)
-	if _, err := s.Run(context.Background(), q, "python3", "x", "y"); err != leetcode.ErrSignedOut {
+	if _, err := s.Run(context.Background(), q, "python3", "x", "y"); !errors.Is(err, leetcode.ErrSignedOut) {
 		t.Errorf("Run: %v", err)
 	}
 	p, err := s.Profile(context.Background(), false)

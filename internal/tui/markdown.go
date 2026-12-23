@@ -25,7 +25,7 @@ func ProblemMarkdown(q *leetcode.Question) string {
 	if strings.TrimSpace(q.Content) == "" {
 		if q.PaidOnly {
 			return "**This is a Premium problem.** LeetCode only shows its statement to Premium accounts.\n\n" +
-				"Sign in with a Premium account (cookies in `~/.config/leet/config.toml`), or read it on " +
+				"Sign in with a Premium account (`leet signin`), or read it on " +
 				"[NeetCode](https://neetcode.io/problems) where many have free versions.\n"
 		}
 		return "_LeetCode sent no statement for this problem._\n"

@@ -16,10 +16,10 @@
 │   nums[1] + nums[2] │                                                                          │                     │
 │   nums[0] + nums[3] │  ✗  Not signed in                                                        │                     │
 │   The distinct tripl│                                                                          │                     │
-│   Notice that the or│  Sign in: add your cookies to ~/.config/leet/config.toml                 │                     │
+│   Notice that the or│  Sign in to leetcode.com in Chrome, then press r again.                  │                     │
 │                     │                                                                          │                     │
-│ Example 2:          │  Copy the LEETCODE_SESSION and csrftoken cookies from your browser into  │                     │
-│                     │  that file; the steps are at the top of it.                              │                     │
+│ Example 2:          │  Or paste the cookies by hand: set cookie_source = "manual" in           │                     │
+│                     │  ~/.config/leet/config.toml; the steps are in that file.                 │                     │
 │   Input: nums = [0,1│                                                                          │                     │
 │   Output: []        │  enter close · e edit · r run · s submit                                 │                     │
 │   Explanation: The o│                                                                          │                     │
@@ -36,5 +36,5 @@
 │ • -10^5 <= nums[i] <= 10^5                                                                                           │
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                                                           0%
+ Python 3 · ~/leet/solutions/3sum.py · run: examples                                                                 0%
  e edit · r run · s submit · l lang · i input · o link · ? help · q back
