@@ -64,6 +64,8 @@ type Backend interface {
 	ThemeSetting() (theme, background string)
 	// SetTheme saves them to config.toml.
 	SetTheme(theme, background string) error
+	// Effects is config.toml's snow, animations and advent settings.
+	Effects() (snow, animations, advent string)
 
 	// SignInSource is the browser the cookies come from ("Chrome"), or ""
 	// when they are pasted by hand.
@@ -363,6 +365,12 @@ func (s *Service) OpenFile(path string) error {
 func (s *Service) ThemeSetting() (string, string) {
 	c := s.Config()
 	return c.Theme, c.Background
+}
+
+// Effects reads snow, animations and advent from config.toml.
+func (s *Service) Effects() (string, string, string) {
+	c := s.Config()
+	return c.Snow, c.Animations, c.Advent
 }
 
 // SetTheme writes theme and background to config.toml.

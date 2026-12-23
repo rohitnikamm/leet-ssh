@@ -86,6 +86,13 @@ type Config struct {
 	// Background: "auto" (the terminal's own, unless the theme is light on a
 	// dark terminal or the other way round), "terminal", or "theme".
 	Background string `toml:"background"`
+
+	// Snow: "auto" (December 1 to January 6), "on" or "off".
+	Snow string `toml:"snow"`
+	// Animations: "on" or "off" (off shows every animation's last frame).
+	Animations string `toml:"animations"`
+	// Advent: "auto" (the December tree on Home) or "off".
+	Advent string `toml:"advent"`
 }
 
 // Manual is the cookie_source value for hand-pasted cookies.
@@ -174,6 +181,13 @@ theme = "leet"
 # background: "auto", "terminal" (your terminal's own, see-through like a
 # transparent nvim) or "theme" (paint the theme's base colour).
 background = "auto"
+
+# Seasonal touches. snow: "auto" (December 1 to January 6), "on", "off"; *
+# toggles it for a session. animations: "on" or "off". advent: "auto" (the
+# December tree on Home) or "off".
+snow = "auto"
+animations = "on"
+advent = "auto"
 
 # How diagrams in problem statements are drawn. "auto" asks the terminal:
 # Ghostty and kitty get the kitty graphics protocol, iTerm2 and WezTerm inline

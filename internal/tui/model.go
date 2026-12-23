@@ -50,6 +50,8 @@ type Options struct {
 
 	// Theme overrides config.toml's theme for this session (leet --theme).
 	Theme string
+	// Seed makes the snow (and other randomness) repeatable; 0 is random.
+	Seed int64
 }
 
 type tabID int
@@ -69,9 +71,15 @@ type Model struct {
 	o  Options
 	st Styles
 
-	background string       // config.toml's background setting
-	themes     *themePicker // the , screen, when open
-	ctx        context.Context
+	background string // config.toml's background setting
+	anim       bool   // animations on (config animations, not ReduceMotion)
+	snow       *snowState
+	lastMouseX int
+	mouseOn    bool     // mouse motion reporting asked of the terminal
+	lastFrame  []string // the last frame before snow
+
+	themes *themePicker // the , screen, when open
+	ctx    context.Context
 
 	w, h int
 	tab  tabID
@@ -123,6 +131,15 @@ func New(o Options) *Model {
 		o.Context = context.Background()
 	}
 	m := &Model{o: o, st: st, ctx: o.Context, bySlug: map[string]leetcode.Problem{}, w: 80, h: 24, background: bg}
+	snowSetting, animSetting, _ := o.Backend.Effects()
+	m.anim = animSetting != "off" && !o.ReduceMotion
+	seed := o.Seed
+	if seed == 0 {
+		seed = time.Now().UnixNano()
+	}
+	m.snow = newSnow(seed)
+	m.snow.on = snowWanted(snowSetting, o.Now(), animSetting == "off")
+	m.lastMouseX = -1
 	m.spin = spinner.New(spinner.WithSpinner(spinner.MiniDot), spinner.WithStyle(st.Accent))
 	m.help = newHelp(st)
 	m.curated[0] = newCuratedView(m, lists.NeetCode150())
@@ -148,10 +165,14 @@ type flashTimeoutMsg struct{ id int }
 
 // Init starts loading the problem list and the profile.
 func (m *Model) Init() tea.Cmd {
-	if m.o.NoFetch {
-		return nil
+	var cmds []tea.Cmd
+	if m.snow.on {
+		cmds = append(cmds, m.snowTickCmd(), m.syncMouse())
 	}
-	return tea.Batch(m.loadProblems(false), m.loadProfile(false), m.spin.Tick)
+	if m.o.NoFetch {
+		return tea.Batch(cmds...)
+	}
+	return tea.Batch(append(cmds, m.loadProblems(false), m.loadProfile(false), m.spin.Tick)...)
 }
 
 func (m *Model) loadProblems(force bool) tea.Cmd {
@@ -259,6 +280,9 @@ func (m *Model) noticeSignIn(reload bool) tea.Cmd {
 // Update handles a message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	mod, cmd := m.update(msg)
+	if c := m.syncMouse(); c != nil {
+		cmd = tea.Batch(cmd, c)
+	}
 	if _, ok := msg.(verdictMsg); ok {
 		if c := m.noticeSignIn(true); c != nil {
 			cmd = tea.Batch(cmd, c)
@@ -303,6 +327,14 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.flash = ""
 		}
 		return m, nil
+	case snowTickMsg:
+		if !m.snow.on {
+			return m, nil
+		}
+		m.snow.step()
+		return m, m.snowTickCmd()
+	case tea.MouseMsg:
+		return m, m.snowMouse(msg)
 	case spinner.TickMsg:
 		var cmd tea.Cmd
 		m.spin, cmd = m.spin.Update(msg)
@@ -419,6 +451,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		case ",":
 			m.openThemes()
 			return nil
+		case "*":
+			return m.toggleSnow()
 		}
 	}
 	if m.prob != nil {
@@ -572,6 +606,8 @@ func (m *Model) View() string {
 	if m.prob != nil && len(m.prob.imgs) > 0 && m.themes == nil {
 		imgSeq = m.imageOverlay(lines)
 	}
+	m.lastFrame = append(m.lastFrame[:0], lines...)
+	lines = m.drawSnow(lines)
 	lines = m.paintBackground(lines)
 	lines[len(lines)-1] += imgSeq
 	return strings.Join(lines, "\n")
@@ -689,3 +725,6 @@ func modTime(path string) time.Time {
 	}
 	return time.Time{}
 }
+
+// View0 is the last frame as it was before the snow went on.
+func (m *Model) View0() []string { return append([]string(nil), m.lastFrame...) }

@@ -154,6 +154,7 @@ Tabs: **1** Home · **2** NeetCode 150 · **3** Blind 75 · **4** Companies · *
 | `s`            | problem        | submit                                                     |
 | `l`            | problem        | pick the language (remembered per problem)                 |
 | `o`            | problem        | open the statement's images in Preview (a list if several); with none, show the leetcode.com link |
+| `*`            | anywhere       | snow on or off                                             |
 | `,`            | anywhere       | pick a colour theme (live preview; `enter` keeps it)       |
 | `?`            | anywhere       | all keys                                                   |
 | `q`            | anywhere       | back; quits from Home                                      |
@@ -181,6 +182,13 @@ like a transparent Neovim); `b` in the list or `background = "theme"` in config.
 theme's base colour instead, and on `auto` (the default) leet paints it only when a light theme meets
 a dark terminal or the other way round. `leet --theme NAME` tries one for a single local run.
 Terminals without 24-bit colour get the nearest of the 256 colours.
+
+**Snow.** From December 1 to January 6 a light snow drifts over the empty parts of the screen
+(never over text, inside a box, the statement or the editor) and settles on the tops of the boxes;
+run the mouse over it to sweep it off. `*` turns it off or on for the session, and `snow = "off"`
+(or `"on"`, all year) in config.toml decides for good; `animations = "off"` stops it too. While it
+snows leet asks the terminal for mouse movement, so to select text hold Option (iTerm2, Terminal,
+Ghostty, WezTerm) or Shift (most others) while you drag. It costs a few kilobytes a second over ssh.
 
 **Images.** Tree, graph and grid diagrams in a statement are drawn where they are in the text, as
 wide as the pane allows and at most about 60% of its height. How depends on the terminal, which leet

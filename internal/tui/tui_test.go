@@ -49,6 +49,8 @@ type fakeBackend struct {
 	opened     []string        // OpenFile calls
 	editor     string          // the editor command; "" is true(1)
 	theme, bg  string
+	snow       string // "" is off
+	advent     string
 	themeSaves int
 	source     string // SignInSource: "Chrome", or "" for hand-pasted cookies
 	refreshOn  bool   // Run reports a sign-in refresh
@@ -116,6 +118,12 @@ func (f *fakeBackend) OpenFile(p string) error { f.opened = append(f.opened, p);
 
 func (f *fakeBackend) TagFilter(list string) []string { return f.tags[list] }
 func (f *fakeBackend) ThemeSetting() (string, string) { return f.theme, f.bg }
+func (f *fakeBackend) Effects() (string, string, string) {
+	if f.snow == "" {
+		return "off", "on", "off" // goldens: no snow or tree unless a test asks
+	}
+	return f.snow, "on", f.advent
+}
 func (f *fakeBackend) SetTheme(t, bg string) error {
 	f.theme, f.bg = t, bg
 	f.themeSaves++
