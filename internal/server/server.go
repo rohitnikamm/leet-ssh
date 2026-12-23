@@ -271,12 +271,21 @@ func (s *Server) teaMiddleware(next ssh.Handler) ssh.Handler {
 			return
 		}
 		ctx, cancel := context.WithCancel(sess.Context())
-		go watchWindow(ctx, program, pty, winch, sess.EmulatedPty())
+		latest := func() ssh.Window {
+			p, _, _ := sess.Pty()
+			return p.Window
+		}
+		watched := make(chan struct{})
+		go func() {
+			watchWindow(ctx, program, pty, winch, latest, sess.EmulatedPty())
+			close(watched)
+		}()
 		if _, err := program.Run(); err != nil {
 			log.Error("app exit with error", "error", err)
 		}
 		program.Kill()
 		cancel()
+		<-watched // it touches the pty; it must stop before the session closes it
 		next(sess)
 	}
 }
@@ -288,22 +297,37 @@ type sizeSender interface {
 }
 
 // watchWindow sends the TUI the window size whenever it changes, until ctx ends.
-func watchWindow(ctx context.Context, p sizeSender, pty ssh.Pty, winch <-chan ssh.Window, emulated bool) {
+//
+// The ssh library has a goroutine of its own reading winch that resizes the
+// pty, so a window change may never reach this one, and that goroutine can
+// resize the pty to an older size after a newer one has been applied. So the
+// size comes from latest, the session's own record of the last window-change
+// request (kept in order before winch hears of it); winch and a ticker only
+// say when to look. A pty left at a stale size is put back to the latest.
+func watchWindow(ctx context.Context, p sizeSender, pty ssh.Pty, winch <-chan ssh.Window, latest func() ssh.Window, emulated bool) {
 	last := ssh.Window{}
-	send := func(w, h int) {
-		if w <= 0 || h <= 0 || (w == last.Width && h == last.Height) {
+	real := pty.Slave != nil && !emulated
+	check := func(fallback ssh.Window) {
+		w := latest()
+		if w.Width <= 0 || w.Height <= 0 {
+			w = fallback
+		}
+		if w.Width <= 0 || w.Height <= 0 {
 			return
 		}
-		last.Width, last.Height = w, h
-		p.Send(tea.WindowSizeMsg{Width: w, Height: h})
+		if real {
+			if cw, ch, err := term.GetSize(int(pty.Slave.Fd())); err != nil || cw != w.Width || ch != w.Height {
+				_ = pty.Resize(w.Width, w.Height)
+			}
+		}
+		if w.Width == last.Width && w.Height == last.Height {
+			return
+		}
+		last.Width, last.Height = w.Width, w.Height
+		p.Send(tea.WindowSizeMsg{Width: w.Width, Height: w.Height})
 	}
-	real := pty.Slave != nil && !emulated
-	var tick <-chan time.Time
-	if real {
-		t := time.NewTicker(250 * time.Millisecond)
-		defer t.Stop()
-		tick = t.C
-	}
+	t := time.NewTicker(250 * time.Millisecond)
+	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -314,14 +338,9 @@ func watchWindow(ctx context.Context, p sizeSender, pty ssh.Pty, winch <-chan ss
 				winch = nil
 				continue
 			}
-			if real {
-				_ = pty.Resize(w.Width, w.Height)
-			}
-			send(w.Width, w.Height)
-		case <-tick:
-			if w, h, err := term.GetSize(int(pty.Slave.Fd())); err == nil {
-				send(w, h)
-			}
+			check(w)
+		case <-t.C:
+			check(ssh.Window{})
 		}
 	}
 }
