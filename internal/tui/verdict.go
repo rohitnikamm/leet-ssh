@@ -67,6 +67,7 @@ type verdictView struct {
 	attempt  int // retries so far (backoff)
 
 	rate *ratingBox // "How hard was it for you?" after an Accepted submit
+	dist *distState // the runtime and memory charts after an Accepted submit
 }
 
 type verdictMsg struct {
@@ -103,7 +104,12 @@ func newVerdictView(m *Model, kind leetcode.Kind) *verdictView {
 	return v
 }
 
-func (v *verdictView) cardWidth() int { return max(min(v.w-6, 80), 40) }
+func (v *verdictView) cardWidth() int {
+	if v.dist != nil && v.state == rsAccepted && !v.judging {
+		return max(min(v.w-6, 86), 40) // room for two charts of 16 bars
+	}
+	return max(min(v.w-6, 80), 40)
+}
 
 func (v *verdictView) resize(w, h int) {
 	v.w, v.h = w, h
@@ -189,7 +195,17 @@ func (v *verdictView) update(msg tea.Msg) (tea.Cmd, bool) {
 			v.note = v.m.adventAccepted()
 		}
 		cmd := v.finish(&res, nil)
+		if res.Kind == leetcode.KindSubmit && res.Accepted && res.SubmissionID != "" {
+			v.dist = newDist(res.SubmissionID)
+			cmd = tea.Batch(cmd, fetchDist(v.m.o.Backend, res.SubmissionID))
+		}
 		return cmd, res.Kind == leetcode.KindSubmit && res.Accepted
+	case distMsg:
+		if v.dist != nil && msg.id == v.dist.id {
+			v.dist.loading = false
+			v.dist.stats, v.dist.err = msg.stats, msg.err
+		}
+		return nil, false
 	case tickInMsg:
 		if v.frame < tickFrames {
 			v.frame++
@@ -587,7 +603,12 @@ func (v *verdictView) body(w int) []string {
 		if v.note != "" {
 			add(st.Accent.Render(v.note))
 		}
-		if r.Kind == leetcode.KindSubmit {
+		if r.Kind == leetcode.KindSubmit && v.dist != nil {
+			// The charts (or their one-line form) go under the badge: see lower.
+			if l := v.listLine(); l != "" {
+				add("", l)
+			}
+		} else if r.Kind == leetcode.KindSubmit {
 			bar := func(b progress.Model, p *float64) string {
 				if !v.m.anim {
 					return b.ViewAs(pct(p))
@@ -748,15 +769,41 @@ func (v *verdictView) card(inner int) []string {
 	big := inner >= 56 && !v.split && v.m.o.Renderer.ColorProfile() != termenv.Ascii
 	if !big {
 		mark := st.r.NewStyle().Foreground(v.stateColor()).Render(stateMark[v.state] + " ")
-		return append([]string{mark + title, ""}, v.body(inner-2)...)
+		top := append([]string{mark + title, ""}, v.body(inner-2)...)
+		return append(top, v.lower(inner, len(top))...)
 	}
 	right := append([]string{title, ""}, v.body(inner-21)...)
 	var rows []string
 	for _, l := range right {
 		rows = append(rows, strings.Split(l, "\n")...)
 	}
-	return besideLines(v.badge(), rows, 3)
+	top := besideLines(v.badge(), rows, 3)
+	return append(top, v.lower(inner, len(top))...)
 }
+
+// lower is what goes under the badge after an Accepted submit: the
+// runtime and memory charts and the rating box, sized to the room left
+// in the card (above, top lines are used).
+func (v *verdictView) lower(inner, top int) []string {
+	if v.dist == nil || v.state != rsAccepted {
+		return nil
+	}
+	st := v.m.st
+	room := v.maxBody() - top - 1
+	var rate []string
+	if v.rate != nil {
+		rate = v.rate.view(v.m, inner)
+		if !v.rate.done && room-len(rate)-2 < 12 {
+			rate = v.rate.compactView(v.m, inner)
+		}
+		rate = append([]string{"", st.Faint.Render(strings.Repeat("┄", max(inner, 4))), ""}, rate...)
+	}
+	out := append([]string{""}, v.charts(inner, room-len(rate))...)
+	return append(out, rate...)
+}
+
+// maxBody is the most lines the card shows before it scrolls.
+func (v *verdictView) maxBody() int { return max(v.h-6-2, 3) }
 
 func (v *verdictView) view() string {
 	st := v.m.st
@@ -781,13 +828,14 @@ func (v *verdictView) view() string {
 			st.Key.Render("r") + st.KeyDesc.Render(" run") + st.Faint.Render(" · ") +
 			st.Key.Render("s") + st.KeyDesc.Render(" submit")
 	}
-	maxBody := max(v.h-6-2, 3)
+	maxBody := v.maxBody()
 	if n := strings.Count(body, "\n") + 1; n > maxBody {
 		v.vp.Width, v.vp.Height = inner, maxBody
 		v.vp.SetContent(body)
 		body = v.vp.View()
 		hint += st.Faint.Render(" · ") + st.Muted.Render(fmt.Sprintf("↑↓ scroll %3.0f%%", v.vp.ScrollPercent()*100))
 	}
+	hint = ansi.Truncate(hint, inner, "…")
 	border := st.T.Accent
 	if !v.judging {
 		border = dimmed(st.T, v.stateColor(), 0.55)

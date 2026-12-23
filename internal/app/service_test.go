@@ -42,6 +42,13 @@ func fakeLeetCode(t *testing.T, calls *atomic.Int32) *httptest.Server {
 			fmt.Fprintf(w, `{"data":{"problemsetQuestionList":{"total":250,"questions":[%s]}}}`, strings.Join(qs, ","))
 		case strings.Contains(req.Query, "question(titleSlug"):
 			_, _ = w.Write(q3sum)
+		case strings.Contains(req.Query, "runtimeDistribution"):
+			if req.Variables["submissionId"] != float64(1234) {
+				http.Error(w, "no such submission", 404)
+				return
+			}
+			b, _ := os.ReadFile("../leetcode/testdata/submission_details.json")
+			_, _ = w.Write(b)
 		default:
 			http.Error(w, "unexpected query", 500)
 		}

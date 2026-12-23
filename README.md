@@ -266,9 +266,14 @@ connection drops while the editor is open, leet hangs up on it.
 
 **Verdicts** show in a card with a pixel-art badge for each outcome:
 
-- **Accepted** (green check): testcases, runtime and memory with how many submissions they beat
-  (counting up as the card lands), and when you came from a list, "3/5 in Two Pointers · n next:
-  Trapping Rain Water" (`n` opens it).
+- **Accepted** (green check): testcases, and when you came from a list, "3/5 in Two Pointers · n
+  next: Trapping Rain Water" (`n` opens it). After a submit, two charts show LeetCode's real runtime
+  and memory distribution for your language: your bar in gold under "you ▼", the submissions you
+  beat in green, the faster ones grey, with "beats N%" on top. The long tails are folded into fewer
+  bars (the last one labelled with the real maximum, e.g. "2.5s"). `←` `→` inspect a bar ("24% ran
+  in 36–44 ms"), `tab` switches chart. Narrower cards use 10 bars, then stack the charts, then show
+  one line per metric with a small sparkline; if LeetCode doesn't send the distribution the card
+  says "chart unavailable" and keeps the plain numbers. Runs have no percentiles, so no charts.
 - **Wrong Answer** (red X): the failing input, your output and the expected one; `i` puts that
   input in the custom input so you can run it.
 - **Runtime / Compile Error** (purple bolt): the error and your code around the line it names.

@@ -227,6 +227,9 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 				return cmd, false
 			}
 		}
+		if v := p.verdict; v != nil && v.dist != nil && !v.judging && v.dist.key(msg) {
+			return nil, false
+		}
 		switch msg.String() {
 		case "enter", "esc", "q":
 			if p.verdict != nil && p.verdict.judging {

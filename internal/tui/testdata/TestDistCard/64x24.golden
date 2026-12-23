@@ -1,0 +1,24 @@
+ leet   NeetCode 150 › Two Pointers                  ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorti…  ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ G▏                                                        ▕  ▕
+▏ [▏  ✓ Accepted                                            ▕  ▕
+▏ j▏                                                        ▕  ▕
+▏  ▏  315 / 315 testcases passed · Python3                  ▕  ▕
+▏ N▏                                                        ▕  ▕
+▏ t▏  3/5 in Two Pointers · n next: Trapping Rain Water     ▕  ▕
+▏  ▏                                                        ▕  ▕
+▏ E▏  Runtime 70 ms · beats 2.36%     █▆▃▁▁▁▁▁▁▁            ▕  ▕
+▏  ▏  Memory  8.3 MB · beats 25.15%   ▂▄▇█▇▄▂▄▃▂            ▕  ▕
+▏  ▏                                                        ▕  ▕
+▏  ▏  ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  ▕  ▕
+▏  ▏                                                        ▕  ▕
+▏  ▏  How hard was it for you?  usually Easy                ▕  ▕
+▏  ▏    1 Again tomorrow                                    ▕  ▕
+▏  ▏                                                        ▕  ▕
+▏  ▏  1-4 rate · enter Easy · s skip · esc close · ↑↓ scr…  ▕  ▕
+▏  ▏                                                        ▕  ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py · run: examples         0%
+ e edit · r run · s submit · l lang · i input · o link · ? help…

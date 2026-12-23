@@ -68,6 +68,7 @@ type fakeBackend struct {
 	event         app.SignInEvent
 	deck          *review.Deck
 	attempts      map[string][]app.Attempt
+	statsErr      error // SubmissionStats fails with it
 }
 
 func loadQuestion(t *testing.T, slug string) *leetcode.Question {
@@ -908,4 +909,15 @@ func (f *fakeBackend) FreshSolution(q *leetcode.Question, lang string) (string, 
 
 func (f *fakeBackend) Attempts(slug string) []app.Attempt {
 	return append([]app.Attempt(nil), f.attempts[slug]...)
+}
+
+func (f *fakeBackend) SubmissionStats(_ context.Context, id string) (*leetcode.SubmissionStats, error) {
+	if f.statsErr != nil {
+		return nil, f.statsErr
+	}
+	b, err := os.ReadFile("../leetcode/testdata/submission_details.json")
+	if err != nil {
+		return nil, err
+	}
+	return leetcode.ParseSubmissionStats(b)
 }

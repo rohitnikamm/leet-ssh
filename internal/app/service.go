@@ -100,6 +100,10 @@ type Backend interface {
 	FreshSolution(q *leetcode.Question, lang string) (path string, kept int, err error)
 	// Attempts lists the kept attempts, oldest first.
 	Attempts(slug string) []Attempt
+
+	// SubmissionStats is the runtime and memory distribution of an
+	// accepted submission (cached).
+	SubmissionStats(ctx context.Context, id string) (*leetcode.SubmissionStats, error)
 }
 
 // Service is the real Backend.

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rohitnikamm/leet/internal/review"
@@ -299,4 +300,33 @@ func (m *Model) afterRating() tea.Cmd {
 		return nil
 	}
 	return m.sessionNext()
+}
+
+// compactView is the box in three lines, for a short card: the question,
+// then the four ratings in a row (or the list form when even that is too
+// wide).
+func (b *ratingBox) compactView(m *Model, w int) []string {
+	st := m.st
+	if b.done {
+		return b.view(m, w)
+	}
+	now := m.o.Now()
+	sc := st.r.NewStyle().Foreground(st.ratingColor(b.suggest)).Bold(true)
+	head := st.Title.Render("How hard was it for you?") + st.Muted.Render("  usually ") + sc.Render(b.suggest.String())
+	var chips []string
+	for _, r := range review.Ratings {
+		c := st.r.NewStyle().Foreground(st.ratingColor(r)).Bold(true)
+		chip := c.Render(fmt.Sprintf("%d %s", r, r)) + st.Muted.Render(" "+review.Until(b.preview[r], now))
+		if r == b.cursor {
+			chip = st.Accent.Render("▸") + chip
+		} else {
+			chip = " " + chip
+		}
+		chips = append(chips, chip)
+	}
+	row := strings.Join(chips, "   ")
+	if lipgloss.Width(row) > w {
+		return append([]string{ansi.Truncate(head, w, "…")}, b.view(m, 0)[3:]...)
+	}
+	return []string{ansi.Truncate(head, w, "…"), row}
 }

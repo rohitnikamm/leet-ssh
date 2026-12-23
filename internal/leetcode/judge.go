@@ -117,6 +117,7 @@ type Verdict struct {
 	Stdout            string
 	Error             string // compile or runtime error text
 	Cases             []Case // Run only
+	SubmissionID      string // Submit only: for the runtime and memory charts
 }
 
 // ParseVerdict turns a finished check response into a Verdict. input is
@@ -134,6 +135,9 @@ func ParseVerdict(kind Kind, r CheckResponse, input string, caseCount int) Verdi
 	}
 	if v.Lang == "" {
 		v.Lang = r.Lang
+	}
+	if kind == KindSubmit {
+		v.SubmissionID = r.SubmissionID
 	}
 	if r.TotalCorrect != nil {
 		v.TotalCorrect = *r.TotalCorrect
@@ -356,7 +360,9 @@ func (c *Client) Submit(ctx context.Context, q *Question, lang, code string) (Ve
 	if err != nil {
 		return Verdict{}, err
 	}
-	return ParseVerdict(KindSubmit, r, "", 0), nil
+	v := ParseVerdict(KindSubmit, r, "", 0)
+	v.SubmissionID = resp.SubmissionID.String()
+	return v, nil
 }
 
 // Poll checks a run or submission until the judge is done.
