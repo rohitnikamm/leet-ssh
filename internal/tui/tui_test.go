@@ -464,7 +464,7 @@ func TestCustomInput(t *testing.T) {
 
 func TestTinyWindow(t *testing.T) {
 	out := screen(t, signedIn(t), 40, 10)
-	if !strings.Contains(out, "at least") {
+	if !strings.Contains(out, "Make the window a bit bigger") {
 		t.Errorf("tiny window: %q", out)
 	}
 }

@@ -491,9 +491,30 @@ func (m *Model) resize() {
 // ---- view ---------------------------------------------------------------------
 
 // View draws the screen.
+// The smallest window leet draws its screens in.
+const (
+	minWidth  = 60
+	minHeight = 16
+)
+
+// tooSmall asks for a bigger window, centred, in whatever room there is.
+func (m *Model) tooSmall() string {
+	msg := m.st.Bold.Render("Make the window a bit bigger") + "\n" +
+		m.st.Muted.Render(fmt.Sprintf("leet needs %d×%d; this is %d×%d", minWidth, minHeight, m.w, m.h))
+	if m.w < 30 {
+		msg = m.st.Muted.Render(fmt.Sprintf("%d×%d: too small", m.w, m.h))
+	}
+	out := lipgloss.Place(max(m.w, 1), max(m.h, 1), lipgloss.Center, lipgloss.Center, msg)
+	lines := strings.Split(out, "\n")
+	for i, l := range lines {
+		lines[i] = ansi.Truncate(l, max(m.w, 0), "")
+	}
+	return strings.Join(lines, "\n")
+}
+
 func (m *Model) View() string {
-	if m.w < 50 || m.h < 12 {
-		return m.st.Muted.Render(fmt.Sprintf("leet needs at least 50×12 (this is %d×%d)", m.w, m.h))
+	if m.w < minWidth || m.h < minHeight {
+		return m.tooSmall()
 	}
 	header := m.headerView()
 	var body string
