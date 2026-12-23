@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/BurntSushi/toml"
@@ -103,6 +104,10 @@ type Config struct {
 	Animations string `toml:"animations"`
 	// Advent: "auto" (the December tree on Home) or "off".
 	Advent string `toml:"advent"`
+
+	// SyncInterval is how often leet checks leetcode.com for problems you
+	// solved there: "1m", "2m" (the default), "5m", "15m" or "off".
+	SyncInterval string `toml:"sync_interval"`
 
 	// ReviewRetention is the share of reviews the Review deck aims for you
 	// to get right (FSRS desired retention); 0.9 when unset.
@@ -209,6 +214,10 @@ panel_backdrop = "solid"
 animations = "on"
 advent = "auto"
 
+# How often leet asks leetcode.com for problems you solved on the website:
+# "1m", "2m", "5m", "15m" or "off".
+sync_interval = "2m"
+
 # Review (spaced repetition, FSRS like Anki): how likely you should be to
 # solve a problem when it comes back. Higher means more frequent reviews.
 review_retention = 0.9
@@ -260,6 +269,39 @@ func SetCookies(p Paths, session, csrf string) error {
 		return errors.New("config.toml would not parse with the new cookies in it; left it as it was")
 	}
 	return err
+}
+
+// Secret keys are never read or written through SetSetting.
+var secret = map[string]bool{"leetcode_session": true, "csrftoken": true}
+
+// Settable is every key the Settings page may change, with the values it
+// accepts (nil: any value).
+var Settable = map[string][]string{
+	"theme":            nil,
+	"background":       {"auto", "terminal", "theme"},
+	"snow":             {"auto", "on", "off"},
+	"snow_sweep":       {"on", "off"},
+	"panel_backdrop":   {"solid", "frosted"},
+	"animations":       {"on", "off"},
+	"advent":           {"auto", "off"},
+	"images":           {"auto", "kitty", "iterm2", "sixel", "blocks", "off"},
+	"default_language": nil,
+	"editor":           nil,
+	"sync_interval":    {"1m", "2m", "5m", "15m", "off"},
+}
+
+// SetSetting writes one key of config.toml, in place and atomically,
+// leaving every other line (the cookies included) byte for byte as it
+// was. Only the keys in Settable are allowed.
+func SetSetting(p Paths, key, value string) error {
+	allowed, ok := Settable[key]
+	if !ok || secret[key] {
+		return fmt.Errorf("%s can't be changed from leet's settings", key)
+	}
+	if allowed != nil && !slices.Contains(allowed, value) {
+		return fmt.Errorf("%s can't be %q", key, value)
+	}
+	return SetValues(p, []string{key}, map[string]string{key: value})
 }
 
 var errWouldNotParse = errors.New("config.toml would not parse with the new values in it; left it as it was")

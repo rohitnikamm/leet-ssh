@@ -69,6 +69,10 @@ func newHelp(st Styles) help.Model {
 }
 
 func (m *Model) contextKeys() helpKeys {
+	if m.settingsShown() && m.themes == nil {
+		sk := []key.Binding{kb("↑↓", "move", "up"), kb("← →", "change", "left"), kb("enter", "themes", "enter"), kb("s", "sign in", "s"), kb("esc", "back", "esc")}
+		return helpKeys{short: sk, full: [][]key.Binding{sk[:3], append(sk[3:], kb("tab", "next tab", "tab"))}}
+	}
 	if m.prob != nil && m.prob.viz != nil {
 		vk := []key.Binding{kb("space", "play/pause", " "), kb("← →", "step", "left"), kb("home end", "first/last", "home"),
 			kb("+ -", "speed", "+"), kb("r", "run again", "r"), kb("esc", "back", "esc")}
@@ -105,12 +109,12 @@ func (m *Model) contextKeys() helpKeys {
 				{keys.Lang, link, keys.Refresh, keys.Scroll, keys.Search},
 				{kb("d", "rate for Review", "d"), kb("A", "your attempts", "A"), kb("v", "visualize your code", "v")},
 				{kb("[ ]", "prev/next in the list", "["), kb("L", "the list", "L"), kb("~", "random unsolved", "~")},
-				{kb(",", "theme", ","), keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
+				{kb(",", "settings", ","), keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
 			},
 		}
 		return pk
 	}
-	common := []key.Binding{keys.Tabs, keys.NextTab, keys.Refresh, kb(",", "theme", ","), kb("*", "snow", "*"), kb("P", "snowplow", "P"), keys.Help, kb("ctrl+c", "quit", "ctrl+c")}
+	common := []key.Binding{keys.Tabs, keys.NextTab, keys.Refresh, kb(",", "settings", ","), kb("*", "snow", "*"), kb("P", "snowplow", "P"), keys.Help, kb("ctrl+c", "quit", "ctrl+c")}
 	switch m.tab {
 	case tabHome:
 		hk := helpKeys{

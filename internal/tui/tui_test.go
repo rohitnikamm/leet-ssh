@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/rohitnikamm/leet/internal/viz"
 	"image"
@@ -39,6 +40,11 @@ var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
 // fakeBackend serves fixtures; nothing touches the network.
 type fakeBackend struct {
 	visualize func(viz.Job) (*viz.Trace, error)
+	settings  map[string]string // Settings over the defaults below
+	saves     []string          // SetSetting calls, "key=value"
+	saveErr   error
+	info      app.SignInInfo
+	signIn    func() (app.SignInResult, error)
 	frosted   bool
 	signedIn  bool
 	premium   bool
@@ -155,8 +161,48 @@ func (f *fakeBackend) PrefillSolution(q *leetcode.Question, lang, code string) (
 func (f *fakeBackend) AcceptedDays() (map[string]bool, string) { return f.accepted, f.acceptedSince }
 func (f *fakeBackend) TreeShown() string                       { return f.treeShown }
 func (f *fakeBackend) SetTreeShown(d string)                   { f.treeShown = d }
-func (f *fakeBackend) SnowSweep() bool                         { return f.sweep }
-func (f *fakeBackend) PanelFrosted() bool                      { return f.frosted }
+func (f *fakeBackend) Settings() map[string]string {
+	or := func(v, def string) string {
+		if v == "" {
+			return def
+		}
+		return v
+	}
+	sweep, backdrop := "off", "solid"
+	if f.sweep {
+		sweep = "on"
+	}
+	if f.frosted {
+		backdrop = "frosted"
+	}
+	s := map[string]string{"theme": or(f.theme, "leet"), "background": or(f.bg, "auto"), "snow": or(f.snow, "off"),
+		"snow_sweep": sweep, "panel_backdrop": backdrop, "animations": or(f.anim, "on"), "advent": or(f.advent, "off"),
+		"images": "auto", "default_language": "python3", "editor": "", "sync_interval": "2m"}
+	for k, v := range f.settings {
+		s[k] = v
+	}
+	return s
+}
+func (f *fakeBackend) SetSetting(k, v string) error {
+	if f.saveErr != nil {
+		return f.saveErr
+	}
+	f.saves = append(f.saves, k+"="+v)
+	if f.settings == nil {
+		f.settings = map[string]string{}
+	}
+	f.settings[k] = v
+	return nil
+}
+func (f *fakeBackend) SignInInfo() app.SignInInfo { return f.info }
+func (f *fakeBackend) SignIn(context.Context, string) (app.SignInResult, error) {
+	if f.signIn == nil {
+		return app.SignInResult{}, errors.New("no browser here")
+	}
+	return f.signIn()
+}
+func (f *fakeBackend) SnowSweep() bool    { return f.sweep }
+func (f *fakeBackend) PanelFrosted() bool { return f.frosted }
 func (f *fakeBackend) SetSnow(v string) error {
 	f.snow = v
 	f.snowSaved = append(f.snowSaved, v)

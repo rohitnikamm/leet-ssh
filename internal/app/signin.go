@@ -110,6 +110,27 @@ func (s *Service) SignInSource() string {
 	return cfg.CookieSource
 }
 
+// SignInInfo is the sign-in as the Settings page shows it.
+type SignInInfo struct {
+	SignedIn bool      // both cookies are in config.toml
+	Source   string    // "Chrome", or "" when pasted by hand
+	Profile  string    // "Default profile", "Profile 1"; "" if unknown
+	Expires  time.Time // the session cookie's expiry; zero if unknown
+	ReadAt   time.Time // when leet last read the browser
+}
+
+// SignInInfo reads config.toml and signin.json; it returns no cookie values.
+func (s *Service) SignInInfo() SignInInfo {
+	in := SignInInfo{SignedIn: s.Config().SignedIn(), Source: s.SignInSource()}
+	if st, ok := s.loadSignIn(); ok {
+		if st.Profile != "" {
+			in.Profile = browser.ProfileLabel(st.Profile)
+		}
+		in.Expires, in.ReadAt = st.SessionExpires, st.ReadAt
+	}
+	return in
+}
+
 // SignInStatus is the latest automatic refresh (zero if none yet).
 func (s *Service) SignInStatus() SignInEvent {
 	s.mu.Lock()

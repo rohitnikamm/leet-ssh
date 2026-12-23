@@ -65,9 +65,10 @@ const (
 	tabBlind
 	tabCompanies
 	tabAll
+	tabSettings
 )
 
-var tabNames = []string{"Home", "Review", "NeetCode 150", "Blind 75", "Companies", "All"}
+var tabNames = []string{"Home", "Review", "NeetCode 150", "Blind 75", "Companies", "All", "Settings"}
 
 // Model is the root of the TUI.
 type Model struct {
@@ -95,8 +96,11 @@ type Model struct {
 	quiet         bool              // nothing changed since lastView (a queued mouse move)
 	synced        map[string]string // statuses learned from LeetCode this session
 
-	themes *themePicker // the , screen, when open
-	ctx    context.Context
+	themes    *themePicker  // the theme list (enter on Settings' Theme row)
+	settings  *settingsView // the Settings page's state
+	syncEvery time.Duration // sync_interval; 0 is off
+	syncGen   int           // bumps when the interval changes
+	ctx       context.Context
 
 	w, h int
 	tab  tabID
@@ -174,6 +178,8 @@ func New(o Options) *Model {
 	m.companies = newCompaniesView(m)
 	m.all = newAllView(m)
 	m.seenSignIn = o.Backend.SignInStatus().At
+	m.syncEvery = syncInterval(o.Backend.Settings()["sync_interval"])
+	m.settings = &settingsView{}
 	return m
 }
 
@@ -364,9 +370,16 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case dialTickMsg:
 		return m, m.dialTickUpdate()
 	case syncTickMsg:
+		if msg.gen != m.syncGen {
+			return m, nil
+		}
 		return m, m.syncNow()
 	case syncMsg:
 		return m, m.syncUpdate(msg)
+	case settingsTickMsg:
+		return m, m.settingsTick(msg)
+	case signInMsg:
+		return m, m.signInDone(msg)
 	case flashTimeoutMsg:
 		if msg.id == m.flashID {
 			m.flash = ""
@@ -524,14 +537,22 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			m.showHelp = true
 			return nil
 		case ",":
-			m.openThemes()
-			return nil
+			if m.settingsShown() {
+				m.closeSettings()
+				return nil
+			}
+			return m.openSettings()
 		case "*":
 			return m.toggleSnow()
 		case "P":
 			if m.prob == nil {
 				return m.callPlow()
 			}
+		}
+	}
+	if m.settingsShown() {
+		if cmd, ok := m.settingsKey(msg); ok || m.settings.over {
+			return cmd
 		}
 	}
 	if m.prob != nil && !m.typing() && m.prob.modal == modalNone {
@@ -682,6 +703,8 @@ func (m *Model) View() string {
 	switch {
 	case m.showHelp:
 		body = m.helpView()
+	case m.settingsShown():
+		body = m.settingsPage(m.w, m.bodyHeight())
 	case m.prob != nil:
 		body = m.prob.view()
 	default:
@@ -713,7 +736,7 @@ func (m *Model) View() string {
 		}
 		body = overlay(body, m.treeCard(m.bodyHeight()), m.w, m.bodyHeight(), reset)
 	}
-	if m.panel != nil && m.prob != nil && m.playlist != nil && !m.showHelp {
+	if m.panel != nil && m.prob != nil && m.playlist != nil && !m.showHelp && !m.settingsShown() {
 		body = m.panelOverlay(body, m.w, m.bodyHeight())
 	}
 	if m.rater != nil && !m.showHelp {
@@ -731,7 +754,7 @@ func (m *Model) View() string {
 	}
 	lines := strings.Split(header+"\n"+body+"\n"+m.footerView(), "\n")
 	var imgSeq string
-	if m.prob != nil && len(m.prob.imgs) > 0 && m.themes == nil && m.panel == nil {
+	if m.prob != nil && len(m.prob.imgs) > 0 && m.themes == nil && m.panel == nil && !m.settingsShown() {
 		imgSeq = m.imageOverlay(lines)
 	}
 	m.lastFrame = append(m.lastFrame[:0], lines...)
@@ -769,18 +792,7 @@ func (m *Model) headerView() string {
 		crumb := m.prob.crumb
 		left += st.Muted.Render(" " + crumb)
 	} else {
-		for i, name := range tabNames {
-			style := st.Tab
-			if tabID(i) == m.tab {
-				style = st.TabActive
-			}
-			if n := m.dueCount(); tabID(i) == tabReview && n > 0 {
-				// The gold due count sits outside the (underlined) tab style.
-				left += style.PaddingRight(0).Render(name) + " " + st.r.NewStyle().Background(st.T.Medium).Foreground(st.T.OnAccent).Bold(true).Render(" "+fmt.Sprint(n)+" ") + " "
-				continue
-			}
-			left += style.Render(name)
-		}
+		left += "\x00tabs"
 	}
 	right := ""
 	switch {
@@ -801,6 +813,9 @@ func (m *Model) headerView() string {
 	if icon := m.treeIcon(); icon != "" {
 		right += " " + icon
 	}
+	if before, ok := strings.CutSuffix(left, "\x00tabs"); ok {
+		left = before + m.tabsView(m.w-lipgloss.Width(before)-lipgloss.Width(right)-2)
+	}
 	if before, ok := strings.CutSuffix(left, "\x00crumb"); ok {
 		x0 := lipgloss.Width(before)
 		crumb, hits := m.playlistCrumb(x0, max(m.w-x0-lipgloss.Width(right)-2, 8))
@@ -814,6 +829,76 @@ func (m *Model) headerView() string {
 	}
 	line := left + strings.Repeat(" ", gap) + right
 	return line + "\n" + st.Rule.Render(strings.Repeat("▔", m.w))
+}
+
+// tabsView is the tab row in at most w columns: padded, then tighter, then
+// only the tabs around the current one, so it always shows.
+func (m *Model) tabsView(w int) string {
+	st := m.st
+	render := func(i int, tight bool) string {
+		style := st.Tab
+		if tabID(i) == m.tab {
+			style = st.TabActive
+		}
+		if tight {
+			style = style.Padding(0)
+		}
+		name := tabNames[i]
+		if n := m.dueCount(); tabID(i) == tabReview && n > 0 {
+			// The gold due count sits outside the (underlined) tab style.
+			return style.PaddingRight(0).Render(name) + " " + st.r.NewStyle().Background(st.T.Medium).Foreground(st.T.OnAccent).Bold(true).Render(" "+fmt.Sprint(n)+" ") + " "
+		}
+		return style.Render(name)
+	}
+	all := func(tight bool) []string {
+		var out []string
+		for i := range tabNames {
+			out = append(out, render(i, tight))
+		}
+		return out
+	}
+	if s := strings.Join(all(false), ""); lipgloss.Width(s) <= w {
+		return s
+	}
+	parts := all(true)
+	if s := " " + strings.Join(parts, "  "); lipgloss.Width(s) <= w {
+		return s
+	}
+	// Grow a window around the current tab while it fits.
+	lo, hi := int(m.tab), int(m.tab)+1
+	width := func(lo, hi int) int {
+		n := 1 + lipgloss.Width(strings.Join(parts[lo:hi], " "))
+		if lo > 0 {
+			n += 2
+		}
+		if hi < len(parts) {
+			n += 2
+		}
+		return n
+	}
+	for {
+		grew := false
+		if hi < len(parts) && width(lo, hi+1) <= w {
+			hi++
+			grew = true
+		}
+		if lo > 0 && width(lo-1, hi) <= w {
+			lo--
+			grew = true
+		}
+		if !grew {
+			break
+		}
+	}
+	s := " "
+	if lo > 0 {
+		s += st.Faint.Render("‹ ")
+	}
+	s += strings.Join(parts[lo:hi], " ")
+	if hi < len(parts) {
+		s += st.Faint.Render(" ›")
+	}
+	return s
 }
 
 func (m *Model) footerView() string {

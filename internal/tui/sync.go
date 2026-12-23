@@ -8,30 +8,59 @@ import (
 )
 
 // Staying in step with leetcode.com: a sync when the session starts and
-// every two minutes after, so a problem solved on the website shows its ✓
-// here (lists, Home, dials, the tree) within a couple of minutes.
+// every sync_interval after (two minutes unless Settings says otherwise),
+// so a problem solved on the website shows its ✓ here (lists, Home, dials,
+// the tree) soon after.
 
 const syncEvery = 2 * time.Minute
 
-type syncTickMsg struct{}
+// syncIntervals are sync_interval's values; 0 is off.
+var syncIntervals = map[string]time.Duration{"1m": time.Minute, "2m": 2 * time.Minute, "5m": 5 * time.Minute, "15m": 15 * time.Minute, "off": 0}
+
+func syncInterval(v string) time.Duration {
+	if d, ok := syncIntervals[v]; ok {
+		return d
+	}
+	return syncEvery
+}
+
+// Ticks and results carry the generation they were started in; changing the
+// interval starts a new one, so the old loop stops instead of doubling up.
+type syncTickMsg struct{ gen int }
 type syncMsg struct {
 	res app.SyncResult
 	err error
+	gen int
 }
 
 func (m *Model) syncNow() tea.Cmd {
-	if m.o.NoFetch {
+	if m.o.NoFetch || m.syncEvery == 0 {
 		return nil
 	}
-	b, ctx := m.o.Backend, m.ctx
+	b, ctx, gen := m.o.Backend, m.ctx, m.syncGen
 	return func() tea.Msg {
 		res, err := b.Sync(ctx)
-		return syncMsg{res, err}
+		return syncMsg{res, err, gen}
 	}
 }
 
+// setSyncInterval applies a new sync_interval now.
+func (m *Model) setSyncInterval(d time.Duration) tea.Cmd {
+	m.syncEvery = d
+	m.syncGen++
+	if d == 0 || m.o.NoFetch {
+		return nil
+	}
+	gen := m.syncGen
+	return tea.Tick(d, func(time.Time) tea.Msg { return syncTickMsg{gen} })
+}
+
 func (m *Model) syncUpdate(msg syncMsg) tea.Cmd {
-	next := tea.Tick(syncEvery, func(time.Time) tea.Msg { return syncTickMsg{} })
+	var next tea.Cmd
+	if msg.gen == m.syncGen && m.syncEvery > 0 {
+		gen := m.syncGen
+		next = tea.Tick(m.syncEvery, func(time.Time) tea.Msg { return syncTickMsg{gen} })
+	}
 	if msg.err != nil {
 		return next // quiet: the next one will try again
 	}

@@ -76,6 +76,9 @@ func (m *Model) themeKey(msg tea.KeyMsg) tea.Cmd {
 		if bg == "" {
 			bg = "auto"
 		}
+		if s := m.settings; s != nil && s.vals != nil {
+			s.vals["theme"], s.vals["background"] = t.Name, bg
+		}
 		if err := m.o.Backend.SetTheme(t.Name, bg); err != nil {
 			return m.setFlash("Theme "+t.Title+" for now; could not save it: "+err.Error(), true)
 		}

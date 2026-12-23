@@ -120,7 +120,8 @@ func TestThemePickerPreviewSaveCancel(t *testing.T) {
 		m.Update(k)
 	}
 	key(",")
-	if !strings.Contains(ansi.Strip(m.View()), "Theme") {
+	key("enter") // Settings' first row: the theme list
+	if m.themes == nil || !strings.Contains(ansi.Strip(m.View()), "Theme") {
 		t.Fatal("no theme picker")
 	}
 	key("down") // Rosé Pine, live
@@ -131,7 +132,7 @@ func TestThemePickerPreviewSaveCancel(t *testing.T) {
 	if m.st.T.Name != "leet" || f.themeSaves != 0 {
 		t.Errorf("cancel: %s, %d saves", m.st.T.Name, f.themeSaves)
 	}
-	key(",")
+	key("enter")
 	key("down")
 	key("down") // Rosé Pine Moon
 	key("b")    // background: terminal

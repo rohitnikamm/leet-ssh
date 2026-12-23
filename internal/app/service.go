@@ -112,6 +112,17 @@ type Backend interface {
 	SetPlaylist(p *state.Playlist)
 	// Visualize traces a Python solution on one test case, locally.
 	Visualize(ctx context.Context, j viz.Job) (*viz.Trace, error)
+
+	// Settings is config.toml's keys the Settings page shows (never the
+	// cookies), with defaults filled in.
+	Settings() map[string]string
+	// SetSetting writes one of them (config.SetSetting).
+	SetSetting(key, value string) error
+	// SignInInfo says where the sign-in comes from and until when; no
+	// cookie values.
+	SignInInfo() SignInInfo
+	// SignIn reads the cookies from the browser again (leet signin).
+	SignIn(ctx context.Context, profile string) (SignInResult, error)
 }
 
 // Service is the real Backend.
@@ -441,6 +452,33 @@ func (s *Service) OpenFile(path string) error {
 	}
 	return exec.Command("/usr/bin/open", path).Run()
 }
+
+// Settings reads the keys config.Settable names from config.toml.
+func (s *Service) Settings() map[string]string {
+	c := s.Config()
+	or := func(v, def string) string {
+		if strings.TrimSpace(v) == "" {
+			return def
+		}
+		return v
+	}
+	return map[string]string{
+		"theme":            or(c.Theme, "leet"),
+		"background":       or(c.Background, "auto"),
+		"snow":             or(c.Snow, "auto"),
+		"snow_sweep":       or(c.SnowSweep, "off"),
+		"panel_backdrop":   or(c.PanelBackdrop, "solid"),
+		"animations":       or(c.Animations, "on"),
+		"advent":           or(c.Advent, "auto"),
+		"images":           or(c.Images, "auto"),
+		"default_language": c.DefaultLanguage,
+		"editor":           c.Editor,
+		"sync_interval":    or(c.SyncInterval, "2m"),
+	}
+}
+
+// SetSetting writes one setting to config.toml.
+func (s *Service) SetSetting(key, value string) error { return config.SetSetting(s.Paths, key, value) }
 
 // ThemeSetting reads theme and background from config.toml.
 func (s *Service) ThemeSetting() (string, string) {

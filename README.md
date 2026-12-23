@@ -165,7 +165,7 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `l`            | problem        | pick the language (remembered per problem)                 |
 | `o`            | problem        | open the statement's images in Preview (a list if several); with none, show the leetcode.com link |
 | `*`            | anywhere       | snow on or off                                             |
-| `,`            | anywhere       | pick a colour theme (live preview; `enter` keeps it)       |
+| `,`            | anywhere       | Settings (also the last tab); `,` or `esc` goes back       |
 | `?`            | anywhere       | all keys                                                   |
 | `q`            | anywhere       | back; quits from Home                                      |
 | `ctrl+c`       | anywhere       | quit                                                       |
@@ -224,12 +224,22 @@ All tabs carry the same split bar in their headers.
 
 **In step with leetcode.com.** Solve something on the website and its ✓ shows up in leet within
 about two minutes: leet reads your latest submissions when a session starts and every two minutes
-after, and fetches every problem's status again once a day in the background (or now, with `R`).
+after (Settings' Sync row, `sync_interval`, makes that 1, 5 or 15 minutes, or off), and fetches every problem's status again once a day in the background (or now, with `R`).
 After an Accepted from leet the Home counts and calendar refresh at once. Opening a problem you have
 submitted before, in a language you have no file for yet, fills the file with your last submission
 from LeetCode (it never touches a file that is there).
 
-**Themes.** `,` opens the theme list; moving through it recolours the whole screen at once, `enter`
+**Settings.** `,` (or the Settings tab, `7`) shows the settings you'd otherwise edit in config.toml:
+theme, background and animations; snow, snow sweep and the advent tree; the language problems open
+in, the editor `e` uses, how images are drawn and how the list panel covers a problem; how often leet
+syncs with leetcode.com (1, 2, 5 or 15 minutes, or off); and the sign-in. `↑` `↓` pick a row, `←` `→`
+change it, and the change is written to config.toml at once (one line, the rest of the file as it
+was, the cookies included) and shows straight away, except images, which apply from your next
+session. A line under the list says what the selected setting does. The sign-in row says where your
+cookies come from and until when (never the cookies themselves); `s` reads them from the browser
+again, which may make macOS ask the Mac running leet for Keychain access.
+
+**Themes.** `enter` on Settings' Theme row opens the theme list (`←` `→` on the row step through it); moving through it recolours the whole screen at once, `enter`
 keeps the theme (saved as `theme = "…"` in config.toml, so `ssh leet` uses it next time), `esc` goes
 back. Built in: leet (warm, the default), Rosé Pine (`rose-pine`, `rose-pine-moon`, `rose-pine-dawn`),
 Tokyo Night (`tokyo-night`, `tokyo-night-storm`), Catppuccin (`catppuccin-mocha`, `catppuccin-latte`),
@@ -264,7 +274,7 @@ picture with a flashing beacon; in Terminal.app and others it is drawn in half b
 comes onto the problem screen or while you type, and with `animations = "off"` deep snow melts
 away slowly instead.
 
-Hover to sweep snow: set `snow_sweep = "on"` and the mouse carves a path through settled snow
+Hover to sweep snow: turn on Snow sweep in Settings (`snow_sweep = "on"`) and the mouse carves a path through settled snow
 as wide as the pointer. Part of it is pushed ahead into a little heap that slumps into a slope; the
 rest is thrown in the direction you moved, as fast as you moved, and arcs down under gravity. It
 lands on the next box and its drift grows, or it falls through the gaps and off the bottom of the
