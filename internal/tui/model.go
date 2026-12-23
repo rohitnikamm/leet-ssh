@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -93,16 +94,19 @@ type Model struct {
 	pileRenderer  pileRenderer     // how settled snow is drawn (columnPiles)
 	advent        adventState
 	adventSetting string
-	lastFrame     []string          // the last frame before snow
-	plowSent      map[uint32]bool   // plow images the terminal has (kitty)
-	snowPix       snowArtState      // snow pictures the terminal has (kitty)
-	artSent       map[uint32]string // pixel art the terminal has, by id: what it shows (kitty)
-	playlist      *state.Playlist   // the list the problem was opened from
-	panel         *panelState       // L: that list over the left side
-	hdrHits       []hit             // the header's playlist buttons
-	lastView      string            // the last frame drawn
-	quiet         bool              // nothing changed since lastView (a queued mouse move)
-	synced        map[string]string // statuses learned from LeetCode this session
+	lastFrame     []string             // the last frame before snow
+	plowSent      map[uint32]bool      // plow images the terminal has (kitty)
+	snowPix       snowArtState         // snow pictures the terminal has (kitty)
+	artSent       map[uint32]string    // pixel art the terminal has, by id: what it shows (kitty)
+	playlist      *state.Playlist      // the list the problem was opened from
+	panel         *panelState          // L: that list over the left side
+	hdrHits       []hit                // the header's playlist buttons
+	lastView      string               // the last frame drawn
+	quiet         bool                 // nothing changed since lastView (a queued mouse move)
+	synced        map[string]string    // statuses learned from LeetCode this session
+	newSet        map[string]time.Time // problems first seen in the last week
+	checkAfter    bool                 // R: look for new problems once the list is in
+	newsFlash     string               // the new problems' toast, once their list is in
 
 	themes    *themePicker  // the theme list (enter on Settings' Theme row)
 	settings  *settingsView // the Settings page's state
@@ -169,6 +173,7 @@ func New(o Options) *Model {
 	m.adventSetting = adventSetting
 	m.sweep = o.Backend.SnowSweep()
 	m.mouse = o.Backend.Mouse()
+	m.newSet = o.Backend.NewProblems()
 	m.frosted = o.Backend.PanelFrosted()
 	m.anim = animSetting != "off" && !o.ReduceMotion
 	seed := o.Seed
@@ -271,10 +276,12 @@ func (m *Model) setFlash(s string, isErr bool) tea.Cmd {
 
 // SetProblems loads a problem list directly (tests, and after a fetch).
 func (m *Model) SetProblems(ps []leetcode.Problem) {
+	ps = slices.Clone(ps) // the session marks its own copy (the service's is shared)
 	m.problems = ps
 	m.bySlug = make(map[string]leetcode.Problem, len(ps))
-	for _, p := range ps {
-		m.bySlug[p.Slug] = p
+	for i := range ps {
+		_, ps[i].New = m.newSet[ps[i].Slug]
+		m.bySlug[ps[i].Slug] = ps[i]
 	}
 	m.loading = false
 	m.applySynced(m.synced)
@@ -364,6 +371,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case loadProgressMsg:
 		m.loadDone, m.loadTotal = msg.done, msg.total
 		return m, nil
+	case newsMsg:
+		return m, m.newsUpdate(msg)
 	case problemsMsg:
 		m.loading = false
 		if msg.err != nil {
@@ -371,7 +380,16 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, m.setFlash("Could not fetch problems: "+msg.err.Error(), true)
 		}
 		m.SetProblems(msg.ps)
-		return m, m.unratedNotice()
+		var check tea.Cmd
+		if m.checkAfter {
+			m.checkAfter = false
+			check = m.checkNew()
+		}
+		if f := m.newsFlash; f != "" {
+			m.newsFlash = ""
+			return m, tea.Batch(m.setFlash(f, false), check)
+		}
+		return m, tea.Batch(m.unratedNotice(), check)
 	case profileMsg:
 		m.profileLoading = false
 		m.profile, m.profileErr = msg.p, msg.err
@@ -667,6 +685,7 @@ func (m *Model) refresh() tea.Cmd {
 		cmds = append(cmds, m.companies.refresh())
 	default:
 		cmds = append(cmds, m.loadProblems(true), m.loadProfile(true))
+		m.checkAfter = true
 	}
 	return tea.Batch(cmds...)
 }

@@ -28,9 +28,11 @@ func syncInterval(v string) time.Duration {
 // interval starts a new one, so the old loop stops instead of doubling up.
 type syncTickMsg struct{ gen int }
 type syncMsg struct {
-	res app.SyncResult
-	err error
-	gen int
+	res    app.SyncResult
+	err    error
+	gen    int
+	news   app.NewReport // a look for new problems no session has shown yet
+	hasNew bool
 }
 
 func (m *Model) syncNow() tea.Cmd {
@@ -40,7 +42,8 @@ func (m *Model) syncNow() tea.Cmd {
 	b, ctx, gen := m.o.Backend, m.ctx, m.syncGen
 	return func() tea.Msg {
 		res, err := b.Sync(ctx)
-		return syncMsg{res, err, gen}
+		news, ok := b.TakeNews()
+		return syncMsg{res: res, err: err, gen: gen, news: news, hasNew: ok}
 	}
 }
 
@@ -60,6 +63,9 @@ func (m *Model) syncUpdate(msg syncMsg) tea.Cmd {
 	if msg.gen == m.syncGen && m.syncEvery > 0 {
 		gen := m.syncGen
 		next = tea.Tick(m.syncEvery, func(time.Time) tea.Msg { return syncTickMsg{gen} })
+	}
+	if msg.hasNew {
+		next = tea.Batch(next, m.newsUpdate(newsMsg{rep: msg.news}))
 	}
 	if msg.err != nil {
 		return next // quiet: the next one will try again

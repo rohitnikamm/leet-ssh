@@ -12,7 +12,7 @@ import (
 
 var (
 	difficultyFilters = []string{"All", "Easy", "Medium", "Hard"}
-	statusFilters     = []string{"All", "Solved", "Attempted", "To do"}
+	statusFilters     = []string{"All", "Solved", "Attempted", "To do", "New"}
 )
 
 // allView is every LeetCode problem, paged, searchable and filterable.
@@ -47,6 +47,8 @@ func (a *allView) keep(p leetcode.Problem) bool {
 		return p.Status == "notac"
 	case 3:
 		return p.Status == ""
+	case 4:
+		return p.New
 	}
 	return true
 }

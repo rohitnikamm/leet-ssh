@@ -22,6 +22,7 @@ type Problem struct {
 	AcRate     float64  `json:"ac_rate"`
 	Tags       []string `json:"tags"`
 	Frequency  float64  `json:"frequency,omitempty"` // company lists only
+	New        bool     `json:"-"`                   // first seen in the last week (leet sets it)
 }
 
 // Solved reports whether the problem is accepted.

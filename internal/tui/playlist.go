@@ -186,6 +186,8 @@ func keepChip(q leetcode.Problem, c state.Chip) bool {
 			return q.Status == "notac"
 		case "To do":
 			return q.Status == ""
+		case "New":
+			return q.New
 		}
 	case "tag":
 		return hasAllTags(q, []string{c.Value})

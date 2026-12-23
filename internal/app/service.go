@@ -131,6 +131,12 @@ type Backend interface {
 	// ReplaceSolution are in neetcode.go.
 	// CommunitySolutions is a page of the community's solutions (15 a
 	// page from skip), cached; Solution is one in full.
+	// NewProblems are the problems first seen in the last week; TakeNews
+	// the latest look's report once; CheckNew looks now (force) or when a
+	// day has passed.
+	NewProblems() map[string]time.Time
+	TakeNews() (NewReport, bool)
+	CheckNew(ctx context.Context, force bool) (NewReport, error)
 	CommunitySolutions(ctx context.Context, slug, order, query, lang string, skip int, force bool) (leetcode.SolutionsPage, error)
 	CommunitySolution(ctx context.Context, topicID string) (leetcode.Post, string, error)
 	// Discussion is page pageNo of a problem's comments (20 a page);
@@ -175,7 +181,9 @@ type Service struct {
 	deckOnce     sync.Once
 	deck         *review.Deck
 
-	slowUntil time.Time // LeetCode asked for fewer community requests until then
+	slowUntil time.Time  // LeetCode asked for fewer community requests until then
+	newsMu    sync.Mutex // new.json
+	checkMu   sync.Mutex // one look for new problems at a time
 
 	refreshMu sync.Mutex // one browser read at a time
 	lastRead  time.Time
@@ -192,7 +200,7 @@ func NewService(p config.Paths) (*Service, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Service{
+	s := &Service{
 		Paths: p,
 		Cache: cache.New(p.CacheDir),
 		State: st,
@@ -201,7 +209,9 @@ func NewService(p config.Paths) (*Service, error) {
 		},
 		Cookies: browser.New(p.Home),
 		Now:     time.Now,
-	}, nil
+	}
+	s.ApplyListChanges() // NeetCode's changes to its lists since leet's copy
+	return s, nil
 }
 
 // Config reads config.toml again, so new cookies work without a restart.

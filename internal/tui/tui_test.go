@@ -41,6 +41,11 @@ var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
 
 // fakeBackend serves fixtures; nothing touches the network.
 type fakeBackend struct {
+	newSet    map[string]time.Time
+	news      app.NewReport // TakeNews' report
+	newsShown bool
+	checkRep  app.NewReport // CheckNew's
+	checks    int
 	cs        []leetcode.Post   // community solutions
 	csBody    map[string]string // their content by topic id
 	csErr     error
@@ -218,7 +223,17 @@ func (f *fakeBackend) SetSetting(k, v string) error {
 	f.settings[k] = v
 	return nil
 }
-func (f *fakeBackend) SignInInfo() app.SignInInfo { return f.info }
+func (f *fakeBackend) SignInInfo() app.SignInInfo        { return f.info }
+func (f *fakeBackend) NewProblems() map[string]time.Time { return f.newSet }
+func (f *fakeBackend) TakeNews() (app.NewReport, bool) {
+	r, ok := f.news, !f.news.Empty() && !f.newsShown
+	f.newsShown = true
+	return r, ok
+}
+func (f *fakeBackend) CheckNew(context.Context, bool) (app.NewReport, error) {
+	f.checks++
+	return f.checkRep, nil
+}
 func (f *fakeBackend) CommunitySolutions(_ context.Context, slug, order, query, lang string, skip int, force bool) (leetcode.SolutionsPage, error) {
 	f.csCalls = append(f.csCalls, fmt.Sprintf("%s|%s|%s|%d", order, query, lang, skip))
 	if f.csErr != nil {

@@ -77,6 +77,10 @@ func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, sh
 		lock = " " + st.Muted.Render("◆")
 		lockW = 2
 	}
+	if p.New && width >= 40 {
+		lock += " " + st.Accent.Render("new")
+		lockW += 4
+	}
 	// 2 bar + 2 icon + 5 id + 2 gap + title + lock + 1 gap + right
 	titleW := width - 2 - 2 - 5 - 2 - lockW - 1 - rightW
 	if titleW < 8 {

@@ -142,7 +142,7 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `←` / `esc`    | lists          | back to the patterns / companies                           |
 | `/`            | lists          | search the list (words in the title, or the number; `#tag`) |
 | `/` `ctrl+f`   | Home / anywhere| search every problem (opens All with no filters)           |
-| `D` / `f`      | All            | cycle the difficulty / status filter                       |
+| `D` / `f`      | All            | cycle the difficulty / status filter (status includes New) |
 | `d`            | lists, problem | rate the problem for Review (how hard it was)              |
 | `d`            | Home           | rate your solved problems that are not in Review yet       |
 | `p`            | Review         | start a session of everything due                          |
@@ -154,7 +154,7 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `L`            | problem        | that list in a side panel (search, filters, sort)          |
 | `~`            | problem        | a random unsolved problem from that list                   |
 | `P`            | anywhere       | call the snowplow (while it snows)                         |
-| `R`            | anywhere       | refresh from LeetCode (ignores the cache)                  |
+| `R`            | anywhere       | refresh from LeetCode (ignores the cache) and look for new problems |
 | `e`            | problem        | edit the solution in the split view (vim beside the statement; see below) |
 | `E`            | problem        | edit the solution with the editor full screen              |
 | `r`            | problem        | run the sample cases (or your custom input)                |
@@ -227,6 +227,14 @@ repository: **Solution from NeetCode ([neetcode-gh/leetcode](https://github.com/
 leet fetches them from GitHub when you first open the tab, pinned to one commit of the repository,
 and keeps them under `~/.config/leet/cache/neetcode/`; it looks for a newer commit once a day, and
 `R` on the tab looks now.
+
+**New problems.** `leet serve` looks once a day (and `R` looks now) for problems LeetCode added to
+its list and for a new commit of NeetCode's repository: new problems, new NeetCode write-ups, and
+problems joining or leaving the NeetCode 150 or Blind 75 (the NeetCode 150 and Blind 75 tabs follow
+those changes). New problems' statements are fetched ahead into the cache. A toast says what it
+found ("3 new problems"), new problems carry a **new** badge in every list for a week, and the All
+tab's status filter (`f`) has **New**. The first look only learns what there is, so nothing is new
+until the next one. What it remembers is in `~/.config/leet/cache/new.json`.
 
 **Community.** Under NeetCode's cards the Solutions tab lists LeetCode's community solutions, most
 votes first (`O` for newest), cut to the ones tagged with your language (`t` for every language);

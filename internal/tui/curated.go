@@ -67,6 +67,20 @@ func (c *curatedView) openTags() {
 	})
 }
 
+// setList puts a changed list in (NeetCode changed who is in it).
+func (c *curatedView) setList(l lists.List) {
+	name := c.list.Groups[c.group].Name
+	c.list = l
+	c.group = 0
+	for i, g := range l.Groups {
+		if g.Name == name {
+			c.group = i
+		}
+	}
+	c.gOff = min(c.gOff, max(len(l.Groups)-1, 0))
+	c.rebuild()
+}
+
 func (c *curatedView) rebuild() {
 	g := c.list.Groups[c.group]
 	var ps []list.Item

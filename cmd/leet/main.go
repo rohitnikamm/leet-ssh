@@ -144,6 +144,7 @@ func serve(paths config.Paths) error {
 			log.Warn("could not refresh GitHub keys; using the cached copy if any", "err", err)
 		}
 	}()
+	go svc.WatchNew(ctx) // new problems, once a day
 	log.Info("leet is listening", "addr", cfg.Listen, "host_key", paths.HostKey)
 	return srv.ListenAndServe(ctx)
 }
