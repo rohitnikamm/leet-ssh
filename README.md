@@ -215,8 +215,12 @@ shows it without the animations.
 config.toml remembers: `snow = "off"`, `"auto"` (the season) or `"on"` (all year). The 🎄 is grey
 ▲ while the snow is off. `animations = "off"` stops it too. It costs a few kilobytes a second over ssh.
 
-Hover to sweep snow: set `snow_sweep = "on"` and running the mouse over settled snow sweeps it
-off. That needs mouse reporting, so while it snows your trackpad scrolls through leet (a line per
+Hover to sweep snow: set `snow_sweep = "on"` and the mouse carves a path through settled snow
+as wide as the pointer. Part of it is pushed ahead into a little heap that slumps into a slope; the
+rest is thrown in the direction you moved, as fast as you moved, and arcs down under gravity. It
+lands on the next box and its drift grows, or it falls through the gaps and off the bottom of the
+screen. No snow just vanishes. With `animations = "off"` nothing is thrown: the path is carved and
+the heap pushed. That needs mouse reporting, so while it snows your trackpad scrolls through leet (a line per
 notch, a swipe's momentum capped at three lines) rather than the terminal, and selecting text takes
 Option (iTerm2, Terminal, Ghostty, WezTerm) or Shift (most others) while you drag. With it off (the
 default) leet leaves the mouse to the terminal.

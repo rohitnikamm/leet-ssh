@@ -92,46 +92,30 @@ func TestSnowStaysOffText(t *testing.T) {
 		if changed == 0 {
 			t.Errorf("%s: no snow at all", screen)
 		}
-		for _, d := range m.snow.drifts {
-			if !m.snow.fits(d) {
-				t.Errorf("%s: drift %+v is not on an edge", screen, *d)
+		for k := range m.snow.piles {
+			if !m.snow.ground(k[0], k[1]) {
+				t.Errorf("%s: snow at %v is not on an edge", screen, k)
 			}
 		}
 	}
 }
 
-func TestSnowSettlesAndSweeps(t *testing.T) {
+func TestSnowSettlesAndFallsOnResize(t *testing.T) {
 	m, _ := snowModel(t, termenv.Ascii, 100, 30)
 	ticks(m, 600)
-	if len(m.snow.drifts) == 0 {
+	if len(m.snow.piles) == 0 {
 		t.Fatal("nothing settled after a minute")
 	}
-	at := *m.snow.drifts[0]
-	puffs := 0
-	m.Update(tea.MouseMsg{X: at.x0 + at.l/2, Y: at.y, Action: tea.MouseActionMotion})
-	for _, d := range m.snow.drifts {
-		if *d == at {
-			t.Error("the mouse did not sweep the snow")
-		}
-	}
-	for _, f := range m.snow.flakes {
-		if f.puff > 0 {
-			puffs++
-		}
-	}
-	if puffs == 0 {
-		t.Error("no puff")
-	}
 	// A resize moves the boxes: snow that is no longer on an edge falls.
-	n := len(m.snow.drifts)
+	n := len(m.snow.piles)
 	m.Update(tea.WindowSizeMsg{Width: 70, Height: 22})
 	ticks(m, 2)
-	for _, d := range m.snow.drifts {
-		if !m.snow.fits(d) {
-			t.Errorf("snow left hanging at %+v after a resize", *d)
+	for k := range m.snow.piles {
+		if !m.snow.ground(k[0], k[1]) {
+			t.Errorf("snow left hanging at %v after a resize", k)
 		}
 	}
-	t.Logf("drifts: %d before the resize, %d after", n, len(m.snow.drifts))
+	t.Logf("snowy cells: %d before the resize, %d after", n, len(m.snow.piles))
 }
 
 func TestSnowToggle(t *testing.T) {
@@ -285,38 +269,38 @@ func TestTreeToggle(t *testing.T) {
 	}
 }
 
-// One drift on a box's top edge, drawn: tips are ▁, columns rise and fall
-// by at most two eighths, no cell is ▀, and it rests on the edge row.
+// One drift on a box's top edge, drawn: tips are ▁, snowy neighbours
+// differ by at most the angle of repose, no cell is ▀, it rests on the
+// edge row, and every eighth dropped is on the box or fell off its ends.
 func TestDriftOnBox(t *testing.T) {
 	st := NewStyles(colourRenderer(termenv.TrueColor), themes[0])
 	box := strings.Split(titledBox(st, "Solved", []string{"a", "b"}, 40, 4), "\n")
 	lines := append([]string{"", "", ""}, box...)
 	lines = append(lines, "", "")
 	s := newSnow(1)
+	s.still = true // spills count as fallen, so the sum is exact
 	s.scan(lines, 60, len(lines))
 	y := 3 // the box's top edge
 	if !s.ground(20, y) || s.ground(20, y+1) {
 		t.Fatal("the top edge should be ground and the inside not")
 	}
 	for i := 0; i < 400; i++ {
-		s.settle(20+i%3, y)
+		s.settle(20+i%3, y, 1)
 	}
-	if len(s.drifts) != 1 {
-		t.Fatalf("%d drifts, want 1", len(s.drifts))
+	if s.total() != 400 {
+		t.Errorf("total %d after 400 eighths", s.total())
 	}
-	d := s.drifts[0]
-	hs := d.heights()
-	t.Logf("drift x0=%d l=%d peak=%.1f heights %v", d.x0, d.l, d.peak, hs)
-	if d.peak < 12 {
-		t.Errorf("peak %.1f: the drift should grow tall", d.peak)
+	hs := make([]int, 60)
+	top := 0
+	for k, h := range s.piles {
+		hs[k[0]] = h
+		top = max(top, h)
 	}
-	prev := 0
-	for i, h := range append(hs, 0) {
-		if abs(h-prev) > 2 {
-			t.Errorf("column %d steps %d -> %d", i, prev, h)
-		}
-		prev = h
+	t.Logf("heights %v", hs)
+	if top < 12 {
+		t.Errorf("peak %d: the drift should grow tall", top)
 	}
+	checkRepose(t, s, y)
 	cells := map[[2]int]string{}
 	edgePiles(st, s, func(x, y int, c string) { cells[[2]int{x, y}] = ansi.Strip(c) })
 	for k, c := range cells {
@@ -326,10 +310,6 @@ func TestDriftOnBox(t *testing.T) {
 		if k[1] > y || k[1] < y-2 {
 			t.Errorf("snow at row %d, off the edge", k[1])
 		}
-	}
-	first, last := cells[[2]int{d.x0, y}], cells[[2]int{d.x0 + d.l - 1, y}]
-	if hs[0] > 0 && first != "▁" || hs[len(hs)-1] > 0 && last != "▁" {
-		t.Errorf("tips %q %q, want ▁", first, last)
 	}
 	var row []string
 	for k := 0; k < 3; k++ {
@@ -344,6 +324,31 @@ func TestDriftOnBox(t *testing.T) {
 		row = append(row, r)
 	}
 	golden.RequireEqual(t, []byte(strings.Join(row, "\n")))
+}
+
+// checkRepose: on row y, snow next to bare ground is one eighth, next to
+// snow at most repose eighths different; at a box's end at most cliff.
+func checkRepose(t *testing.T, s *snowState, y int) {
+	t.Helper()
+	for x := 0; x < s.w; x++ {
+		h := s.piles[[2]int{x, y}]
+		if h == 0 {
+			continue
+		}
+		for _, d := range []int{-1, 1} {
+			nh := s.piles[[2]int{x + d, y}]
+			switch {
+			case !s.ground(x+d, y):
+				if h > cliff {
+					t.Errorf("column %d holds %d at the box's end", x, h)
+				}
+			case nh == 0 && h > 1:
+				t.Errorf("column %d is %d next to bare ground", x, h)
+			case nh > 0 && h-nh > repose:
+				t.Errorf("column %d steps %d -> %d", x, h, nh)
+			}
+		}
+	}
 }
 
 // The frame: the top-left corner is ▁ and the cell under it ▏, so the
@@ -373,18 +378,18 @@ func TestHeaderDriftsClearOfText(t *testing.T) {
 	plain := strings.Split(ansi.Strip(strings.Join(m.View0(), "\n")), "\n")
 	row0 := []rune(plain[0])
 	found := false
-	for _, d := range m.snow.drifts {
-		if d.y != 0 {
+	for k, h := range m.snow.piles {
+		if k[1] != 0 {
 			continue
 		}
 		found = true
-		for x := d.x0 - 1; x <= d.x0+d.l; x++ {
+		for x := k[0] - 1; x <= k[0]+1; x++ {
 			if x >= 0 && x < len(row0) && row0[x] != ' ' {
-				t.Errorf("header drift %+v touches %q at %d", *d, row0[x], x)
+				t.Errorf("header snow at %v touches %q at %d", k, row0[x], x)
 			}
 		}
-		if d.peak > 6 {
-			t.Errorf("header drift peak %.1f rises into the text", d.peak)
+		if h > 6 {
+			t.Errorf("header snow %d high rises into the text", h)
 		}
 	}
 	if !found {

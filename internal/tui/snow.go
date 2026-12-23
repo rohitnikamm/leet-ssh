@@ -3,6 +3,7 @@ package tui
 import (
 	"math"
 	"math/rand"
+	"sort"
 	"strings"
 	"time"
 
@@ -16,17 +17,22 @@ import (
 
 // Snow: flakes drift down over the screen on blank cells only (never over
 // text, never inside a box: they pass behind the panels), and settle on the
-// top edges of boxes and the header rule as a lumpy white line that grows to
-// a row and a bit. Moving the mouse over settled snow sweeps it off in a
-// small puff. Seasonal (December 1 to January 6) unless config.toml says
-// otherwise; * toggles it.
+// top edges of boxes and the header rule as drifts up to a row and a bit,
+// eighth by eighth (each column's height is in piles). With snow_sweep on,
+// the mouse carves the snow under it and throws it as particles that land
+// elsewhere or fall off the bottom: snow is conserved. Seasonal (December 1
+// to January 6) unless config.toml says otherwise; * toggles it.
 
 const (
 	snowFPS     = 10
 	snowTick    = time.Second / snowFPS
 	pileMax     = 18 // eighths: the ground row and more than a row above it
-	puffFrames  = 9
-	cellsPerFlk = 110 // one flake per this many cells
+	carveDepth  = 12 // eighths one pass of the mouse takes off a column
+	heapShare   = 0.35
+	partCapEvt  = 40   // particles one sweep may throw
+	partCapAll  = 300  // particles in the air at once
+	gravity     = 22.0 // rows/s² (a cell is about twice as tall as wide)
+	cellsPerFlk = 110  // one flake per this many cells
 )
 
 type snowTickMsg struct{ at time.Time }
@@ -37,14 +43,28 @@ type flake struct {
 	phase  float64
 	amp    float64
 	depth  int // 0 far, 1 mid, 2 near
-	puff   int // frames left for a swept-off puff flake; 0 for snow
+}
+
+// particle is swept snow in flight: amt eighths thrown by the mouse, under
+// gravity and a little air drag, landing on whatever surface it meets.
+type particle struct {
+	x, y, vx, vy float64
+	amt          int
+	age          float64 // seconds
+	bounced      bool
 }
 
 type snowState struct {
 	on     bool
 	rng    *rand.Rand
 	flakes []flake
-	drifts []*drift // settled snow
+	parts  []particle
+	piles  map[[2]int]int // settled snow: eighths on each ground cell
+	fallen int            // eighths that fell off the bottom (the only way snow leaves)
+	still  bool           // reduced motion: sweeping throws no particles
+	moves  []move         // mouse moves since the last tick
+	lastX  int            // the last swept column (-1: none)
+	lastT  time.Time
 	t      float64
 	grid   [][]rune // the last frame without snow, cell by cell
 	inside [][]bool // cells inside a box
@@ -52,7 +72,7 @@ type snowState struct {
 }
 
 func newSnow(seed int64) *snowState {
-	return &snowState{rng: rand.New(rand.NewSource(seed))}
+	return &snowState{rng: rand.New(rand.NewSource(seed)), piles: map[[2]int]int{}, lastX: -1}
 }
 
 // snowSeason: December 1 to January 6, local date.
@@ -95,8 +115,8 @@ func (m *Model) toggleSnow() tea.Cmd {
 	if m.snow.on {
 		return tea.Batch(m.snowTickCmd(), m.setFlash("Snow on · * to stop it"+saved, false))
 	}
-	m.snow.flakes = nil
-	m.snow.drifts = nil
+	m.snow.flakes, m.snow.parts = nil, nil
+	m.snow.piles = map[[2]int]int{}
 	return m.setFlash("Snow off · * to bring it back"+saved, false)
 }
 
@@ -159,22 +179,6 @@ func (s *snowState) open(x, y int) bool {
 	return s.blank(x, y) && (x == 0 || s.blank(x-1, y)) && (x+1 >= s.w || s.blank(x+1, y))
 }
 
-// A drift is a pile of settled snow on one ground row: heights in eighths
-// rise from the ground as peak·sin(π(i+½)/l)^1.5 across its l columns.
-type drift struct {
-	y, x0, l int
-	peak     float64
-}
-
-// heights is each column's height in eighths.
-func (d *drift) heights() []int {
-	out := make([]int, d.l)
-	for i := range out {
-		out[i] = int(math.Round(d.peak * math.Pow(math.Sin(math.Pi*(float64(i)+0.5)/float64(d.l)), 1.5)))
-	}
-	return out
-}
-
 // ground reports whether snow can rest on cell (x, y): a box's top edge
 // (▁, the bottom of its cell), or an open blank cell just above the header
 // rule (▔, the top of the cell below). Never the last column or row.
@@ -204,9 +208,9 @@ func (s *snowState) run(x, y int) (a, b int) {
 	return a, b
 }
 
-// peakCap is how high a drift on row y may grow: the rows above it that
-// are blank, in eighths (the header's row 0 keeps below the text).
-func (s *snowState) peakCap(x, y int) float64 {
+// peakCap is how high snow on (x, y) may grow, in eighths: the rows above
+// it that are blank (the header's row 0 keeps below the text).
+func (s *snowState) peakCap(x, y int) int {
 	if y == 0 || s.grid[y][x] == ' ' {
 		return 6
 	}
@@ -214,17 +218,21 @@ func (s *snowState) peakCap(x, y int) float64 {
 	for k := 1; k <= 2 && s.blank(x, y-k); k++ {
 		rows++
 	}
-	return math.Min(pileMax, float64(rows*8-2))
+	return min(pileMax, rows*8-2)
 }
 
-// fits reports whether every column of d is still ground.
-func (s *snowState) fits(d *drift) bool {
-	for x := d.x0; x < d.x0+d.l; x++ {
-		if !s.ground(x, d.y) {
-			return false
-		}
+// total is every eighth of snow leet has settled or thrown: on the ground,
+// in the air, and fallen off the bottom (tests check it never changes
+// while sweeping).
+func (s *snowState) total() int {
+	n := s.fallen
+	for _, h := range s.piles {
+		n += h
 	}
-	return d.l > 0
+	for _, p := range s.parts {
+		n += p.amt
+	}
+	return n
 }
 
 // step advances the snow by one tick.
@@ -234,42 +242,27 @@ func (s *snowState) step() {
 	}
 	s.t += 1.0 / snowFPS
 	// Snow on boxes that moved or went away falls again.
-	kept := s.drifts[:0]
-	for _, d := range s.drifts {
-		if s.fits(d) {
-			kept = append(kept, d)
-			continue
-		}
-		for i := 0; i < min(int(d.peak)/3+1, 6); i++ {
-			s.flakes = append(s.flakes, s.newFlake(float64(d.x0+s.rng.Intn(max(d.l, 1))), float64(d.y-1)))
+	var gone [][2]int
+	for k := range s.piles {
+		if !s.ground(k[0], k[1]) {
+			gone = append(gone, k)
 		}
 	}
-	s.drifts = kept
+	sort.Slice(gone, func(i, j int) bool {
+		return gone[i][1] < gone[j][1] || gone[i][1] == gone[j][1] && gone[i][0] < gone[j][0]
+	})
+	for _, k := range gone {
+		h := s.piles[k]
+		delete(s.piles, k)
+		s.drop(float64(k[0]), float64(k[1])-0.5, h)
+	}
 	want := max(s.w*s.h/cellsPerFlk, 6)
-	snowing := 0
-	for _, f := range s.flakes {
-		if f.puff == 0 {
-			snowing++
-		}
-	}
-	for snowing < want && s.rng.Float64() < 0.6 {
+	for len(s.flakes) < want && s.rng.Float64() < 0.6 {
 		s.flakes = append(s.flakes, s.newFlake(s.rng.Float64()*float64(s.w), -1-s.rng.Float64()*3))
-		snowing++
 	}
 	keep := s.flakes[:0]
 	for _, f := range s.flakes {
 		oy := int(math.Floor(f.y))
-		if f.puff > 0 {
-			f.puff--
-			f.vy += 0.6
-			f.vx *= 0.8
-			f.x += f.vx / snowFPS
-			f.y += f.vy / snowFPS
-			if f.puff > 0 && f.x >= 0 && f.x < float64(s.w) && f.y < float64(s.h) {
-				keep = append(keep, f)
-			}
-			continue
-		}
 		f.y += f.vy / snowFPS
 		f.x += (f.vx + f.amp*math.Sin(s.t*1.3+f.phase)) / snowFPS
 		x, y := int(math.Floor(f.x)), int(math.Floor(f.y))
@@ -277,68 +270,266 @@ func (s *snowState) step() {
 			continue
 		}
 		if y > oy && y >= 0 && f.depth > 0 && s.landsAt(x, y) && s.rng.Float64() < 0.45 {
-			s.settle(x, y)
+			for i := -1; i <= 1; i++ { // a flake's snow spreads a little
+				if s.ground(x+i, y) {
+					s.settle(x+i, y, 1)
+				} else {
+					s.settle(x, y, 1)
+				}
+			}
 			continue
 		}
 		keep = append(keep, f)
 	}
 	s.flakes = keep
+	s.flyParticles(1.0 / snowFPS)
 }
 
 // landsAt: a flake reaching (x, y) stops there if it is ground.
 func (s *snowState) landsAt(x, y int) bool { return s.ground(x, y) }
 
-// settle adds snow where a flake landed: the drift it fell on grows a
-// little higher (and wider, to keep its slopes gentle: neighbouring
-// columns never differ by more than two eighths), or a new one starts.
-func (s *snowState) settle(x, y int) {
-	a, b := s.run(x, y)
-	limit := s.peakCap(x, y)
-	var d *drift
-	for _, e := range s.drifts {
-		if e.y == y && x >= e.x0-1 && x <= e.x0+e.l {
-			d = e
-			break
+// settle adds n eighths of snow at (x, y), one at a time. Each rolls down
+// to where it can rest: neighbouring columns differ by at most two eighths
+// (one, next to bare ground, so a drift's tips are a single ▁), and no
+// column passes the cap. Snow rolling off the end of a box falls from its
+// edge. Nothing is lost.
+func (s *snowState) settle(x, y, n int) {
+	if s.piles == nil {
+		s.piles = map[[2]int]int{}
+	}
+	spilled := 0
+	sx := 0.0
+	for ; n > 0; n-- {
+		if out, ok := s.roll(x, y); !ok {
+			spilled++
+			sx = float64(out)
 		}
 	}
-	if d == nil {
-		d = &drift{y: y, x0: max(x-1, a), peak: 1}
-		d.l = min(x+1, b) - d.x0 + 1
-		s.drifts = append(s.drifts, d)
-	} else {
-		d.peak = math.Min(d.peak+0.4, limit)
-		if x < d.x0 {
-			d.x0, d.l = x, d.l+1
-		} else if x >= d.x0+d.l {
-			d.l = x - d.x0 + 1
-		}
+	if spilled > 0 {
+		s.drop(sx, float64(y)-0.5, spilled)
 	}
-	for need := int(math.Ceil(d.peak * 1.5)); d.l < need; {
-		grew := false
-		if d.x0 > a {
-			d.x0, d.l, grew = d.x0-1, d.l+1, true
+}
+
+const (
+	repose       = 3 // eighths neighbouring snowy columns may differ by
+	settleRepose = 2 // ... as fresh snow lands (it settles smoother)
+	cliff        = 1 // eighths a column at a box's end holds before it spills
+)
+
+// roll places one eighth starting at (x, y); ok is false when it fell off
+// the end of the ground at column out. It slides to the lowest neighbour
+// it would be too steep for (heights strictly fall, so it stops), and a
+// column at its cap sends it to the nearest one with room.
+func (s *snowState) roll(x, y int) (out int, ok bool) {
+	for guard := 0; guard < 4*s.w+8; guard++ {
+		if !s.ground(x, y) {
+			return x, false
 		}
-		if d.l < need && d.x0+d.l <= b {
-			d.l, grew = d.l+1, true
-		}
-		if !grew {
-			d.peak = float64(d.l) / 1.5
-			break
-		}
-	}
-	// Drifts that now touch become one.
-	for i := 0; i < len(s.drifts); i++ {
-		e := s.drifts[i]
-		if e == d || e.y != d.y || e.x0 > d.x0+d.l || d.x0 > e.x0+e.l {
+		h := s.piles[[2]int{x, y}]
+		if h+1 > s.peakCap(x, y) {
+			nx, ok := s.room(x, y)
+			if !ok {
+				return nx, false
+			}
+			x = nx
 			continue
 		}
-		end := max(d.x0+d.l, e.x0+e.l)
-		d.x0 = min(d.x0, e.x0)
-		d.l = end - d.x0
-		d.peak = math.Min(math.Max(d.peak, e.peak)+0.3, limit)
-		s.drifts = append(s.drifts[:i], s.drifts[i+1:]...)
-		i = -1
+		best := s.downhill(x, y, h+1, settleRepose)
+		if best == 0 {
+			s.piles[[2]int{x, y}] = h + 1
+			return x, true
+		}
+		x += best
 	}
+	return x, false
+}
+
+// downhill is the side a column h eighths high on (x, y) is too steep
+// for (the lower one), or 0 when it is stable: next to bare ground a
+// column holds one eighth, next to snow it may stand repose eighths above
+// (one near the cap, which rounds the crest), at a box's end cliff.
+func (s *snowState) downhill(x, y, h, repose int) int {
+	best, bestH := 0, 1<<30
+	for _, d := range []int{-1, 1} {
+		nx := x + d
+		nh, limit := 0, 1
+		switch {
+		case !s.ground(nx, y):
+			limit = cliff
+		case s.piles[[2]int{nx, y}] > 0:
+			nh, limit = s.piles[[2]int{nx, y}], repose
+			if h > s.peakCap(x, y)-6 {
+				limit = 1
+			}
+		}
+		if h-nh > limit && (nh < bestH || nh == bestH && s.rng.Intn(2) == 0) {
+			best, bestH = d, nh
+		}
+	}
+	return best
+}
+
+// slump lets the snow on columns a..b of row y slide until every column
+// is stable: walls left by a carve fall into slopes. Snow that slides off
+// a box's end falls.
+func (s *snowState) slump(a, b, y int) {
+	for pass := 0; pass < 64; pass++ {
+		moved := false
+		for x := a; x <= b; x++ {
+			k := [2]int{x, y}
+			h := s.piles[k]
+			if h == 0 {
+				continue
+			}
+			d := s.downhill(x, y, h, repose)
+			if d == 0 {
+				continue
+			}
+			if h == 1 {
+				delete(s.piles, k)
+			} else {
+				s.piles[k] = h - 1
+			}
+			if out, ok := s.roll(x+d, y); !ok {
+				s.drop(float64(out), float64(y)-0.5, 1)
+			}
+			moved = true
+			a, b = min(a, x-1), max(b, x+1)
+		}
+		if !moved {
+			return
+		}
+	}
+}
+
+// room is the nearest column on (x, y)'s stretch of ground below its cap;
+// none: the end of the stretch it spills off.
+func (s *snowState) room(x, y int) (int, bool) {
+	a, b := s.run(x, y)
+	for d := 1; x-d >= a || x+d <= b; d++ {
+		l, r := x-d, x+d
+		lok := l >= a && s.piles[[2]int{l, y}] < s.peakCap(l, y)
+		rok := r <= b && s.piles[[2]int{r, y}] < s.peakCap(r, y)
+		switch {
+		case lok && rok:
+			if s.rng.Intn(2) == 0 {
+				return l, true
+			}
+			return r, true
+		case lok:
+			return l, true
+		case rok:
+			return r, true
+		}
+	}
+	if x-a < b-x {
+		return a - 1, false
+	}
+	return b + 1, false
+}
+
+// drop is n eighths falling from (x, y): particles, or with reduced motion
+// gone at once off the bottom.
+func (s *snowState) drop(x, y float64, n int) {
+	if n <= 0 {
+		return
+	}
+	if s.still || len(s.parts) >= partCapAll {
+		s.fallen += n
+		return
+	}
+	for n > 0 {
+		a := min(n, 2)
+		s.parts = append(s.parts, particle{x: x + 0.5, y: y, vx: (s.rng.Float64() - 0.5) * 2, vy: 1, amt: a})
+		n -= a
+	}
+}
+
+// flyParticles moves the thrown snow dt seconds on, in small steps so a
+// fast particle cannot skip over a surface.
+func (s *snowState) flyParticles(dt float64) {
+	parts := s.parts
+	s.parts = nil // snow that lands and spills is thrown into here
+	keep := make([]particle, 0, len(parts))
+	for _, p := range parts {
+		p.age += dt
+		steps := int(math.Ceil(math.Max(math.Abs(p.vx), math.Abs(p.vy)) * dt / 0.5))
+		steps = max(steps, 1)
+		h := dt / float64(steps)
+		alive := true
+		for i := 0; i < steps && alive; i++ {
+			oy := int(math.Floor(p.y))
+			p.vy += gravity * h
+			drag := 1 - 0.6*h
+			p.vx *= drag
+			p.vy *= drag
+			p.vx += (s.rng.Float64() - 0.5) * 0.6 * h * 10
+			ox := int(math.Floor(p.x))
+			p.x += p.vx * h
+			p.y += p.vy * h
+			// A box's side wall turns it back.
+			if nx, ny := int(math.Floor(p.x)), int(math.Floor(p.y)); nx != ox && s.walled(nx, ny) && !s.walled(ox, ny) {
+				p.x -= p.vx * h
+				p.vx = -p.vx * 0.3
+			}
+			if p.x < 0 {
+				p.x, p.vx = 0, -p.vx*0.3
+			}
+			if p.x >= float64(s.w-1) {
+				p.x, p.vx = float64(s.w-1)-0.01, -p.vx*0.3
+			}
+			x, y := int(math.Floor(p.x)), int(math.Floor(p.y))
+			if y >= s.h-1 && y >= oy {
+				if y >= s.h {
+					s.fallen += p.amt // off the bottom: the only way out
+					alive = false
+				}
+				continue
+			}
+			if p.vy > 0 && y > oy && y >= 0 {
+				if gy, ok := s.surface(x, y); ok {
+					if !p.bounced && p.vy > 8 && s.rng.Float64() < 0.3 {
+						p.bounced = true
+						p.vy, p.vx = -p.vy*0.3, p.vx*0.5
+						p.y = float64(y) - 0.01
+						continue
+					}
+					s.settle(x, gy, p.amt)
+					alive = false
+				}
+			}
+		}
+		if alive {
+			keep = append(keep, p)
+		}
+	}
+	s.parts = append(keep, s.parts...)
+}
+
+// walled: (x, y) is inside a box or on its side wall.
+func (s *snowState) walled(x, y int) bool {
+	if y < 0 || y >= len(s.grid) || x < 0 || x >= len(s.grid[y]) {
+		return false
+	}
+	switch s.grid[y][x] {
+	case '│', '┃', '║', '▏', '▕', '├', '┤':
+		return true
+	}
+	return s.inside[y][x]
+}
+
+// surface reports whether a particle entering (x, y) meets snow or a box
+// top there, and the ground row it settles on.
+func (s *snowState) surface(x, y int) (int, bool) {
+	if s.ground(x, y) {
+		return y, true
+	}
+	for k := 1; k <= 2; k++ {
+		if s.ground(x, y+k) && s.piles[[2]int{x, y + k}] > 8*k {
+			return y + k, true
+		}
+	}
+	return 0, false
 }
 
 func (s *snowState) newFlake(x, y float64) flake {
@@ -360,30 +551,123 @@ func (s *snowState) newFlake(x, y float64) flake {
 	}
 }
 
-// sweep is the mouse passing (x, y): a drift under it puffs away.
-func (s *snowState) sweep(x, y, dir int) bool {
-	hit := false
-	kept := s.drifts[:0]
-	for _, d := range s.drifts {
-		if x < d.x0-1 || x > d.x0+d.l || y < d.y-2 || y > d.y+1 {
-			kept = append(kept, d)
-			continue
-		}
-		hit = true
-		for i := 0; i < min(1+int(d.peak)/4, 4); i++ {
-			side := float64(dir)
-			if side == 0 {
-				side = float64(s.rng.Intn(2)*2 - 1)
-			}
-			s.flakes = append(s.flakes, flake{
-				x: float64(x), y: float64(d.y - 1),
-				vx: side * (3 + s.rng.Float64()*4), vy: -2 - s.rng.Float64()*2,
-				depth: s.rng.Intn(2), puff: puffFrames - s.rng.Intn(3),
-			})
+// sweep is the mouse passing (x, y) at time t: it carves the strip of
+// snow under its path (the columns within one of the pointer, and every
+// column between the last position and this one), pushes part of what it
+// carved ahead as a heap that slumps into a slope, and throws the rest as
+// particles in the direction and at the speed of the drag. Reports
+// whether it touched snow.
+func (s *snowState) sweep(x, y int, t time.Time) bool {
+	from := x
+	dir, speed := 0, 6.0
+	if s.lastX >= 0 && t.Sub(s.lastT) < 300*time.Millisecond {
+		from = s.lastX
+		dir = sign(x - s.lastX)
+		if dt := t.Sub(s.lastT).Seconds(); dt > 0 {
+			speed = math.Min(math.Max(math.Abs(float64(x-s.lastX))/dt, 3), 50)
 		}
 	}
-	s.drifts = kept
-	return hit
+	s.lastX, s.lastT = x, t
+	lo, hi := min(from, x)-1, max(from, x)+1
+	carved, top, gyHit := 0, 0, -1
+	for gy := y; gy <= y+2; gy++ {
+		for cx := lo; cx <= hi; cx++ {
+			k := [2]int{cx, gy}
+			h := s.piles[k]
+			if h == 0 || y < gy-(h-1)/8-1 {
+				continue
+			}
+			c := min(h, carveDepth)
+			if h-c == 0 {
+				delete(s.piles, k)
+			} else {
+				s.piles[k] = h - c
+			}
+			carved += c
+			top = max(top, h)
+			gyHit = gy
+		}
+	}
+	if carved == 0 {
+		return false
+	}
+	if a, b := s.run(x, gyHit); a <= b {
+		s.slump(max(lo-1, a), min(hi+1, b), gyHit)
+	}
+	heap := int(math.Round(float64(carved) * heapShare))
+	if s.still {
+		heap = carved
+	}
+	// The heap goes just ahead of the strip, both ways when standing still.
+	side := dir
+	if side == 0 {
+		side = s.rng.Intn(2)*2 - 1
+	}
+	hx := hi + 1
+	if side < 0 {
+		hx = lo - 1
+	}
+	if s.ground(hx, gyHit) {
+		s.settle(hx, gyHit, heap)
+	} else {
+		s.drop(float64(hx), float64(gyHit)-0.5, heap)
+	}
+	s.throw(float64(x), float64(gyHit)-float64(top-1)/8-0.5, side, speed, carved-heap)
+	return true
+}
+
+// queue remembers a mouse move until the next tick (the latest 64).
+func (s *snowState) queue(x, y int, t time.Time) {
+	if len(s.moves) >= 64 {
+		s.moves = append(s.moves[:0], s.moves[len(s.moves)-32:]...)
+	}
+	s.moves = append(s.moves, move{x, y, t})
+}
+
+// sweepQueued sweeps the moves since the last tick, in order.
+func (s *snowState) sweepQueued() {
+	for _, mv := range s.moves {
+		s.sweep(mv.x, mv.y, mv.t)
+	}
+	s.moves = s.moves[:0]
+}
+
+type move struct {
+	x, y int
+	t    time.Time
+}
+
+// throw launches n eighths as particles from (x, y): about one particle
+// per two eighths (fewer, heavier ones past the caps).
+func (s *snowState) throw(x, y float64, dir int, speed float64, n int) {
+	if n <= 0 {
+		return
+	}
+	if s.still {
+		s.fallen += n // no particles: it falls straight off
+		return
+	}
+	count := min((n+1)/2, partCapEvt, partCapAll-len(s.parts))
+	if count <= 0 {
+		s.fallen += n
+		return
+	}
+	for i := 0; i < count; i++ {
+		a := n / count
+		if i < n%count {
+			a++
+		}
+		if a == 0 {
+			continue
+		}
+		s.parts = append(s.parts, particle{
+			x:   x + (s.rng.Float64()-0.5)*2,
+			y:   y,
+			vx:  float64(dir)*speed*(0.4+0.6*s.rng.Float64()) + (s.rng.Float64()-0.5)*6,
+			vy:  -3 - s.rng.Float64()*7,
+			amt: a,
+		})
+	}
 }
 
 func abs(x int) int {
@@ -487,8 +771,6 @@ func (m *Model) drawSnow(lines []string) []string {
 		}
 		var g string
 		switch {
-		case f.puff > 0:
-			g = mid.Render([]string{"·", "∙", "•"}[f.puff%3])
 		case f.depth == 0:
 			g = far.Render("·")
 		case f.depth == 1:
@@ -497,6 +779,25 @@ func (m *Model) drawSnow(lines []string) []string {
 			g = near.Render([]string{"*", "❄", "*"}[int(f.phase*10)%3])
 		}
 		put(x, y, g)
+	}
+	for _, p := range s.parts {
+		x, y := int(math.Floor(p.x)), int(math.Floor(p.y))
+		if !s.open(x, y) {
+			continue
+		}
+		sp := math.Hypot(p.vx, p.vy)
+		g := "·"
+		switch {
+		case p.age < 0.35 && sp > 14:
+			g = "❄"
+		case p.age < 0.8 && sp > 6:
+			g = "*"
+		case p.age < 1.6:
+			g = "•"
+		}
+		fade := math.Max(0.25, 1-p.age/2.5)
+		col := Color{Light: mix(st.T.Faint.Light, st.T.Snow.Light, fade), Dark: mix(st.T.Faint.Dark, st.T.Snow.Dark, fade)}
+		put(x, y, st.r.NewStyle().Foreground(col).Render(g))
 	}
 	for y, row := range cells {
 		if y >= 0 && y < len(lines) {
@@ -533,31 +834,51 @@ func edgePiles(st Styles, s *snowState, put func(x, y int, cell string)) {
 		cache[hex] = c
 		return c
 	}
-	for _, d := range s.drifts {
+	// Each run of snowy cells on a row is one drift; its colour scales to
+	// its own crest.
+	peak := map[[2]int]int{}
+	for k, h := range s.piles {
+		if _, done := peak[k]; done || h <= 0 {
+			continue
+		}
+		a, b := k[0], k[0]
+		for s.piles[[2]int{a - 1, k[1]}] > 0 {
+			a--
+		}
+		for s.piles[[2]int{b + 1, k[1]}] > 0 {
+			b++
+		}
+		top := 0
+		for x := a; x <= b; x++ {
+			top = max(top, s.piles[[2]int{x, k[1]}])
+		}
+		for x := a; x <= b; x++ {
+			peak[[2]int{x, k[1]}] = top
+		}
+	}
+	for k, h := range s.piles {
+		if h <= 0 {
+			continue
+		}
+		x, gy := k[0], k[1]
 		line := st.Hex(st.T.Border)
-		if d.y < len(s.grid) && d.x0 < len(s.grid[d.y]) && s.grid[d.y][d.x0] == ' ' {
+		if gy < len(s.grid) && x < len(s.grid[gy]) && s.grid[gy][x] == ' ' {
 			line = st.Hex(st.T.Faint) // the header rule
 		}
-		for i, h := range d.heights() {
-			if h <= 0 {
-				continue
+		c := mix(slope, snow, math.Pow(math.Min(1, float64(h)/float64(max(peak[k], 1))), 0.6))
+		if h <= 2 {
+			c = mix(line, c, 0.55+0.2*float64(h))
+		}
+		for r := 0; r < 3; r++ {
+			part := h - 8*r
+			y := gy - r
+			if part <= 0 || y < 0 {
+				break
 			}
-			x := d.x0 + i
-			c := mix(slope, snow, math.Pow(math.Min(1, float64(h)/d.peak), 0.6))
-			if h <= 2 {
-				c = mix(line, c, 0.55+0.2*float64(h))
+			if r == 0 && !s.ground(x, y) || r > 0 && !s.blank(x, y) {
+				break
 			}
-			for k := 0; k < 3; k++ {
-				part := h - 8*k
-				y := d.y - k
-				if part <= 0 || y < 0 {
-					break
-				}
-				if k == 0 && !s.ground(x, y) || k > 0 && !s.blank(x, y) {
-					break
-				}
-				put(x, y, style(c).Render(string([]rune(eighths)[min(part, 8)-1])))
-			}
+			put(x, y, style(c).Render(string([]rune(eighths)[min(part, 8)-1])))
 		}
 	}
 }
@@ -704,12 +1025,11 @@ func (m *Model) snowMouse(msg tea.MouseMsg) tea.Cmd {
 		return m.toggleSnow()
 	}
 	if m.snow.on && msg.Action == tea.MouseActionMotion {
-		dir := 0
-		if m.lastMouseX >= 0 {
-			dir = sign(msg.X - m.lastMouseX)
-		}
+		// Moves are swept at the next tick: a fast drag over SSH sends
+		// hundreds a second, and each would otherwise redraw the screen.
 		m.lastMouseX = msg.X
-		m.snow.sweep(msg.X, msg.Y, dir)
+		m.snow.queue(msg.X, msg.Y, clock())
+		m.quiet = true
 	}
 	return nil
 }

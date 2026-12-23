@@ -85,6 +85,8 @@ type Model struct {
 	advent        adventState
 	adventSetting string
 	lastFrame     []string          // the last frame before snow
+	lastView      string            // the last frame drawn
+	quiet         bool              // nothing changed since lastView (a queued mouse move)
 	synced        map[string]string // statuses learned from LeetCode this session
 
 	themes *themePicker // the , screen, when open
@@ -300,6 +302,7 @@ func (m *Model) noticeSignIn(reload bool) tea.Cmd {
 
 // Update handles a message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	m.quiet = false
 	mod, cmd := m.update(msg)
 	if c := m.adventCheck(); c != nil {
 		cmd = tea.Batch(cmd, c)
@@ -364,6 +367,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if !m.snow.on {
 			return m, nil
 		}
+		m.snow.still = !m.anim
+		m.snow.sweepQueued()
 		m.snow.step()
 		return m, m.snowTickCmd()
 	case tea.MouseMsg:
@@ -629,6 +634,9 @@ func (m *Model) tooSmall() string {
 }
 
 func (m *Model) View() string {
+	if m.quiet && m.lastView != "" {
+		return m.lastView
+	}
 	if m.w < minWidth || m.h < minHeight {
 		return m.tooSmall()
 	}
@@ -690,7 +698,8 @@ func (m *Model) View() string {
 	lines = m.drawSnow(lines)
 	lines = m.paintBackground(lines)
 	lines[len(lines)-1] += imgSeq
-	return strings.Join(lines, "\n")
+	m.lastView = strings.Join(lines, "\n")
+	return m.lastView
 }
 
 // fit pads or cuts s to exactly w×h.
