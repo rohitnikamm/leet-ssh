@@ -3,21 +3,21 @@
  15. 3Sum   Medium   Array · Two Pointers · Sorting                 ◐ Attempted
 ╭──────────────────────────────────────────────────────────────────────────────╮
 │ Given an integer array nums, return all the triplets [nums[i], nums[j],      │
-│ nums[k]] such that i != j, i != k, and j != k, and nums[i] + nums[j] +       │
 │ n╭────────────────────────────────────────────────────────────────────────╮  │
-│  │                                                                        │  │
-│ N│  ✗  Wrong Answer                                                       │  │
-│  │     12 / 315 testcases passed · Python3                                │  │
+│ n│                                                                        │  │
+│  │  ✗ Wrong Answer                                                        │  │
+│ N│                                                                        │  │
+│  │  12 / 315 testcases passed                                             │  │
 │ E│                                                                        │  │
 │  │  Input     [-2,0,1,1,2]                                                │  │
 │  │  Output    [[-2,0,2]]                                                  │  │
 │  │  Expected  [[-2,0,2],[-2,1,1]]                                         │  │
 │  │                                                                        │  │
+│  │  i try this input                                                      │  │
+│  │                                                                        │  │
 │  │  enter close · e edit · r run · s submit                               │  │
 │  │                                                                        │  │
 │  ╰────────────────────────────────────────────────────────────────────────╯  │
-│   The distinct triplets are [-1,0,1] and [-1,-1,2].                          │
-│   Notice that the order of the output and the order of the triplets does     │
 │ not matter.                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯
  Python 3 · ~/leet/solutions/3sum.py · run: examples                         0%

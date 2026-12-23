@@ -6,30 +6,30 @@
 │ != k, and nums[i] + nums[j] + nums[k] == 0.                                                                          │
 │                                                                                                                      │
 │ Notice that the solution set must not contain duplicate triplets.                                                    │
-│                     ╭──────────────────────────────────────────────────────────────────────────╮                     │
-│ Example 1:          │                                                                          │                     │
-│                     │  ✗  Wrong Answer · 2 / 3 sample cases passed                             │                     │
-│   Input: nums = [-1,│     0 ms · Python3                                                       │                     │
-│   Output: [[-1,-1,2]│                                                                          │                     │
-│   Explanation:      │  Case 1 ✗                                                                │                     │
-│   nums[0] + nums[1] │  Input     [-1,0,1,2,-1,-4]                                              │                     │
-│   nums[1] + nums[2] │  Output    [[-1,-1,2]]                                                   │                     │
-│   nums[0] + nums[3] │  Expected  [[-1,-1,2],[-1,0,1]]                                          │                     │
-│   The distinct tripl│  Stdout    debug: sorted                                                 │                     │
-│   Notice that the or│                                                                          │                     │
-│                     │  Case 2 ✓                                                                │                     │
-│ Example 2:          │  Input     [0,1,1]                                                       │                     │
-│                     │  Output    []                                                            │                     │
-│   Input: nums = [0,1│  Expected  []                                                            │                     │
-│   Output: []        │                                                                          │                     │
-│   Explanation: The o│  Case 3 ✓                                                                │                     │
-│                     │  Input     [0,0,0]                                                       │                     │
-│ Example 3:          │  Output    [[0,0,0]]                                                     │                     │
-│                     │  Expected  [[0,0,0]]                                                     │                     │
-│   Input: nums = [0,0│                                                                          │                     │
-│   Output: [[0,0,0]] │  enter close · e edit · r run · s submit                                 │                     │
-│   Explanation: The o│                                                                          │                     │
-│                     ╰──────────────────────────────────────────────────────────────────────────╯                     │
+│                                                                                                                      │
+│ Example 1:                                                                                                           │
+│                                                                                                                      │
+│   Input: nums = [-1,0,1,2,-1,-4]                                                                                     │
+│   Output: [[-1,-1,╭──────────────────────────────────────────────────────────────────────────────╮                   │
+│   Explanation:    │                                                                              │                   │
+│   nums[0] + nums[1│  ✗ Wrong Answer                                                              │                   │
+│   nums[1] + nums[2│                                                                              │                   │
+│   nums[0] + nums[3│  2 / 3 sample cases passed                                                   │                   │
+│   The distinct tri│                                                                              │                   │
+│   Notice that the │  Input     [-1,0,1,2,-1,-4]                                                  │                   │
+│                   │  Output    [[-1,-1,2]]                                                       │                   │
+│ Example 2:        │  Expected  [[-1,-1,2],[-1,0,1]]                                              │                   │
+│                   │                                                                              │                   │
+│   Input: nums = [0│  Case 1 ✗ · Case 2 ✓ · Case 3 ✓                                              │                   │
+│   Output: []      │                                                                              │                   │
+│   Explanation: The│  i try this input                                                            │                   │
+│                   │                                                                              │                   │
+│ Example 3:        │  enter close · e edit · r run · s submit                                     │                   │
+│                   │                                                                              │                   │
+│   Input: nums = [0╰──────────────────────────────────────────────────────────────────────────────╯                   │
+│   Output: [[0,0,0]]                                                                                                  │
+│   Explanation: The only possible triplet sums up to 0.                                                               │
+│                                                                                                                      │
 │ Constraints:                                                                                                         │
 │                                                                                                                      │
 │ • 3 <= nums.length <= 3000                                                                                           │

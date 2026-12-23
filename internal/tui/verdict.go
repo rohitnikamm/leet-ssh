@@ -3,6 +3,8 @@ package tui
 import (
 	"errors"
 	"fmt"
+	"net"
+	"regexp"
 	"strings"
 	"time"
 
@@ -11,9 +13,36 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/leetcode"
+	"github.com/rohitnikamm/leet/internal/lists"
+)
+
+// The result card. Every outcome lands in one of seven states, each with
+// its own badge and colour:
+//
+//	Accepted          green check    testcases, runtime and memory, list progress
+//	Wrong Answer      red X          input, your output, the expected output
+//	Runtime/Compile   purple bolt    the error, your code around the line
+//	Time/Memory/Output limit  amber hourglass
+//	Can't reach LeetCode      blue cloud     code saved, retrying with backoff
+//	Signed out        gold padlock   how to sign in again
+//
+// No raw Go error ever shows; LeetCode's own error text does (it is about
+// the user's code).
+
+type resultState int
+
+const (
+	rsJudging resultState = iota
+	rsAccepted
+	rsWrong
+	rsError
+	rsLimit
+	rsOffline
+	rsSignedOut
 )
 
 // verdictView is the card that shows judging, then the result.
@@ -28,10 +57,14 @@ type verdictView struct {
 	split   bool   // shown in the split view's strip
 	note    string // e.g. the advent bulb this Accepted lit
 
-	frame   int // tick-in animation frame
-	rt, mem progress.Model
-	vp      viewport.Model
-	w, h    int
+	state    resultState
+	frame    int // animation frame (tickFrames: at rest)
+	rt, mem  progress.Model
+	vp       viewport.Model
+	w, h     int
+	retryIn  int // seconds to the next automatic retry (offline)
+	retryGen int // which countdown the ticks belong to
+	attempt  int // retries so far (backoff)
 }
 
 type verdictMsg struct {
@@ -41,20 +74,26 @@ type verdictMsg struct {
 
 type tickInMsg struct{ at time.Time }
 
+// retryTickMsg counts the offline card down; retryNowMsg judges again.
+type retryTickMsg struct{ gen int }
+type retryNowMsg struct{ kind leetcode.Kind }
+
 const tickFrames = 14
+
+// retryDelays is the backoff for automatic retries, in seconds.
+var retryDelays = []int{5, 10, 20, 40, 60}
 
 func newVerdictView(m *Model, kind leetcode.Kind) *verdictView {
 	v := &verdictView{m: m, kind: kind, judging: true, started: m.o.Now()}
-	mk := func() progress.Model {
-		from, to := m.st.Hex(m.st.T.Medium), m.st.Hex(m.st.T.Easy)
+	mk := func(c Color) progress.Model {
 		return progress.New(
-			progress.WithGradient(from, to),
+			progress.WithSolidFill(m.st.Hex(c)),
 			progress.WithoutPercentage(),
 			progress.WithColorProfile(m.o.Renderer.ColorProfile()),
-			progress.WithWidth(20),
+			progress.WithWidth(14),
 		)
 	}
-	v.rt, v.mem = mk(), mk()
+	v.rt, v.mem = mk(m.st.T.Good), mk(m.st.T.Good)
 	v.rt.Empty, v.mem.Empty = '━', '━'
 	v.rt.Full, v.mem.Full = '━', '━'
 	v.rt.EmptyColor, v.mem.EmptyColor = m.st.Hex(m.st.T.Faint), m.st.Hex(m.st.T.Faint)
@@ -62,13 +101,10 @@ func newVerdictView(m *Model, kind leetcode.Kind) *verdictView {
 	return v
 }
 
-func (v *verdictView) cardWidth() int { return max(min(v.w-6, 76), 40) }
+func (v *verdictView) cardWidth() int { return max(min(v.w-6, 80), 40) }
 
 func (v *verdictView) resize(w, h int) {
 	v.w, v.h = w, h
-	inner := v.cardWidth() - 6
-	barW := max(inner-9-10-2-12-1, 8) // label, value, gap, beats 100.0%
-	v.rt.Width, v.mem.Width = barW, barW
 }
 
 func (v *verdictView) tick() tea.Cmd {
@@ -82,20 +118,61 @@ func pct(p *float64) float64 {
 	return *p / 100
 }
 
+// classify puts a result (or an error) in one of the states.
+func classify(res *leetcode.Verdict, err error) resultState {
+	if err != nil {
+		var se *app.SignInError
+		if errors.As(err, &se) || errors.Is(err, leetcode.ErrSignedOut) || errors.Is(err, leetcode.ErrRejected) {
+			return rsSignedOut
+		}
+		var he *leetcode.HTTPError
+		if errors.As(err, &he) && (he.Status == 401 || he.Status == 403) {
+			return rsSignedOut
+		}
+		return rsOffline
+	}
+	switch res.StatusCode {
+	case leetcode.StatusAccepted:
+		return rsAccepted
+	case leetcode.StatusWrongAnswer:
+		return rsWrong
+	case leetcode.StatusRuntimeError, leetcode.StatusCompileError:
+		return rsError
+	case leetcode.StatusTimeLimit, leetcode.StatusMemoryLimit, leetcode.StatusOutputLimit:
+		return rsLimit
+	}
+	if res.Accepted {
+		return rsAccepted
+	}
+	return rsOffline // the judge's own trouble (internal error, judge timeout, ...)
+}
+
 // finish shows a result; it returns the commands that animate it in.
 func (v *verdictView) finish(res *leetcode.Verdict, err error) tea.Cmd {
 	v.judging = false
 	v.v, v.err = res, err
+	v.state = classify(res, err)
 	v.frame = 0
-	if v.m.o.ReduceMotion {
-		v.frame = tickFrames
-		return nil
+	var cmds []tea.Cmd
+	if v.state == rsOffline {
+		v.retryGen++
+		v.retryIn = retryDelays[min(v.attempt, len(retryDelays)-1)]
+		cmds = append(cmds, v.retryTick())
 	}
-	cmds := []tea.Cmd{v.tick()}
-	if res != nil && res.Kind == leetcode.KindSubmit && res.Accepted {
+	if !v.m.anim {
+		v.frame = tickFrames
+		return tea.Batch(cmds...)
+	}
+	cmds = append(cmds, v.tick())
+	if res != nil && res.Kind == leetcode.KindSubmit && v.state == rsAccepted {
 		cmds = append(cmds, v.rt.SetPercent(pct(res.RuntimePercentile)), v.mem.SetPercent(pct(res.MemoryPercentile)))
 	}
 	return tea.Batch(cmds...)
+}
+
+func (v *verdictView) retryTick() tea.Cmd {
+	gen := v.retryGen
+	return tea.Tick(time.Second, func(time.Time) tea.Msg { return retryTickMsg{gen} })
 }
 
 // update returns solved=true when an Accepted submission arrives.
@@ -116,6 +193,15 @@ func (v *verdictView) update(msg tea.Msg) (tea.Cmd, bool) {
 			v.frame++
 			return v.tick(), false
 		}
+	case retryTickMsg:
+		if msg.gen != v.retryGen || v.state != rsOffline || v.judging {
+			return nil, false
+		}
+		if v.retryIn--; v.retryIn <= 0 {
+			kind := v.kind
+			return func() tea.Msg { return retryNowMsg{kind} }, false
+		}
+		return v.retryTick(), false
 	case progress.FrameMsg:
 		var c1, c2 tea.Cmd
 		var pm tea.Model
@@ -128,53 +214,118 @@ func (v *verdictView) update(msg tea.Msg) (tea.Cmd, bool) {
 	return nil, false
 }
 
+// failingInput is the input a Wrong Answer failed on, in the custom input
+// format (one argument per line).
+func (v *verdictView) failingInput() string {
+	if v.v == nil {
+		return ""
+	}
+	if v.v.Kind == leetcode.KindRun {
+		for _, c := range v.v.Cases {
+			if !c.Pass {
+				return c.Input
+			}
+		}
+	}
+	return v.v.Input
+}
+
+// stopRetry is esc on the offline card: no more automatic retries.
+func (v *verdictView) stopRetry() { v.retryGen++; v.retryIn = 0 }
+
 func (v *verdictView) handleKey(msg tea.KeyMsg) tea.Cmd {
 	var cmd tea.Cmd
 	v.vp, cmd = v.vp.Update(msg)
 	return cmd
 }
 
-// ---- drawing ------------------------------------------------------------------
+// ---- the parts of a card --------------------------------------------------------
 
-func (v *verdictView) icon(ok bool) string {
-	st := v.m.st
-	if !ok {
-		return st.Bad.Render("✗")
+func (v *verdictView) stateColor() Color {
+	t := v.m.st.T
+	switch v.state {
+	case rsAccepted:
+		return t.Good
+	case rsWrong:
+		return t.Bad
+	case rsError: // purple, leaning a little to the theme's text
+		return Color{Light: mix("#8A4FB8", t.Text.Light, 0.15), Dark: mix("#BE82E8", t.Text.Dark, 0.15)}
+	case rsLimit, rsSignedOut:
+		return t.Medium
+	case rsOffline: // blue
+		return Color{Light: mix("#3F6CC4", t.Text.Light, 0.15), Dark: mix("#7FA4EC", t.Text.Dark, 0.15)}
 	}
-	frames := []string{"·", "·", "•", "•", "●", "●", "✓"}
-	if v.frame < len(frames) {
-		return st.Good.Render(frames[v.frame])
-	}
-	return st.Good.Render("✓")
+	return t.Accent
 }
 
-func (v *verdictView) heading(ok bool, text string) string {
-	st := v.m.st
-	style := st.Bad
-	if ok {
-		style = st.Good
-		// Type the word in after the tick lands.
-		n := max(0, (v.frame-4)*3)
-		r := []rune(text)
-		if n < len(r) {
-			text = string(r[:n])
+var stateGlyph = map[resultState]string{rsAccepted: "check", rsWrong: "x", rsError: "bolt", rsLimit: "glass", rsOffline: "cloud", rsSignedOut: "lock"}
+var stateMark = map[resultState]string{rsAccepted: "✓", rsWrong: "✗", rsError: "ϟ", rsLimit: "⧗", rsOffline: "☁", rsSignedOut: "⚿"}
+
+// badge is the coin for the state at the current frame: it pops in small,
+// overshoots a little brighter, settles; Accepted's glint twinkles twice.
+func (v *verdictView) badge() []string {
+	c := rgb(v.m.st.Hex(v.stateColor()))
+	base := c3(c[0], c[1], c[2])
+	size, bright := 18, 0.0
+	switch {
+	case v.frame == 0:
+		size = 10
+	case v.frame == 1:
+		size = 14
+	case v.frame == 2:
+		bright = 0.3
+	case v.frame == 3:
+		bright = 0.12
+	}
+	sparkle := v.state == rsAccepted && (v.frame >= 11 || v.frame == 4 || v.frame == 5 || v.frame == 8 || v.frame == 9)
+	return badgeLines(medallion(base, stateGlyph[v.state], size, bright, sparkle), 18, 9, v.m.o.Renderer.ColorProfile())
+}
+
+func (v *verdictView) title() string {
+	r := v.v
+	switch v.state {
+	case rsAccepted:
+		if r.Kind == leetcode.KindRun {
+			return "Samples passed"
 		}
+		return "Accepted"
+	case rsWrong:
+		return "Wrong Answer"
+	case rsError:
+		if r.StatusCode == leetcode.StatusCompileError {
+			return "Compile Error"
+		}
+		return "Runtime Error"
+	case rsLimit:
+		switch r.StatusCode {
+		case leetcode.StatusMemoryLimit:
+			return "Memory Limit Exceeded"
+		case leetcode.StatusOutputLimit:
+			return "Output Limit Exceeded"
+		}
+		return "Time Limit Exceeded"
+	case rsOffline:
+		if v.err == nil {
+			return "LeetCode's judge had a problem"
+		}
+		return "Can't reach LeetCode"
+	case rsSignedOut:
+		if !v.m.o.Backend.SignedIn() && v.m.o.Backend.SignInSource() == "" {
+			return "Not signed in"
+		}
+		return "Signed out"
 	}
-	shake := ""
-	if !ok && v.frame < 6 {
-		shake = []string{"  ", "", " ", "", " ", ""}[v.frame]
-	}
-	return shake + v.icon(ok) + "  " + style.Render(text)
+	return ""
 }
 
 func (v *verdictView) field(label, value string, width int, style lipgloss.Style) string {
 	st := v.m.st
-	const lw = 10
+	lw := max(10, len(label)+2)
 	value = strings.TrimRight(value, "\n")
 	if value == "" {
-		value = st.Faint.Render("(empty)")
-		return st.Muted.Render(fmt.Sprintf("%-*s", lw, label)) + value
+		return st.Muted.Render(fmt.Sprintf("%-*s", lw, label)) + st.Faint.Render("(empty)")
 	}
+	value = summarizeInput(value, max(width-lw, 10))
 	wrapped := ansi.Hardwrap(value, max(width-lw, 10), true)
 	lines := strings.Split(wrapped, "\n")
 	if len(lines) > 12 {
@@ -194,137 +345,355 @@ func (v *verdictView) field(label, value string, width int, style lipgloss.Style
 	return out
 }
 
-func (v *verdictView) content(inner int) (string, bool) {
-	st := v.m.st
-	if v.judging {
-		what := "Running the samples"
-		if v.kind == leetcode.KindSubmit {
-			what = "Submitting"
+var numRe = regexp.MustCompile(`-?\d+(\.\d+)?`)
+
+// summarizeInput shortens huge inputs line by line: the start of the line
+// and how many numbers it holds ("[0,1,2, … ]  (100k numbers)").
+func summarizeInput(s string, w int) string {
+	lines := strings.Split(s, "\n")
+	for i, l := range lines {
+		if len(l) <= max(w*3, 240) {
+			continue
 		}
-		secs := int(v.m.o.Now().Sub(v.started).Seconds())
-		return v.m.spin.View() + "  " + st.Title.Render("Judging on LeetCode…") + "\n\n" +
-			st.Muted.Render(fmt.Sprintf("%s · %s · %ds", what, leetcode.LangBySlug(v.m.prob.lang).Name, secs)), true
-	}
-	if v.err != nil {
-		title := "Could not reach the judge"
-		if errors.Is(v.err, leetcode.ErrSignedOut) {
-			title = "Not signed in"
-		}
-		body := v.heading(false, title) + "\n\n" + st.Text.Render(ansi.Wordwrap(v.err.Error(), inner, " "))
-		var se *app.SignInError
+		n := len(numRe.FindAllStringIndex(l, -1))
+		count := fmt.Sprintf("(%d numbers)", n)
 		switch {
-		case errors.As(v.err, &se):
-			if se.Hint != "" {
-				body += "\n\n" + st.Muted.Render(ansi.Wordwrap(se.Hint, inner, " "))
-			}
-		case errors.Is(v.err, leetcode.ErrSignedOut):
-			body += "\n\n" + st.Muted.Render(ansi.Wordwrap("Copy the LEETCODE_SESSION and csrftoken cookies from your browser into that file; the steps are at the top of it.", inner, " "))
+		case n >= 1_000_000:
+			count = fmt.Sprintf("(%.1fM numbers)", float64(n)/1e6)
+		case n >= 1000:
+			count = fmt.Sprintf("(%dk numbers)", n/1000)
+		case n == 0:
+			count = fmt.Sprintf("(%d characters)", len(l))
 		}
-		return body, false
+		head := ansi.Truncate(l, max(w-len(count)-6, 12), "")
+		closer := ""
+		if strings.HasPrefix(strings.TrimSpace(l), "[") {
+			closer = "]"
+		}
+		lines[i] = head + " … " + closer + "  " + count
 	}
-	r := v.v
-	if r.Kind == leetcode.KindRun {
-		return v.runContent(inner), r.Accepted
-	}
-	return v.submitContent(inner), r.Accepted
+	return strings.Join(lines, "\n")
 }
 
-func (v *verdictView) submitContent(inner int) string {
+var errLineRe = regexp.MustCompile(`(?i)\bline (\d+)(?:\s*:\s*char\s*(\d+))?`)
+
+// codeAround is the user's file around the line the error names: the line
+// before and after, the line itself highlighted, and ^^^ under the place
+// when the error gives a column.
+func (v *verdictView) codeAround(errText string, inner int) string {
+	m := errLineRe.FindStringSubmatch(errText)
+	if m == nil || v.m.prob == nil {
+		return ""
+	}
+	var line, col int
+	fmt.Sscan(m[1], &line)
+	if m[2] != "" {
+		fmt.Sscan(m[2], &col)
+	}
+	code, err := v.m.o.Backend.ReadSolution(v.m.prob.slug, v.m.prob.lang)
+	if err != nil {
+		return ""
+	}
+	src := strings.Split(strings.ReplaceAll(code, "\t", "    "), "\n")
+	if line < 1 || line > len(src) {
+		return ""
+	}
 	st := v.m.st
-	r := v.v
-	out := v.heading(r.Accepted, r.Status)
-	count := ""
-	if r.TotalTestcases > 0 {
-		count = fmt.Sprintf("%d / %d testcases passed", r.TotalCorrect, r.TotalTestcases)
-	}
-	sub := strings.Trim(strings.Join(nonEmpty(count, r.Lang), " · "), " ")
-	if sub != "" {
-		out += "\n" + "   " + st.Muted.Render(sub)
-	}
-	if v.note != "" && r.Accepted {
-		out += "\n" + "   " + st.Accent.Render(v.note)
-	}
-	out += "\n"
-	switch {
-	case r.Accepted:
-		line := func(label, val string, p *float64, bar progress.Model) string {
-			beats := st.Faint.Render("no percentile")
-			if p != nil {
-				beats = st.Muted.Render("beats ") + st.Bold.Render(fmt.Sprintf("%.1f%%", *p))
+	bg := dimmed(st.T, v.stateColor(), 0.30)
+	accent := st.r.NewStyle().Foreground(v.stateColor())
+	lo, hi := max(line-1, 1), min(line+1, len(src))
+	// Take off the indent the shown lines share.
+	cut := -1
+	for n := lo; n <= hi; n++ {
+		if s := src[n-1]; strings.TrimSpace(s) != "" {
+			ind := len(s) - len(strings.TrimLeft(s, " "))
+			if cut < 0 || ind < cut {
+				cut = ind
 			}
-			if v.m.o.ReduceMotion {
-				return st.Muted.Render(fmt.Sprintf("%-9s", label)) + st.Text.Render(fmt.Sprintf("%-10s", val)) + bar.ViewAs(pct(p)) + "  " + beats
+		}
+	}
+	cut = max(cut, 0)
+	w := inner - 6
+	var out []string
+	for n := lo; n <= hi; n++ {
+		s := src[n-1]
+		if len(s) >= cut {
+			s = s[cut:]
+		}
+		text := ansi.Truncate(s, w, "…")
+		gutter := fmt.Sprintf("%3d │ ", n)
+		if n == line {
+			pad := strings.Repeat(" ", max(w-ansi.StringWidth(text), 0))
+			out = append(out, st.Muted.Background(bg).Render(gutter)+st.Text.Background(bg).Render(text+pad))
+			if c := col - 1 - cut; col > 0 && c >= 0 && c < len(s) {
+				out = append(out, st.Muted.Render("    │ ")+strings.Repeat(" ", c)+accent.Render(strings.Repeat("^", tokenAt(s, c))))
 			}
-			return st.Muted.Render(fmt.Sprintf("%-9s", label)) + st.Text.Render(fmt.Sprintf("%-10s", val)) + bar.View() + "  " + beats
+			continue
 		}
-		out += "\n" + line("Runtime", r.Runtime, r.RuntimePercentile, v.rt)
-		out += "\n" + line("Memory", r.Memory, r.MemoryPercentile, v.mem)
-	case r.StatusCode == leetcode.StatusCompileError || r.StatusCode == leetcode.StatusRuntimeError:
-		out += "\n" + st.FlashErr.Render(ansi.Hardwrap(strings.TrimSpace(r.Error), inner, true))
-		if r.Input != "" {
-			out += "\n\n" + v.field("Last input", r.Input, inner, st.Text)
+		out = append(out, st.Muted.Render(gutter)+st.Text.Render(text))
+	}
+	return strings.Join(out, "\n")
+}
+
+// tokenAt is how long the expression starting at i is: up to a space or
+// separator outside brackets.
+func tokenAt(s string, i int) int {
+	depth := 0
+	j := i
+	for ; j < len(s); j++ {
+		switch c := s[j]; c {
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			if depth == 0 {
+				return max(j-i, 1)
+			}
+			depth--
+		case ' ', ',', ';', ':':
+			if depth == 0 {
+				return max(j-i, 1)
+			}
 		}
-		if r.Stdout != "" {
-			out += "\n" + v.field("Stdout", r.Stdout, inner, st.Muted)
-		}
-	default:
-		if r.Input != "" {
-			out += "\n" + v.field("Input", r.Input, inner, st.Text)
-		}
-		if r.StatusCode == leetcode.StatusWrongAnswer || r.Output != "" || r.Expected != "" {
-			out += "\n" + v.field("Output", r.Output, inner, st.Bad)
-			out += "\n" + v.field("Expected", r.Expected, inner, st.Good)
-		}
-		if r.Stdout != "" {
-			out += "\n" + v.field("Stdout", r.Stdout, inner, st.Muted)
-		}
+	}
+	return max(j-i, 1)
+}
+
+// listLine is "6/9 in Arrays & Hashing · n next: Top K Frequent" when the
+// problem was opened from a curated list.
+func (v *verdictView) listLine() string {
+	p := v.m.prob
+	if p == nil {
+		return ""
+	}
+	done, total, group, next, _ := v.m.listNext(p.slug, p.crumb)
+	if total == 0 {
+		return ""
+	}
+	st := v.m.st
+	out := st.Muted.Render(fmt.Sprintf("%d/%d in %s", done, total, group))
+	if next != "" {
+		out += st.Muted.Render(" · ") + st.r.NewStyle().Foreground(v.stateColor()).Render("n") + st.Muted.Render(" next: "+v.m.problem(next).Title)
+	} else if done == total {
+		out += st.Muted.Render(" · all done")
 	}
 	return out
 }
 
-func (v *verdictView) runContent(inner int) string {
-	st := v.m.st
-	r := v.v
-	passed := 0
-	for _, c := range r.Cases {
-		if c.Pass {
-			passed++
-		}
-	}
-	var out string
-	switch {
-	case r.StatusCode == leetcode.StatusCompileError || r.StatusCode == leetcode.StatusRuntimeError ||
-		r.StatusCode == leetcode.StatusTimeLimit || r.StatusCode == leetcode.StatusMemoryLimit || r.StatusCode == leetcode.StatusOutputLimit:
-		out = v.heading(false, r.Status)
-		if r.Error != "" {
-			out += "\n\n" + st.FlashErr.Render(ansi.Hardwrap(strings.TrimSpace(r.Error), inner, true))
-		}
-		if r.StatusCode == leetcode.StatusCompileError {
-			return out
-		}
-	case r.Accepted:
-		out = v.heading(true, fmt.Sprintf("All %d sample cases passed", len(r.Cases)))
-	default:
-		out = v.heading(false, fmt.Sprintf("Wrong Answer · %d / %d sample cases passed", passed, len(r.Cases)))
-	}
-	if r.Runtime != "" {
-		out += "\n   " + st.Muted.Render(strings.Join(nonEmpty(r.Runtime, r.Lang), " · "))
-	}
-	for i, c := range r.Cases {
-		mark := st.Good.Render("✓")
-		if !c.Pass {
-			mark = st.Bad.Render("✗")
-		}
-		out += "\n\n" + st.Bold.Render(fmt.Sprintf("Case %d ", i+1)) + mark
-		if c.Pass && r.Accepted {
-			out += "  " + st.Muted.Render(ansi.Truncate(strings.ReplaceAll(c.Input, "\n", "  "), inner-10, "…"))
+// listNext finds the list section the crumb names ("NeetCode 150 › Two
+// Pointers"): how many are solved (counting slug), and the next unsolved
+// problem after slug in it (then in the sections after) with its crumb.
+func (m *Model) listNext(slug, crumb string) (done, total int, group, next, nextCrumb string) {
+	for _, l := range lists.All() {
+		if !strings.HasPrefix(crumb, l.Name+" › ") {
 			continue
 		}
-		out += "\n" + v.field("Input", c.Input, inner, st.Text)
-		out += "\n" + v.field("Output", c.Output, inner, map[bool]lipgloss.Style{true: st.Text, false: st.Bad}[c.Pass])
-		out += "\n" + v.field("Expected", c.Expected, inner, st.Good)
-		if c.Stdout != "" {
-			out += "\n" + v.field("Stdout", c.Stdout, inner, st.Muted)
+		name := strings.TrimPrefix(crumb, l.Name+" › ")
+		for gi, g := range l.Groups {
+			if g.Name != name {
+				continue
+			}
+			at := -1
+			for i, s := range g.Slugs {
+				if s == slug {
+					at = i
+				}
+				if s == slug || m.bySlug[s].Solved() {
+					done++
+				}
+			}
+			if at < 0 {
+				return 0, 0, "", "", ""
+			}
+			total, group = len(g.Slugs), g.Name
+			for i := 1; i < len(g.Slugs); i++ {
+				s := g.Slugs[(at+i)%len(g.Slugs)]
+				if !m.bySlug[s].Solved() && s != slug {
+					return done, total, group, s, crumb
+				}
+			}
+			for _, g2 := range l.Groups[gi+1:] {
+				for _, s := range g2.Slugs {
+					if !m.bySlug[s].Solved() && s != slug {
+						return done, total, group, s, l.Name + " › " + g2.Name
+					}
+				}
+			}
+			return done, total, group, "", ""
+		}
+	}
+	return 0, 0, "", "", ""
+}
+
+// beats is "beats 87.3%", counting up while the card comes in.
+func (v *verdictView) beats(p *float64) string {
+	st := v.m.st
+	if p == nil {
+		return st.Faint.Render("no percentile")
+	}
+	f := min(1, float64(v.frame)/10)
+	return st.Muted.Render("beats ") + st.Bold.Render(fmt.Sprintf("%.1f%%", *p*f))
+}
+
+// offlineReason says why LeetCode could not be reached, in words.
+func offlineReason(err error) string {
+	var he *leetcode.HTTPError
+	var ne net.Error
+	switch {
+	case err == nil:
+		return "LeetCode's judge had trouble with this one. Trying again usually works."
+	case errors.As(err, &he) && he.Status == 429:
+		return "LeetCode asked leet to slow down for a moment."
+	case errors.As(err, &he) && he.Status >= 500:
+		return fmt.Sprintf("LeetCode is having trouble right now (it answered %d).", he.Status)
+	case errors.As(err, &he):
+		return fmt.Sprintf("LeetCode turned the request down (it answered %d).", he.Status)
+	case errors.As(err, &ne) && ne.Timeout():
+		return "LeetCode took too long to answer. Check your connection."
+	case strings.Contains(err.Error(), "still busy"):
+		return "The judge is still busy with it."
+	case strings.Contains(err.Error(), "did not take") || strings.Contains(err.Error(), "did not start"):
+		return "LeetCode didn't accept the request. It may be busy."
+	}
+	return "LeetCode didn't answer. Check your connection."
+}
+
+// body is the text beside the badge.
+func (v *verdictView) body(w int) []string {
+	st := v.m.st
+	r := v.v
+	var out []string
+	add := func(s ...string) { out = append(out, s...) }
+	key := func(k string) string { return st.r.NewStyle().Foreground(v.stateColor()).Render(k) }
+	passed := func() string {
+		if r.Kind == leetcode.KindRun {
+			n := 0
+			for _, c := range r.Cases {
+				if c.Pass {
+					n++
+				}
+			}
+			return fmt.Sprintf("%d / %d sample cases passed", n, len(r.Cases))
+		}
+		if r.TotalTestcases > 0 {
+			return fmt.Sprintf("%d / %d testcases passed", r.TotalCorrect, r.TotalTestcases)
+		}
+		return ""
+	}
+	switch v.state {
+	case rsAccepted:
+		add(st.Muted.Render(strings.Join(nonEmpty(passed(), r.Lang), " · ")))
+		if v.note != "" {
+			add(st.Accent.Render(v.note))
+		}
+		if r.Kind == leetcode.KindSubmit {
+			bar := func(b progress.Model, p *float64) string {
+				if !v.m.anim {
+					return b.ViewAs(pct(p))
+				}
+				return b.View()
+			}
+			add(st.Muted.Render("Runtime ")+st.Text.Render(fmt.Sprintf("%-8s ", r.Runtime))+bar(v.rt, r.RuntimePercentile)+" "+v.beats(r.RuntimePercentile),
+				st.Muted.Render("Memory  ")+st.Text.Render(fmt.Sprintf("%-8s ", r.Memory))+bar(v.mem, r.MemoryPercentile)+" "+v.beats(r.MemoryPercentile))
+			if l := v.listLine(); l != "" {
+				add("", l)
+			}
+		} else {
+			if r.Runtime != "" {
+				add(st.Muted.Render(r.Runtime))
+			}
+			add("", st.Muted.Render("Looks right on the samples. ")+key("s")+st.Muted.Render(" submits it."))
+		}
+	case rsWrong:
+		add(st.Muted.Render(passed()), "")
+		input, output, expected := r.Input, r.Output, r.Expected
+		if r.Kind == leetcode.KindRun {
+			for _, c := range r.Cases {
+				if !c.Pass {
+					input, output, expected = c.Input, c.Output, c.Expected
+					break
+				}
+			}
+		}
+		add(v.field("Input", input, w, st.Text), v.field("Output", output, w, st.Bad.Bold(true)), v.field("Expected", expected, w, st.Good.Bold(true)))
+		if r.Stdout != "" {
+			add(v.field("Stdout", r.Stdout, w, st.Muted))
+		}
+		if r.Kind == leetcode.KindRun && len(r.Cases) > 1 {
+			var cs []string
+			for i, c := range r.Cases {
+				mark := st.Good.Render("✓")
+				if !c.Pass {
+					mark = st.Bad.Render("✗")
+				}
+				cs = append(cs, st.Muted.Render(fmt.Sprintf("Case %d ", i+1))+mark)
+			}
+			add("", strings.Join(cs, st.Faint.Render(" · ")))
+		}
+		add("", key("i")+st.Muted.Render(" try this input"))
+	case rsError:
+		msg := strings.TrimSpace(r.Error)
+		first := strings.SplitN(msg, "\n", 2)[0]
+		add(st.r.NewStyle().Foreground(v.stateColor()).Render(ansi.Hardwrap(ansi.Truncate(first, w*3, "…"), w, true)), "")
+		if c := v.codeAround(msg, w); c != "" {
+			add(c, "")
+		} else if strings.Contains(msg, "\n") {
+			add(st.Muted.Render(ansi.Hardwrap(ansi.Truncate(strings.TrimSpace(strings.SplitN(msg, "\n", 2)[1]), w*4, "…"), w, true)), "")
+		}
+		if r.Input != "" {
+			add(v.field("Last input", r.Input, w, st.Text))
+		}
+		if r.Stdout != "" {
+			add(v.field("Stdout", r.Stdout, w, st.Muted))
+		}
+	case rsLimit:
+		head := passed()
+		if rt := strings.TrimSpace(r.Runtime); rt != "" && rt != "N/A" && r.StatusCode == leetcode.StatusTimeLimit {
+			head = strings.Join(nonEmpty(head, "stopped after "+rt), " · ")
+		}
+		if head != "" {
+			add(st.Muted.Render(head), "")
+		}
+		if r.Input != "" {
+			add(v.field("Last input", r.Input, w, st.Text), "")
+		}
+		switch r.StatusCode {
+		case leetcode.StatusMemoryLimit:
+			add(st.Muted.Render("Your code used too much memory on this case."))
+		case leetcode.StatusOutputLimit:
+			add(st.Muted.Render("Your code printed too much; check for leftover prints."))
+		default:
+			add(st.Muted.Render("Your code ran out of time on this case."))
+		}
+	case rsOffline:
+		add(st.Text.Render("Your code is saved."), "")
+		retry := key("r") + st.Muted.Render(" retry now  ·  ") + key("esc") + st.Muted.Render(" dismiss")
+		if v.retryIn > 0 {
+			retry = st.Muted.Render("Retrying in ") + st.Bold.Render(fmt.Sprintf("%ds", v.retryIn)) + st.Muted.Render("  ·  ") + retry
+		}
+		add(retry, "", st.Muted.Render(ansi.Wordwrap(offlineReason(v.err), w, " ")))
+	case rsSignedOut:
+		again := "s"
+		if v.kind == leetcode.KindRun {
+			again = "r"
+		}
+		var se *app.SignInError
+		switch src := v.m.o.Backend.SignInSource(); {
+		case src == "":
+			add(st.Text.Render("leet needs your LeetCode cookies."), "",
+				st.Muted.Render(ansi.Wordwrap("Copy LEETCODE_SESSION and csrftoken from your browser into ~/.config/leet/config.toml (the steps are at the top of it).", w, " ")),
+				st.Muted.Render("Then press ")+key(again)+st.Muted.Render(" here. Your code is saved."))
+		case errors.As(v.err, &se) && se.Message != "":
+			// The sign-in code knows what went wrong (no cookies, Keychain said no, ...).
+			add(st.Text.Render(ansi.Wordwrap(se.Message, w, " ")), "",
+				st.Muted.Render("Then press ")+key(again)+st.Muted.Render(" here, or run ")+key("ssh leet signin")+st.Muted.Render("."),
+				st.Muted.Render("Your code is saved."))
+			if se.Hint != "" {
+				add("", st.Faint.Render(ansi.Wordwrap(se.Hint, w, " ")))
+			}
+		default:
+			add(st.Text.Render("Your LeetCode sign-in expired."), "",
+				st.Muted.Render("Sign in to LeetCode in "+src+", then press ")+key(again)+st.Muted.Render(" here"),
+				st.Muted.Render("or run ")+key("ssh leet signin")+st.Muted.Render(". Your code is saved."))
 		}
 	}
 	return out
@@ -340,39 +709,91 @@ func nonEmpty(s ...string) []string {
 	return out
 }
 
+// judgingView is the card while LeetCode judges: a spinning ring, dots
+// and the seconds so far.
+func (v *verdictView) judgingView() []string {
+	st := v.m.st
+	el := v.m.o.Now().Sub(v.started)
+	k := int(el / (120 * time.Millisecond))
+	what := "Running the samples"
+	if v.kind == leetcode.KindSubmit {
+		what = "Submitting"
+	}
+	lang := ""
+	if v.m.prob != nil {
+		lang = leetcode.LangBySlug(v.m.prob.lang).Name
+	}
+	dots := strings.Repeat(".", int(el/(400*time.Millisecond))%4)
+	right := []string{
+		st.Title.Render("Judging on LeetCode" + dots),
+		st.Muted.Render(strings.Join(nonEmpty(what, lang, fmt.Sprintf("%ds", int(el.Seconds()))), " · ")),
+	}
+	return besideLines(spinnerRing(st, k), right, 2)
+}
+
+// card is the whole card's content (inside the border), width inner.
+func (v *verdictView) card(inner int) []string {
+	if v.judging {
+		return v.judgingView()
+	}
+	st := v.m.st
+	title := st.r.NewStyle().Foreground(v.stateColor()).Bold(true).Render(v.title())
+	// The badge needs colour, and the split's strip is too short for it.
+	big := inner >= 56 && !v.split && v.m.o.Renderer.ColorProfile() != termenv.Ascii
+	if !big {
+		mark := st.r.NewStyle().Foreground(v.stateColor()).Render(stateMark[v.state] + " ")
+		return append([]string{mark + title, ""}, v.body(inner-2)...)
+	}
+	right := append([]string{title, ""}, v.body(inner-21)...)
+	var rows []string
+	for _, l := range right {
+		rows = append(rows, strings.Split(l, "\n")...)
+	}
+	return besideLines(v.badge(), rows, 3)
+}
+
 func (v *verdictView) view() string {
 	st := v.m.st
 	cw := v.cardWidth()
 	inner := cw - 6
-	body, ok := v.content(inner)
+	lines := v.card(inner)
+	body := strings.Join(lines, "\n")
 	hint := st.Muted.Render("enter close")
-	if v.split {
+	switch {
+	case v.split:
 		hint = st.Key.Render(leaderKey) + st.KeyDesc.Render(" then ") + st.Key.Render("r") + st.KeyDesc.Render(" run · ") +
 			st.Key.Render("s") + st.KeyDesc.Render(" submit · ") + st.Key.Render("x") + st.KeyDesc.Render(" close")
-	} else if !v.judging {
+	case v.judging:
+	case v.state == rsOffline:
+		hint = st.Key.Render("enter") + st.KeyDesc.Render(" close") + st.Faint.Render(" · ") +
+			st.Key.Render("e") + st.KeyDesc.Render(" edit")
+	default:
 		hint = st.Key.Render("enter") + st.KeyDesc.Render(" close") + st.Faint.Render(" · ") +
 			st.Key.Render("e") + st.KeyDesc.Render(" edit") + st.Faint.Render(" · ") +
 			st.Key.Render("r") + st.KeyDesc.Render(" run") + st.Faint.Render(" · ") +
 			st.Key.Render("s") + st.KeyDesc.Render(" submit")
 	}
 	maxBody := max(v.h-6-2, 3)
-	lines := strings.Count(body, "\n") + 1
-	if lines > maxBody {
+	if n := strings.Count(body, "\n") + 1; n > maxBody {
 		v.vp.Width, v.vp.Height = inner, maxBody
 		v.vp.SetContent(body)
 		body = v.vp.View()
 		hint += st.Faint.Render(" · ") + st.Muted.Render(fmt.Sprintf("↑↓ scroll %3.0f%%", v.vp.ScrollPercent()*100))
 	}
 	border := st.T.Accent
-	switch {
-	case v.judging:
-		border = st.T.Accent
-	case ok && v.frame >= 6:
-		border = st.T.Good
-	case ok:
-		border = st.T.Faint
-	default:
-		border = st.T.Bad
+	if !v.judging {
+		border = dimmed(st.T, v.stateColor(), 0.55)
 	}
-	return st.Card.BorderForeground(border).Padding(1, 2).Width(cw - 2).Render(body + "\n\n" + hint)
+	card := st.Card.BorderForeground(border).Padding(1, 2).Width(cw - 2).Render(body + "\n\n" + hint)
+	// Error cards give one small shake as they land.
+	if !v.judging && v.state != rsAccepted && v.frame < 4 {
+		if off := []int{4, 0, 2, 0}[v.frame]; off > 0 {
+			ls := strings.Split(card, "\n")
+			for i := range ls {
+				ls[i] = strings.Repeat(" ", off) + ls[i]
+			}
+			card = strings.Join(ls, "\n")
+		}
+	}
+	return card
 }

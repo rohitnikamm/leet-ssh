@@ -12,19 +12,19 @@
 │   Input: nums = [-1,0,1,2,-1,-4]                                                                                     │
 │   Output: [[-1,-1,2],[-1,0,1]]                                                                                       │
 │   Explanation:                                                                                                       │
-│   nums[0] + nums[1] ╭──────────────────────────────────────────────────────────────────────────╮                     │
-│   nums[1] + nums[2] │                                                                          │                     │
-│   nums[0] + nums[3] │  ✗  Compile Error                                                        │                     │
-│   The distinct tripl│     Java                                                                 │                     │
-│   Notice that the or│                                                                          │                     │
-│                     │  Line 4: error: ';' expected                                             │                     │
-│ Example 2:          │          return res                                                      │                     │
-│                     │                    ^                                                     │                     │
-│   Input: nums = [0,1│                                                                          │                     │
-│   Output: []        │  enter close · e edit · r run · s submit                                 │                     │
-│   Explanation: The o│                                                                          │                     │
-│                     ╰──────────────────────────────────────────────────────────────────────────╯                     │
-│ Example 3:                                                                                                           │
+│   nums[0] + nums[1╭──────────────────────────────────────────────────────────────────────────────╮                   │
+│   nums[1] + nums[2│                                                                              │                   │
+│   nums[0] + nums[3│  ϟ Compile Error                                                             │                   │
+│   The distinct tri│                                                                              │                   │
+│   Notice that the │  Line 4: error: ';' expected                                                 │                   │
+│                   │                                                                              │                   │
+│ Example 2:        │  return res                                                                  │                   │
+│                   │                    ^                                                         │                   │
+│   Input: nums = [0│                                                                              │                   │
+│   Output: []      │                                                                              │                   │
+│   Explanation: The│  enter close · e edit · r run · s submit                                     │                   │
+│                   │                                                                              │                   │
+│ Example 3:        ╰──────────────────────────────────────────────────────────────────────────────╯                   │
 │                                                                                                                      │
 │   Input: nums = [0,0,0]                                                                                              │
 │   Output: [[0,0,0]]                                                                                                  │

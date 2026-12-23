@@ -12,19 +12,19 @@
 │   Input: nums = [-1,0,1,2,-1,-4]                                                                                     │
 │   Output: [[-1,-1,2],[-1,0,1]]                                                                                       │
 │   Explanation:                                                                                                       │
-│   nums[0] + nums[1] + nums[2] = (-1) + 0 + 1 = 0.                                                                    │
-│   nums[1] + nums[2] ╭──────────────────────────────────────────────────────────────────────────╮                     │
-│   nums[0] + nums[3] │                                                                          │                     │
-│   The distinct tripl│  ✓  Accepted                                                             │                     │
-│   Notice that the or│     315 / 315 testcases passed · Python3                                 │                     │
-│                     │                                                                          │                     │
-│ Example 2:          │  Runtime  559 ms    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  beats 85.2%    │                     │
-│                     │  Memory   20.7 MB   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  beats 45.1%    │                     │
-│   Input: nums = [0,1│                                                                          │                     │
-│   Output: []        │  enter close · e edit · r run · s submit                                 │                     │
-│   Explanation: The o│                                                                          │                     │
-│                     ╰──────────────────────────────────────────────────────────────────────────╯                     │
-│ Example 3:                                                                                                           │
+│   nums[0] + nums[1╭──────────────────────────────────────────────────────────────────────────────╮                   │
+│   nums[1] + nums[2│                                                                              │                   │
+│   nums[0] + nums[3│  ✓ Accepted                                                                  │                   │
+│   The distinct tri│                                                                              │                   │
+│   Notice that the │  315 / 315 testcases passed · Python3                                        │                   │
+│                   │  Runtime 559 ms   ━━━━━━━━━━━━━━ beats 85.2%                                 │                   │
+│ Example 2:        │  Memory  20.7 MB  ━━━━━━━━━━━━━━ beats 45.1%                                 │                   │
+│                   │                                                                              │                   │
+│   Input: nums = [0│  3/5 in Two Pointers · n next: Trapping Rain Water                           │                   │
+│   Output: []      │                                                                              │                   │
+│   Explanation: The│  enter close · e edit · r run · s submit                                     │                   │
+│                   │                                                                              │                   │
+│ Example 3:        ╰──────────────────────────────────────────────────────────────────────────────╯                   │
 │                                                                                                                      │
 │   Input: nums = [0,0,0]                                                                                              │
 │   Output: [[0,0,0]]                                                                                                  │

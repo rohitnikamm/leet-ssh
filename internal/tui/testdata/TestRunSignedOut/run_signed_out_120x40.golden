@@ -11,21 +11,21 @@
 │                                                                                                                      │
 │   Input: nums = [-1,0,1,2,-1,-4]                                                                                     │
 │   Output: [[-1,-1,2],[-1,0,1]]                                                                                       │
-│   Explanation:                                                                                                       │
-│   nums[0] + nums[1] ╭──────────────────────────────────────────────────────────────────────────╮                     │
-│   nums[1] + nums[2] │                                                                          │                     │
-│   nums[0] + nums[3] │  ✗  Not signed in                                                        │                     │
-│   The distinct tripl│                                                                          │                     │
-│   Notice that the or│  Sign in to leetcode.com in Chrome, then press r again.                  │                     │
-│                     │                                                                          │                     │
-│ Example 2:          │  Or paste the cookies by hand: set cookie_source = "manual" in           │                     │
-│                     │  ~/.config/leet/config.toml; the steps are in that file.                 │                     │
-│   Input: nums = [0,1│                                                                          │                     │
-│   Output: []        │  enter close · e edit · r run · s submit                                 │                     │
-│   Explanation: The o│                                                                          │                     │
-│                     ╰──────────────────────────────────────────────────────────────────────────╯                     │
-│ Example 3:                                                                                                           │
-│                                                                                                                      │
+│   Explanation:    ╭──────────────────────────────────────────────────────────────────────────────╮                   │
+│   nums[0] + nums[1│                                                                              │                   │
+│   nums[1] + nums[2│  ⚿ Signed out                                                                │                   │
+│   nums[0] + nums[3│                                                                              │                   │
+│   The distinct tri│  Sign in to leetcode.com in Chrome, then press r again.                      │                   │
+│   Notice that the │                                                                              │                   │
+│                   │  Then press r here, or run ssh leet signin.                                  │                   │
+│ Example 2:        │  Your code is saved.                                                         │                   │
+│                   │                                                                              │                   │
+│   Input: nums = [0│  Or paste the cookies by hand: set cookie_source = "manual" in               │                   │
+│   Output: []      │  ~/.config/leet/config.toml; the steps are in that file.                     │                   │
+│   Explanation: The│                                                                              │                   │
+│                   │  enter close · e edit · r run · s submit                                     │                   │
+│ Example 3:        │                                                                              │                   │
+│                   ╰──────────────────────────────────────────────────────────────────────────────╯                   │
 │   Input: nums = [0,0,0]                                                                                              │
 │   Output: [[0,0,0]]                                                                                                  │
 │   Explanation: The only possible triplet sums up to 0.                                                               │

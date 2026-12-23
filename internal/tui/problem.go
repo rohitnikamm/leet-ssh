@@ -30,9 +30,10 @@ const (
 
 // problemView shows one problem: statement, status line, and the judge.
 type problemView struct {
-	m     *Model
-	slug  string
-	crumb string
+	m       *Model
+	slug    string
+	crumb   string
+	retries int // the next judge is retry number retries (backoff)
 
 	q       *leetcode.Question
 	err     error
@@ -174,6 +175,12 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 		p.input, cmd = p.input.Update(msg)
 		return cmd
 	}
+	if msg, ok := msg.(retryNowMsg); ok {
+		if p.verdict != nil && p.verdict.state == rsOffline && !p.verdict.judging {
+			return p.retry(msg.kind)
+		}
+		return nil
+	}
 	if p.verdict != nil {
 		cmd, solved := p.verdict.update(msg)
 		if solved {
@@ -201,13 +208,31 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			if p.verdict != nil && p.verdict.judging {
 				return p.m.setFlash("Still judging… the result will show here.", false), false
 			}
+			if p.verdict != nil {
+				p.verdict.stopRetry()
+			}
 			p.modal = modalNone
 			return nil, false
+		case "n":
+			if v := p.verdict; v != nil && !v.judging && v.state == rsAccepted {
+				if _, _, _, next, crumb := p.m.listNext(p.slug, p.crumb); next != "" {
+					return func() tea.Msg { return openProblemMsg{next, crumb} }, false
+				}
+			}
+		case "i":
+			if v := p.verdict; v != nil && !v.judging && v.state == rsWrong {
+				p.verdict.stopRetry()
+				p.openInputWith(v.failingInput())
+				return textarea.Blink, false
+			}
 		case "s":
 			if p.verdict != nil && !p.verdict.judging {
 				return p.saveThen(leetcode.KindSubmit), false
 			}
 		case "r":
+			if v := p.verdict; v != nil && !v.judging && v.state == rsOffline {
+				return p.retry(v.kind), false
+			}
 			if p.verdict != nil && !p.verdict.judging {
 				return p.saveThen(leetcode.KindRun), false
 			}
@@ -343,11 +368,20 @@ func (p *problemView) code() (code string, cmd tea.Cmd, ok bool) {
 
 func (p *problemView) startJudge(kind leetcode.Kind, f func(ctx context.Context) (leetcode.Verdict, error)) tea.Cmd {
 	p.verdict = newVerdictView(p.m, kind)
+	p.verdict.attempt, p.retries = p.retries, 0
 	p.showVerdict()
 	return tea.Batch(p.m.startSpin(), func() tea.Msg {
 		v, err := f(context.Background())
 		return verdictMsg{v: v, err: err}
 	})
+}
+
+// retry judges again after LeetCode could not be reached, backing off
+// further each time.
+func (p *problemView) retry(kind leetcode.Kind) tea.Cmd {
+	p.retries = p.verdict.attempt + 1
+	p.verdict.stopRetry()
+	return p.saveThen(kind)
 }
 
 func (p *problemView) run() tea.Cmd {
@@ -413,6 +447,15 @@ func (p *problemView) openLangs() {
 // ---- custom input ------------------------------------------------------------
 
 func (p *problemView) openInput() {
+	val := p.m.o.Backend.CustomInput(p.slug)
+	if val == "" {
+		val = p.q.TestInput()
+	}
+	p.openInputWith(val)
+}
+
+// openInputWith opens the custom input editor holding val.
+func (p *problemView) openInputWith(val string) {
 	st := p.m.st
 	ta := textarea.New()
 	ta.ShowLineNumbers = true
@@ -434,10 +477,6 @@ func (p *problemView) openInput() {
 	ta.FocusedStyle, ta.BlurredStyle = fs, bs
 	ta.Cursor.Style = st.Accent
 	ta.Placeholder = "One argument per line, cases one after another"
-	val := p.m.o.Backend.CustomInput(p.slug)
-	if val == "" {
-		val = p.q.TestInput()
-	}
 	ta.SetValue(val)
 	ta.Focus()
 	p.input = ta

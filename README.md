@@ -255,9 +255,22 @@ opens the editor full screen as before. `E` always does that. One editor per ses
 the Mac in the SSH session's terminal and hands the screen back to leet when you quit it. If the
 connection drops while the editor is open, leet hangs up on it.
 
-**Verdicts** show in a card: Accepted with runtime and memory and how many submissions they beat,
-Wrong Answer with input, output and expected, Runtime Error and Compile Error with the message,
-Time Limit Exceeded with the last input. Run results show each sample case.
+**Verdicts** show in a card with a pixel-art badge for each outcome:
+
+- **Accepted** (green check): testcases, runtime and memory with how many submissions they beat
+  (counting up as the card lands), and when you came from a list, "3/5 in Two Pointers · n next:
+  Trapping Rain Water" (`n` opens it).
+- **Wrong Answer** (red X): the failing input, your output and the expected one; `i` puts that
+  input in the custom input so you can run it.
+- **Runtime / Compile Error** (purple bolt): the error and your code around the line it names.
+- **Time / Memory / Output Limit** (amber hourglass): testcases passed and the last input; huge
+  inputs are shortened ("[0,1,2, … ]  (100k numbers)").
+- **Can't reach LeetCode** (blue cloud): your code is saved, and leet tries again by itself after
+  5, 10, 20, 40, then every 60 seconds; `r` retries now, `esc` stops.
+- **Signed out** (gold padlock): what to do to sign in again.
+
+The badge pops in, error cards give one small shake, and the judging card spins while LeetCode
+works. `animations = "off"` (or reduced motion) shows each card as it ends up, with no ticks.
 
 ## Files
 

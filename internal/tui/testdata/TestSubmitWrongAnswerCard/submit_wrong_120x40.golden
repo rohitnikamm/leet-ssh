@@ -11,21 +11,21 @@
 │                                                                                                                      │
 │   Input: nums = [-1,0,1,2,-1,-4]                                                                                     │
 │   Output: [[-1,-1,2],[-1,0,1]]                                                                                       │
-│   Explanation:                                                                                                       │
-│   nums[0] + nums[1] ╭──────────────────────────────────────────────────────────────────────────╮                     │
-│   nums[1] + nums[2] │                                                                          │                     │
-│   nums[0] + nums[3] │  ✗  Wrong Answer                                                         │                     │
-│   The distinct tripl│     12 / 315 testcases passed · Python3                                  │                     │
-│   Notice that the or│                                                                          │                     │
-│                     │  Input     [-2,0,1,1,2]                                                  │                     │
-│ Example 2:          │  Output    [[-2,0,2]]                                                    │                     │
-│                     │  Expected  [[-2,0,2],[-2,1,1]]                                           │                     │
-│   Input: nums = [0,1│                                                                          │                     │
-│   Output: []        │  enter close · e edit · r run · s submit                                 │                     │
-│   Explanation: The o│                                                                          │                     │
-│                     ╰──────────────────────────────────────────────────────────────────────────╯                     │
-│ Example 3:                                                                                                           │
-│                                                                                                                      │
+│   Explanation:    ╭──────────────────────────────────────────────────────────────────────────────╮                   │
+│   nums[0] + nums[1│                                                                              │                   │
+│   nums[1] + nums[2│  ✗ Wrong Answer                                                              │                   │
+│   nums[0] + nums[3│                                                                              │                   │
+│   The distinct tri│  12 / 315 testcases passed                                                   │                   │
+│   Notice that the │                                                                              │                   │
+│                   │  Input     [-2,0,1,1,2]                                                      │                   │
+│ Example 2:        │  Output    [[-2,0,2]]                                                        │                   │
+│                   │  Expected  [[-2,0,2],[-2,1,1]]                                               │                   │
+│   Input: nums = [0│                                                                              │                   │
+│   Output: []      │  i try this input                                                            │                   │
+│   Explanation: The│                                                                              │                   │
+│                   │  enter close · e edit · r run · s submit                                     │                   │
+│ Example 3:        │                                                                              │                   │
+│                   ╰──────────────────────────────────────────────────────────────────────────────╯                   │
 │   Input: nums = [0,0,0]                                                                                              │
 │   Output: [[0,0,0]]                                                                                                  │
 │   Explanation: The only possible triplet sums up to 0.                                                               │

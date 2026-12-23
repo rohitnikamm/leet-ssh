@@ -6,17 +6,17 @@
 │ nums[k]] such that i != j, i != k, and j != k, and nums[i] + nums[j] +       │
 │ n╭────────────────────────────────────────────────────────────────────────╮  │
 │  │                                                                        │  │
-│ N│  ✗  Compile Error                                                      │  │
-│  │     Java                                                               │  │
-│ E│                                                                        │  │
-│  │  Line 4: error: ';' expected                                           │  │
-│  │          return res                                                    │  │
+│ N│  ϟ Compile Error                                                       │  │
+│  │                                                                        │  │
+│ E│  Line 4: error: ';' expected                                           │  │
+│  │                                                                        │  │
+│  │  return res                                                            │  │
 │  │                    ^                                                   │  │
+│  │                                                                        │  │
 │  │                                                                        │  │
 │  │  enter close · e edit · r run · s submit                               │  │
 │  │                                                                        │  │
 │  ╰────────────────────────────────────────────────────────────────────────╯  │
-│   The distinct triplets are [-1,0,1] and [-1,-1,2].                          │
 │   Notice that the order of the output and the order of the triplets does     │
 │ not matter.                                                                  │
 ╰──────────────────────────────────────────────────────────────────────────────╯

@@ -425,9 +425,9 @@ func TestRunSignedOut(t *testing.T) {
 	goldenScreens(t, "run_signed_out", signedOut,
 		step{keys: "2j\rjj\r", wait: "triplets"},
 		step{keys: "E", wait: "Saved"},
-		step{keys: "r", wait: "press r again"})
+		step{keys: "r", wait: "ssh leet signin"})
 	// Hand-pasted cookies: the card shows before anything is sent.
-	goldenScreens(t, "run_signed_out_manual", signedOutManual, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "r", wait: "Sign in"})
+	goldenScreens(t, "run_signed_out_manual", signedOutManual, step{keys: "2j\rjj\r", wait: "triplets"}, step{keys: "r", wait: "Not signed in"})
 }
 
 func TestSignInRefreshNotice(t *testing.T) {
@@ -688,48 +688,6 @@ func fixtureCalendar() map[int64]int {
 		}
 	}
 	return cal
-}
-
-// The Accepted card ticks in: a dot grows into a check, then the word types in.
-func TestAcceptedTickIn(t *testing.T) {
-	f := newFake(t, true)
-	m := New(Options{Backend: f, Renderer: testRenderer(), Now: func() time.Time { return now }, NoFetch: true})
-	m.SetProblems(fixtureProblems())
-	m.w, m.h = 80, 24
-	m.prob = newProblemView(m, "3sum", "test")
-	m.prob.q = f.q
-	m.prob.resize(80, 21)
-	v := newVerdictView(m, leetcode.KindSubmit)
-	v.resize(80, 21)
-	m.prob.verdict = v
-	sub := f.sub
-	if cmd := v.finish(&sub, nil); cmd == nil {
-		t.Fatal("finish should start the animation")
-	}
-	first := ansi.Strip(v.view())
-	if strings.Contains(first, "Accepted") || !strings.Contains(first, "·") {
-		t.Errorf("frame 0 should show only a dot:\n%s", first)
-	}
-	var frames []string
-	for i := 0; i < tickFrames; i++ {
-		v.update(tickInMsg{})
-		frames = append(frames, ansi.Strip(v.view()))
-	}
-	if !strings.Contains(frames[len(frames)-1], "✓  Accepted") {
-		t.Errorf("last frame should show the full heading:\n%s", frames[len(frames)-1])
-	}
-	partial := false
-	for _, fr := range frames {
-		if strings.Contains(fr, "✓  Acc") && !strings.Contains(fr, "Accepted") {
-			partial = true
-		}
-	}
-	if !partial {
-		t.Error("the heading should type in over several frames")
-	}
-	if cmd, _ := v.update(tickInMsg{}); cmd != nil {
-		t.Error("animation should stop after the last frame")
-	}
 }
 
 // diagram is a small tree-like picture: white, a dark ring, two edges.
