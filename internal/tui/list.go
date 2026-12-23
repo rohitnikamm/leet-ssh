@@ -19,7 +19,13 @@ import (
 // problemItem is a problem row in a bubbles list.
 type problemItem struct{ p leetcode.Problem }
 
-func (i problemItem) FilterValue() string { return i.p.FrontendID + " " + i.p.Title }
+// FilterValue is "15 3Sum", then the tags after a \x1f for #searches.
+func (i problemItem) FilterValue() string {
+	return i.p.FrontendID + " " + i.p.Title + tagSep + strings.Join(i.p.Tags, tagSep)
+}
+
+// tagSep separates the searchable title from the tags in a FilterValue.
+const tagSep = "\x1f"
 
 // problemDelegate draws one problem per line:
 //
@@ -106,8 +112,8 @@ func styleList(st Styles, l *list.Model) {
 	l.SetFilteringEnabled(true)
 	l.SetShowFilter(false) // leet draws the filter input itself
 	l.DisableQuitKeybindings()
-	l.KeyMap.NextPage = key.NewBinding(key.WithKeys("pgdown", "ctrl+f"), key.WithHelp("pgdn", "next page"))
-	l.KeyMap.PrevPage = key.NewBinding(key.WithKeys("pgup", "ctrl+b"), key.WithHelp("pgup", "prev page"))
+	l.KeyMap.NextPage = key.NewBinding(key.WithKeys("pgdown"), key.WithHelp("pgdn", "next page"))
+	l.KeyMap.PrevPage = key.NewBinding(key.WithKeys("pgup"), key.WithHelp("pgup", "prev page"))
 	l.KeyMap.ShowFullHelp.SetEnabled(false)
 	l.KeyMap.CloseFullHelp.SetEnabled(false)
 
@@ -140,15 +146,32 @@ func styleList(st Styles, l *list.Model) {
 
 // substringFilter keeps items containing every word of the search, in any
 // order (case-insensitive); earlier matches rank first. LeetCode titles are
-// short, so fuzzy matching finds far too much.
+// short, so fuzzy matching finds far too much. A word starting with # must
+// match one of the problem's tags instead (#dfs, #hash, #two-pointers).
 func substringFilter(term string, targets []string) []list.Rank {
-	words := strings.Fields(strings.ToLower(term))
+	var words, tagWords []string
+	for _, w := range strings.Fields(strings.ToLower(term)) {
+		if strings.HasPrefix(w, "#") {
+			if w = strings.TrimLeft(w, "#"); w != "" {
+				tagWords = append(tagWords, w)
+			}
+			continue
+		}
+		words = append(words, w)
+	}
 	var ranks []list.Rank
 	var firsts []int
 	for i, t := range targets {
-		lt := strings.ToLower(t)
+		main, tagPart, _ := strings.Cut(t, tagSep)
+		if !tagsMatch(tagWords, tagPart) {
+			continue
+		}
+		lt := strings.ToLower(main)
 		var matched []int
 		first := len(lt)
+		if len(words) == 0 {
+			first = 0 // only #tags: keep the list's order
+		}
 		ok := true
 		for _, w := range words {
 			at := strings.Index(lt, w)
@@ -176,6 +199,27 @@ func substringFilter(term string, targets []string) []list.Rank {
 		out[i] = ranks[j]
 	}
 	return out
+}
+
+// tagsMatch reports whether every #word matches one of the tags in tagPart.
+func tagsMatch(words []string, tagPart string) bool {
+	if len(words) == 0 {
+		return true
+	}
+	tags := strings.Split(tagPart, tagSep)
+	for _, w := range words {
+		found := false
+		for _, t := range tags {
+			if t != "" && tagTermMatches(w, t) {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
 }
 
 // updateList passes msg to a list. bubbles filters in the background, one

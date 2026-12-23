@@ -21,6 +21,7 @@ type allView struct {
 	plist  list.Model
 	diff   int
 	status int
+	tags   []string // only problems with all of these
 	w, h   int
 	count  int
 }
@@ -28,11 +29,15 @@ type allView struct {
 func newAllView(m *Model) *allView {
 	a := &allView{m: m}
 	a.plist = newProblemList(m.st, nil, 60, 10, true)
+	a.tags = m.o.Backend.TagFilter("all")
 	return a
 }
 
 func (a *allView) keep(p leetcode.Problem) bool {
 	if a.diff > 0 && p.Difficulty != difficultyFilters[a.diff] {
+		return false
+	}
+	if !hasAllTags(p, a.tags) {
 		return false
 	}
 	switch a.status {
@@ -81,6 +86,15 @@ func (a *allView) handleKey(msg tea.KeyMsg) tea.Cmd {
 			a.plist.Select(0)
 			a.rebuild()
 			return nil
+		case "t":
+			a.m.picker = newTagPicker(a.m, "All problems", a.m.problems, a.tags, func(sel []string) tea.Cmd {
+				a.setTags(sel)
+				return nil
+			})
+			return nil
+		case "T":
+			a.setTags(nil)
+			return nil
 		case "enter", "right":
 			if it, ok := a.plist.SelectedItem().(problemItem); ok {
 				return func() tea.Msg { return openProblemMsg{it.p.Slug, "All problems"} }
@@ -98,6 +112,27 @@ func (a *allView) handleKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	var cmd tea.Cmd
 	a.plist, cmd = a.plist.Update(msg)
+	return cmd
+}
+
+func (a *allView) setTags(sel []string) {
+	a.tags = sel
+	a.m.o.Backend.SetTagFilter("all", sel)
+	a.plist.Select(0)
+	a.rebuild()
+}
+
+// search opens the search over every problem, with no filters.
+func (a *allView) search() tea.Cmd {
+	a.diff, a.status = 0, 0
+	if len(a.tags) > 0 {
+		a.setTags(nil)
+	}
+	a.plist.ResetFilter()
+	a.plist.Select(0)
+	a.rebuild()
+	var cmd tea.Cmd
+	a.plist, cmd = a.plist.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'/'}})
 	return cmd
 }
 
@@ -119,9 +154,15 @@ func (a *allView) view() string {
 	switch {
 	case a.plist.FilterState() != list.Unfiltered:
 		head = filterHead(st, a.plist)
+		if len(a.tags) > 0 || a.diff > 0 || a.status > 0 {
+			head += st.Muted.Render("  (filtered)")
+		}
 	default:
 		left := st.Section.Render("All problems") + st.Muted.Render(fmt.Sprintf("  %d", a.count))
-		head = left + spaces(a.w-4-lipgloss.Width(left)-lipgloss.Width(a.chips())) + a.chips()
+		chips := a.chips()
+		room := a.w - 4 - lipgloss.Width(left) - lipgloss.Width(chips) - 3
+		chips = tagChips(st, a.tags, room) + "  " + chips
+		head = left + spaces(a.w-4-lipgloss.Width(left)-lipgloss.Width(chips)) + chips
 	}
 	body := a.plist.View()
 	if len(a.m.problems) == 0 {

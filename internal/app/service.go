@@ -43,6 +43,9 @@ type Backend interface {
 	SetLang(slug, lang string)
 	CustomInput(slug string) string
 	SetCustomInput(slug, input string)
+	// TagFilter is the tag filter remembered for a list ("all", "neetcode150", ...).
+	TagFilter(list string) []string
+	SetTagFilter(list string, tags []string)
 
 	SolutionPath(slug, lang string) string
 	EnsureSolution(q *leetcode.Question, lang string) (path string, created bool, err error)
@@ -316,6 +319,12 @@ func (s *Service) CustomInput(slug string) string { return s.State.Get(slug).Inp
 func (s *Service) SetCustomInput(slug, input string) {
 	_ = s.State.Update(slug, func(p *state.Problem) { p.Input = input })
 }
+
+// TagFilter is the tag filter remembered for a list.
+func (s *Service) TagFilter(list string) []string { return s.State.Tags(list) }
+
+// SetTagFilter remembers a list's tag filter.
+func (s *Service) SetTagFilter(list string, tags []string) { _ = s.State.SetTags(list, tags) }
 
 // SolutionPath is ~/leet/solutions/<slug>.<ext>.
 func (s *Service) SolutionPath(slug, lang string) string {

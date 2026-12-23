@@ -2,7 +2,7 @@
 ────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 ╭──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╮
 │ Amazon  2021 problems tagged                                                                                         │
-│ [  30 days   3 months   6 months   6+ months   All time  ]                                                           │
+│ [  30 days   3 months   6 months   6+ months   All time  ]                                               t  Any tag  │
 │         #  Title                                                                                   freq diff    acc  │
 │ ▌ ✓     1  Two Sum                                                                                 100% Easy    58%  │
 │   ·   146  LRU Cache                                                                                81% Medium  45%  │
@@ -37,4 +37,4 @@
 │                                                                                                                      │
 │                                                                                                                      │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- ↑/k up · ↓/j down · enter open · [ ] period · / search · esc back · ? help
+ ↑↓ move · enter open · [ ] period · / search · t tags · esc back · ? help

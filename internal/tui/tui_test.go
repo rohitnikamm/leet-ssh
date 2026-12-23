@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -38,6 +39,7 @@ type fakeBackend struct {
 	inputs   map[string]string
 	company  []leetcode.Problem
 
+	tags      map[string][]string
 	source    string // SignInSource: "Chrome", or "" for hand-pasted cookies
 	refreshOn bool   // Run reports a sign-in refresh
 	mu        sync.Mutex
@@ -85,7 +87,17 @@ func newFake(t *testing.T, signedIn bool) *fakeBackend {
 		langs:    map[string]string{},
 		inputs:   map[string]string{},
 		source:   "Chrome",
+		tags:     map[string][]string{},
 	}
+}
+
+func (f *fakeBackend) TagFilter(list string) []string { return f.tags[list] }
+func (f *fakeBackend) SetTagFilter(list string, tags []string) {
+	if len(tags) == 0 {
+		delete(f.tags, list)
+		return
+	}
+	f.tags[list] = tags
 }
 
 func (f *fakeBackend) SignedIn() bool { return f.signedIn }
@@ -184,8 +196,13 @@ func fixtureProblems() []leetcode.Problem {
 				}
 				seen[s] = true
 				p := leetcode.Problem{FrontendID: fmt.Sprint(id), Slug: s, Title: titleFromSlug(s), Difficulty: diffs[id%3], Status: solved[s], AcRate: 40 + float64(id%50)}
+				p.Tags = []string{fixtureTags[id%len(fixtureTags)]}
+				if id%2 == 0 {
+					p.Tags = append(p.Tags, fixtureTags[(id/2+3)%len(fixtureTags)])
+				}
 				if s == "3sum" {
 					p.FrontendID, p.Title, p.Difficulty = "15", "3Sum", "Medium"
+					p.Tags = []string{"Array", "Two Pointers", "Sorting"}
 				}
 				ps = append(ps, p)
 				id++
@@ -194,6 +211,9 @@ func fixtureProblems() []leetcode.Problem {
 	}
 	return ps
 }
+
+var fixtureTags = []string{"Array", "Hash Table", "String", "Two Pointers", "Dynamic Programming",
+	"Depth-First Search", "Tree", "Binary Search", "Linked List", "Breadth-First Search", "Sorting"}
 
 func fixtureProfile(f *fakeBackend) *app.Profile {
 	if !f.signedIn {
@@ -439,6 +459,149 @@ func TestSubstringFilter(t *testing.T) {
 	ranks := substringFilter("sum two", []string{"1 Two Sum", "2 Add Two Numbers", "167 Two Sum II", "15 3Sum"})
 	if len(ranks) != 2 || ranks[0].Index != 0 || ranks[1].Index != 2 {
 		t.Errorf("ranks = %+v", ranks)
+	}
+}
+
+func TestTagSearch(t *testing.T) {
+	targets := []string{
+		"200 Number of Islands" + tagSep + "Array" + tagSep + "Depth-First Search" + tagSep + "Breadth-First Search",
+		"1 Two Sum" + tagSep + "Array" + tagSep + "Hash Table",
+		"206 Reverse Linked List" + tagSep + "Linked List" + tagSep + "Recursion",
+		"70 Climbing Stairs" + tagSep + "Math" + tagSep + "Dynamic Programming",
+		"338 Counting Bits" + tagSep + "Dynamic Programming" + tagSep + "Bit Manipulation",
+		"307 Range Sum Query - Mutable" + tagSep + "Binary Indexed Tree",
+		"98 Validate Binary Search Tree" + tagSep + "Binary Search Tree",
+		"704 Binary Search" + tagSep + "Binary Search",
+	}
+	idx := func(term string) []int {
+		var out []int
+		for _, r := range substringFilter(term, targets) {
+			out = append(out, r.Index)
+		}
+		sort.Ints(out)
+		return out
+	}
+	for term, want := range map[string][]int{
+		"#dfs":           {0},
+		"#bfs":           {0},
+		"#dp":            {3, 4},
+		"#ll":            {2},
+		"#bit":           {4},
+		"#bst":           {6},
+		"#hash":          {1},
+		"#array sum":     {1},
+		"#depth-first":   {0},
+		"#binary search": {6, 7}, // the plain word "search" is matched in titles
+		"array":          nil,    // plain words search titles, not tags
+		"#":              {0, 1, 2, 3, 4, 5, 6, 7},
+		"#dp #bit":       {4},
+		"#nope":          nil,
+	} {
+		if got := idx(term); fmt.Sprint(got) != fmt.Sprint(want) {
+			t.Errorf("%q -> %v, want %v", term, got, want)
+		}
+	}
+}
+
+func TestTagPickerAll(t *testing.T) {
+	f := newFake(t, true)
+	goldenScreens(t, "picker", func(t *testing.T) *Model { return newTestModel(f) }, step{keys: "5", wait: "All problems"}, step{keys: "t", wait: "Clear all tags"})
+	var f2 *fakeBackend
+	goldenScreens(t, "applied", func(t *testing.T) *Model { f2 = newFake(t, true); return newTestModel(f2) },
+		step{keys: "5", wait: "All problems"},
+		step{keys: "t", wait: "Clear all tags"},
+		step{keys: "two", wait: "Two Pointers"},
+		step{keys: " \r", wait: "t  Two Pointers"})
+	if got := f2.tags["all"]; len(got) != 1 || got[0] != "Two Pointers" {
+		t.Errorf("tag filter not remembered: %v", got)
+	}
+	// Every problem on screen has the tag, and the count says how many.
+	m := newTestModel(f2)
+	m.SetProblems(fixtureProblems())
+	n := 0
+	for _, p := range fixtureProblems() {
+		if hasAllTags(p, []string{"Two Pointers"}) {
+			n++
+		}
+	}
+	if m.all.count != n || n == 0 {
+		t.Errorf("All count = %d, want %d", m.all.count, n)
+	}
+}
+
+func TestTagPickerKeys(t *testing.T) {
+	f := newFake(t, true)
+	m := newTestModel(f)
+	m.w, m.h = 100, 30
+	m.resize()
+	m.tab = tabAll
+	press := func(keys ...tea.KeyMsg) {
+		for _, k := range keys {
+			m.handleKey(k)
+		}
+	}
+	r := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	press(r("t"))
+	if m.picker == nil {
+		t.Fatal("t did not open the picker")
+	}
+	press(r("dfs"))
+	if v := m.picker.visible(); len(v) != 1 || v[0].name != "Depth-First Search" {
+		t.Fatalf("dfs narrowed to %v", v)
+	}
+	press(tea.KeyMsg{Type: tea.KeySpace}, tea.KeyMsg{Type: tea.KeyBackspace}, tea.KeyMsg{Type: tea.KeyBackspace}, tea.KeyMsg{Type: tea.KeyBackspace})
+	press(r("array"), tea.KeyMsg{Type: tea.KeySpace}, tea.KeyMsg{Type: tea.KeyEsc})
+	if m.picker != nil || len(m.all.tags) != 0 {
+		t.Fatalf("esc should cancel: tags %v", m.all.tags)
+	}
+	press(r("t"), r("dfs"), tea.KeyMsg{Type: tea.KeySpace}, tea.KeyMsg{Type: tea.KeyCtrlU}, r("array"), tea.KeyMsg{Type: tea.KeySpace}, tea.KeyMsg{Type: tea.KeyEnter})
+	if fmt.Sprint(m.all.tags) != "[Array Depth-First Search]" {
+		t.Fatalf("tags = %v", m.all.tags)
+	}
+	for _, it := range m.all.plist.Items() {
+		if p := it.(problemItem).p; !hasAllTags(p, m.all.tags) {
+			t.Errorf("%s does not have both tags", p.Title)
+		}
+	}
+	press(r("T"))
+	if len(m.all.tags) != 0 || len(f.tags["all"]) != 0 {
+		t.Error("T should clear the tags")
+	}
+	// The clear row: enter on it clears too.
+	press(r("t"), tea.KeyMsg{Type: tea.KeySpace}, tea.KeyMsg{Type: tea.KeyUp}, tea.KeyMsg{Type: tea.KeyEnter})
+	if len(m.all.tags) != 0 {
+		t.Errorf("clear row: %v", m.all.tags)
+	}
+	// Remembered tags come back in a new session.
+	f.tags["all"] = []string{"Tree"}
+	if m2 := newTestModel(f); fmt.Sprint(m2.all.tags) != "[Tree]" {
+		t.Errorf("new session tags = %v", m2.all.tags)
+	}
+}
+
+func TestCuratedTags(t *testing.T) {
+	mk := func(t *testing.T) *Model {
+		f := newFake(t, true)
+		f.tags["neetcode150"] = []string{"Two Pointers"}
+		return newTestModel(f)
+	}
+	goldenScreens(t, "neetcode_two_pointers_tag", mk, step{keys: "2", wait: "t  Two Pointers"}, step{keys: "j\r", wait: "3Sum"})
+}
+
+func TestGlobalSearch(t *testing.T) {
+	mk := func(t *testing.T) *Model {
+		f := newFake(t, true)
+		f.tags["all"] = []string{"Tree"} // global search starts from every problem
+		return newTestModel(f)
+	}
+	goldenScreens(t, "from_home", mk, step{keys: "/", wait: "found"}, step{keys: "#two", wait: "3Sum"})
+	// ctrl+f works from a problem too.
+	m := mk(t)
+	out := ansi.Strip(screen(t, m, 80, 24, step{keys: "2j\rjj\r", wait: "triplets"}))
+	_ = out
+	m.handleKey(tea.KeyMsg{Type: tea.KeyCtrlF})
+	if m.prob != nil || m.tab != tabAll || !m.all.plist.SettingFilter() {
+		t.Errorf("ctrl+f: prob %v tab %v filtering %v", m.prob != nil, m.tab, m.all.plist.SettingFilter())
 	}
 }
 

@@ -26,6 +26,8 @@ type companiesView struct {
 	probs   map[string][]leetcode.Problem // key: company/period
 	perr    error
 	pload   bool
+	raw     []leetcode.Problem // the open company's list before the tag filter
+	tags    []string
 	w, h    int
 }
 
@@ -47,7 +49,14 @@ func newCompaniesView(m *Model) *companiesView {
 	c.clist.SetStatusBarItemName("company", "companies")
 	c.plist = newProblemList(m.st, nil, 40, 10, true)
 	c.plist.SetDelegate(problemDelegate{st: m.st, showRate: true, showFreq: true})
+	c.tags = m.o.Backend.TagFilter("companies")
 	return c
+}
+
+func (c *companiesView) setTags(sel []string) {
+	c.tags = sel
+	c.m.o.Backend.SetTagFilter("companies", sel)
+	c.setProblems(c.raw)
 }
 
 func (c *companiesView) enter() tea.Cmd {
@@ -104,12 +113,21 @@ func (c *companiesView) loadProblems(force bool) tea.Cmd {
 }
 
 func (c *companiesView) setProblems(ps []leetcode.Problem) {
-	items := make([]list.Item, len(ps))
-	for i, p := range ps {
-		if known, ok := c.m.bySlug[p.Slug]; ok && p.Status == "" {
-			p.Status = known.Status
+	c.raw = make([]leetcode.Problem, 0, len(ps))
+	var items []list.Item
+	for _, p := range ps {
+		if known, ok := c.m.bySlug[p.Slug]; ok {
+			if p.Status == "" {
+				p.Status = known.Status
+			}
+			if len(p.Tags) == 0 {
+				p.Tags = known.Tags
+			}
 		}
-		items[i] = problemItem{p}
+		c.raw = append(c.raw, p)
+		if hasAllTags(p, c.tags) {
+			items = append(items, problemItem{p})
+		}
 	}
 	c.plist.SetItems(items)
 	c.plist.Select(0)
@@ -172,6 +190,7 @@ func (c *companiesView) handleKey(msg tea.KeyMsg) tea.Cmd {
 					co := it.c
 					c.company = &co
 					c.plist.SetItems(nil)
+					c.raw = nil
 					return c.loadProblems(false)
 				}
 				return nil
@@ -194,11 +213,22 @@ func (c *companiesView) handleKey(msg tea.KeyMsg) tea.Cmd {
 		case "[", "left", "h":
 			c.period = (c.period + len(leetcode.Periods) - 1) % len(leetcode.Periods)
 			c.plist.SetItems(nil)
+			c.raw = nil
 			return c.loadProblems(false)
 		case "]", "right", "l":
 			c.period = (c.period + 1) % len(leetcode.Periods)
 			c.plist.SetItems(nil)
+			c.raw = nil
 			return c.loadProblems(false)
+		case "t":
+			c.m.picker = newTagPicker(c.m, c.company.Name, c.raw, c.tags, func(sel []string) tea.Cmd {
+				c.setTags(sel)
+				return nil
+			})
+			return nil
+		case "T":
+			c.setTags(nil)
+			return nil
 		case "enter":
 			if it, ok := c.plist.SelectedItem().(problemItem); ok {
 				crumb := "Companies › " + c.company.Name + " › " + leetcode.Periods[c.period].Label
@@ -259,6 +289,10 @@ func (c *companiesView) view() string {
 		}
 	}
 	chipLine := st.Muted.Render("[ ") + strings.Join(chips, " ") + st.Muted.Render(" ]")
+	if c.premium() {
+		tc := tagChips(st, c.tags, c.w-4-lipgloss.Width(chipLine)-2)
+		chipLine += spaces(c.w-4-lipgloss.Width(chipLine)-lipgloss.Width(tc)) + tc
+	}
 	var body string
 	switch {
 	case !c.premium() && c.m.profileLoading && c.m.o.Backend.SignedIn():
@@ -275,6 +309,8 @@ func (c *companiesView) view() string {
 		body = "\n" + c.m.spin.View() + st.Muted.Render(" Fetching "+c.company.Name+" · "+leetcode.Periods[c.period].Label+"…")
 	case c.perr != nil:
 		body = "\n" + st.FlashErr.Render("Could not fetch the list: "+c.perr.Error())
+	case len(c.plist.Items()) == 0 && len(c.raw) > 0:
+		body = "\n" + st.Muted.Render("No problems in this list have all of those tags. t to change them, T to clear.")
 	case len(c.plist.Items()) == 0:
 		body = "\n" + st.Muted.Render("LeetCode returned no problems for this period.")
 	default:

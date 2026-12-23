@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -335,4 +337,49 @@ func ExpiryText(t time.Time) string {
 		return "when the browser closes"
 	}
 	return t.Local().Format("Jan 2, 2006")
+}
+
+// SignInCommand is `leet signin [--profile NAME]` (and `ssh leet signin`):
+// it reads the browser, saves the cookies and writes one line about it to w.
+func SignInCommand(ctx context.Context, s *Service, args []string, w io.Writer) error {
+	fs := flag.NewFlagSet("signin", flag.ContinueOnError)
+	fs.SetOutput(w)
+	profile := fs.String("profile", "", `Chrome profile folder to read ("Default", "Profile 1"); default: the one signed in to leetcode.com`)
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("leet signin takes no arguments besides --profile (got %q)", fs.Arg(0))
+	}
+	cfg := s.Config()
+	src := cfg.CookieSource
+	if !cfg.AutoSignIn() {
+		src = config.DefaultCookieSource
+	}
+	b, ok := browser.Lookup(src)
+	if !ok {
+		b = browser.Browsers[0]
+	}
+	fmt.Fprintf(w, "Reading your leetcode.com sign-in from %s. macOS may ask for access to %q in your\n", b.Name, b.Keychain)
+	fmt.Fprintln(w, "Keychain: enter your Mac password and choose Always Allow.")
+	res, err := s.SignIn(ctx, *profile)
+	if err != nil {
+		var se *SignInError
+		if errors.As(err, &se) {
+			return errors.New(se.Message + "\n" + "Or paste the cookies by hand: set cookie_source = \"manual\" in " + s.Paths.ConfigFile + " (the steps are in that file).")
+		}
+		return err
+	}
+	where := fmt.Sprintf("%s (%s)", res.Browser, browser.ProfileLabel(res.Profile))
+	if res.Verified {
+		fmt.Fprintf(w, "Signed in as %s from %s, session cookie expires %s.\n", res.Username, where, ExpiryText(res.Expires))
+	} else {
+		fmt.Fprintf(w, "Saved the sign-in from %s (session cookie expires %s), but could not check it with LeetCode: %v\n", where, ExpiryText(res.Expires), res.CheckErr)
+	}
+	if !cfg.AutoSignIn() {
+		fmt.Fprintln(w, `cookie_source is "manual" in config.toml, so leet will not refresh these by itself; delete that line to let it.`)
+	} else {
+		fmt.Fprintln(w, "leet reads "+b.Name+" again by itself when LeetCode stops accepting the cookies.")
+	}
+	return nil
 }

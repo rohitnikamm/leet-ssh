@@ -10,32 +10,39 @@ func kb(help string, desc string, keys ...string) key.Binding {
 }
 
 var keys = struct {
-	Tabs, NextTab, Up, Down, Open, Back, Filter, Refresh, Help, Quit key.Binding
-	Diff, Status                                                     key.Binding
-	Edit, Run, Submit, Lang, Input, Link, Scroll, Close, Period      key.Binding
+	Tabs, NextTab, Move, Up, Down, Open, Back, Filter, Refresh, Help, Quit key.Binding
+	Diff, Status, Tags, ClearTags, Search                                  key.Binding
+	Edit, Run, Submit, Lang, Input, Link, Scroll, Close, Period            key.Binding
 }{
-	Tabs:    kb("1-5", "tabs", "1", "2", "3", "4", "5"),
-	NextTab: kb("tab", "next tab", "tab"),
-	Up:      kb("↑/k", "up", "up", "k"),
-	Down:    kb("↓/j", "down", "down", "j"),
-	Open:    kb("enter", "open", "enter", "right"),
-	Back:    kb("q", "back", "q", "esc", "left"),
-	Filter:  kb("/", "search", "/"),
-	Refresh: kb("R", "refresh", "R"),
-	Help:    kb("?", "help", "?"),
-	Quit:    kb("q", "quit", "q", "ctrl+c"),
-	Diff:    kb("d", "difficulty", "d"),
-	Status:  kb("f", "status", "f"),
-	Edit:    kb("e", "edit", "e"),
-	Run:     kb("r", "run", "r"),
-	Submit:  kb("s", "submit", "s"),
-	Lang:    kb("l", "lang", "l"),
-	Input:   kb("i", "input", "i"),
-	Link:    kb("o", "link", "o"),
-	Scroll:  kb("↑↓ pgup pgdn", "scroll", "up", "down"),
-	Close:   kb("enter/esc", "close", "enter", "esc"),
-	Period:  kb("[ ]", "period", "[", "]"),
+	Tabs:      kb("1-5", "tabs", "1", "2", "3", "4", "5"),
+	NextTab:   kb("tab", "next tab", "tab"),
+	Move:      kb("↑↓", "move", "up", "down", "k", "j"),
+	Up:        kb("↑/k", "up", "up", "k"),
+	Down:      kb("↓/j", "down", "down", "j"),
+	Open:      kb("enter", "open", "enter", "right"),
+	Back:      kb("q", "back", "q", "esc", "left"),
+	Filter:    kb("/", "search", "/"),
+	Refresh:   kb("R", "refresh", "R"),
+	Help:      kb("?", "help", "?"),
+	Quit:      kb("q", "quit", "q", "ctrl+c"),
+	Diff:      kb("d", "difficulty", "d"),
+	Status:    kb("f", "status", "f"),
+	Tags:      kb("t", "tags", "t"),
+	ClearTags: kb("T", "clear tags", "T"),
+	Search:    kb("ctrl+f", "search all", "ctrl+f"),
+	Edit:      kb("e", "edit", "e"),
+	Run:       kb("r", "run", "r"),
+	Submit:    kb("s", "submit", "s"),
+	Lang:      kb("l", "lang", "l"),
+	Input:     kb("i", "input", "i"),
+	Link:      kb("o", "link", "o"),
+	Scroll:    kb("↑↓ pgup pgdn", "scroll", "up", "down"),
+	Close:     kb("enter/esc", "close", "enter", "esc"),
+	Period:    kb("[ ]", "period", "[", "]"),
 }
+
+// filterTags explains #words in a search (help screen only).
+var filterTags = kb("/ #dfs", "search tags (#dp #bfs #ll …)", "/")
 
 // helpKeys is a key.Map for the bubbles help view.
 type helpKeys struct {
@@ -67,7 +74,7 @@ func (m *Model) contextKeys() helpKeys {
 			short: []key.Binding{keys.Edit, keys.Run, keys.Submit, keys.Lang, keys.Input, keys.Link, keys.Help, keys.Back},
 			full: [][]key.Binding{
 				{keys.Edit, keys.Run, keys.Submit, keys.Input},
-				{keys.Lang, keys.Link, keys.Refresh, keys.Scroll},
+				{keys.Lang, keys.Link, keys.Refresh, keys.Scroll, keys.Search},
 				{keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
 			},
 		}
@@ -77,23 +84,23 @@ func (m *Model) contextKeys() helpKeys {
 	switch m.tab {
 	case tabHome:
 		return helpKeys{
-			short: []key.Binding{keys.Tabs, keys.Up, keys.Down, kb("enter", "open", "enter"), keys.Refresh, keys.Help, keys.Quit},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open recent", "enter")}, common, {keys.Quit}},
+			short: []key.Binding{keys.Tabs, keys.Move, kb("enter", "open", "enter"), kb("/", "search", "/"), keys.Refresh, keys.Help, keys.Quit},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open recent", "enter")}, {kb("/ ctrl+f", "search every problem", "/")}, common, {keys.Quit}},
 		}
 	case tabNeet, tabBlind:
 		return helpKeys{
-			short: []key.Binding{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←", "patterns", "left"), keys.Filter, keys.Tabs, keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "patterns", "left")}, {keys.Filter, kb("pgup/pgdn", "page", "pgup")}, common},
+			short: []key.Binding{keys.Move, kb("enter/→", "open", "enter"), kb("←", "patterns", "left"), keys.Filter, keys.Tags, keys.Tabs, keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "patterns", "left")}, {keys.Filter, filterTags, keys.Tags, keys.ClearTags}, {keys.Search, kb("pgup/pgdn", "page", "pgup")}, common},
 		}
 	case tabCompanies:
 		return helpKeys{
-			short: []key.Binding{keys.Up, keys.Down, kb("enter", "open", "enter"), keys.Period, keys.Filter, kb("esc", "back", "esc"), keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("esc", "companies", "esc")}, {keys.Period, keys.Filter}, common},
+			short: []key.Binding{keys.Move, kb("enter", "open", "enter"), keys.Period, keys.Filter, keys.Tags, kb("esc", "back", "esc"), keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("esc", "companies", "esc")}, {keys.Period, keys.Filter, filterTags}, {keys.Tags, keys.ClearTags, keys.Search}, common},
 		}
 	default:
 		return helpKeys{
-			short: []key.Binding{keys.Up, keys.Down, kb("enter", "open", "enter"), keys.Filter, keys.Diff, keys.Status, keys.Tabs, keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("pgup/pgdn", "page", "pgup")}, {keys.Filter, keys.Diff, keys.Status}, common},
+			short: []key.Binding{keys.Move, kb("enter", "open", "enter"), keys.Filter, keys.Diff, keys.Status, keys.Tags, keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("pgup/pgdn", "page", "pgup")}, {keys.Filter, filterTags, keys.Search}, {keys.Diff, keys.Status, keys.Tags, keys.ClearTags}, common},
 		}
 	}
 }

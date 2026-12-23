@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
 )
 
@@ -23,20 +24,56 @@ type curatedView struct {
 	w, h   int
 	leftW  int
 	rightW int
+	tags   []string // only problems with all of these
 }
 
 func newCuratedView(m *Model, l lists.List) *curatedView {
 	c := &curatedView{m: m, list: l}
 	c.plist = newProblemList(m.st, nil, 40, 10, true)
+	c.tags = m.o.Backend.TagFilter(c.key())
 	c.rebuild()
 	return c
 }
 
+// key names the list in state.json: "neetcode150", "blind75".
+func (c *curatedView) key() string { return strings.ToLower(strings.ReplaceAll(c.list.Name, " ", "")) }
+
+// matches counts the problems in group i that pass the tag filter.
+func (c *curatedView) matches(i int) int {
+	n := 0
+	for _, s := range c.list.Groups[i].Slugs {
+		if hasAllTags(c.m.problem(s), c.tags) {
+			n++
+		}
+	}
+	return n
+}
+
+func (c *curatedView) setTags(sel []string) {
+	c.tags = sel
+	c.m.o.Backend.SetTagFilter(c.key(), sel)
+	c.plist.Select(0)
+	c.rebuild()
+}
+
+func (c *curatedView) openTags() {
+	var ps []leetcode.Problem
+	for _, s := range c.list.Slugs() {
+		ps = append(ps, c.m.problem(s))
+	}
+	c.m.picker = newTagPicker(c.m, c.list.Name, ps, c.tags, func(sel []string) tea.Cmd {
+		c.setTags(sel)
+		return nil
+	})
+}
+
 func (c *curatedView) rebuild() {
 	g := c.list.Groups[c.group]
-	ps := make([]list.Item, len(g.Slugs))
-	for i, s := range g.Slugs {
-		ps[i] = problemItem{c.m.problem(s)}
+	var ps []list.Item
+	for _, s := range g.Slugs {
+		if p := c.m.problem(s); hasAllTags(p, c.tags) {
+			ps = append(ps, problemItem{p})
+		}
 	}
 	idx := c.plist.Index()
 	c.plist.SetItems(ps)
@@ -83,6 +120,10 @@ func (c *curatedView) handleKey(msg tea.KeyMsg) tea.Cmd {
 			c.focus = 1
 		case "q", "esc":
 			c.m.tab = tabHome
+		case "t":
+			c.openTags()
+		case "T":
+			c.setTags(nil)
 		case "/":
 			c.focus = 1
 			var cmd tea.Cmd
@@ -102,6 +143,12 @@ func (c *curatedView) handleKey(msg tea.KeyMsg) tea.Cmd {
 		case "left", "h", "q":
 			c.plist.ResetFilter()
 			c.focus = 0
+			return nil
+		case "t":
+			c.openTags()
+			return nil
+		case "T":
+			c.setTags(nil)
 			return nil
 		case "esc":
 			if c.plist.IsFiltered() {
@@ -151,6 +198,12 @@ func (c *curatedView) view() string {
 		} else if gd > 0 {
 			countS = st.Muted.Render(count)
 		}
+		if len(c.tags) > 0 && i != c.group {
+			if n := c.matches(i); n == 0 {
+				rows = append(rows, "  "+st.Faint.Render(name)+pad+" "+st.Faint.Render(count))
+				continue
+			}
+		}
 		if i == c.group {
 			marker := st.Accent.Render("▌ ")
 			if c.focus != 0 {
@@ -176,6 +229,11 @@ func (c *curatedView) view() string {
 		}
 	}
 	head := st.Section.Render(g.Name) + st.Muted.Render(fmt.Sprintf("  %d of %d solved", gd, len(g.Slugs)))
+	if len(c.tags) > 0 {
+		head = st.Section.Render(g.Name) + st.Muted.Render(fmt.Sprintf("  %d of %d", len(c.plist.Items()), len(g.Slugs)))
+		chips := tagChips(st, c.tags, c.rightW-4-lipgloss.Width(head)-2)
+		head += spaces(c.rightW-4-lipgloss.Width(head)-lipgloss.Width(chips)) + chips
+	}
 	if c.plist.FilterState() != list.Unfiltered {
 		head = filterHead(st, c.plist)
 	}

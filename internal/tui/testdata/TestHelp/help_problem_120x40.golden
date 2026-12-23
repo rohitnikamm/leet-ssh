@@ -12,19 +12,19 @@
                                                                                                                         
                                                                                                                         
                                                                                                                         
-                                 ╭───────────────────────────────────────────────────╮                                  
-                                 │                                                   │                                  
-                                 │  Keys                                             │                                  
-                                 │                                                   │                                  
-                                 │  e edit      l            lang       ?      help  │                                  
-                                 │  r run       o            link       q      back  │                                  
-                                 │  s submit    R            refresh    ctrl+c quit  │                                  
-                                 │  i input     ↑↓ pgup pgdn scroll                  │                                  
-                                 │                                                   │                                  
-                                 │  Press any key to close.                          │                                  
-                                 │                                                   │                                  
-                                 ╰───────────────────────────────────────────────────╯                                  
-                                                                                                                        
+                                ╭──────────────────────────────────────────────────────╮                                
+                                │                                                      │                                
+                                │  Keys                                                │                                
+                                │                                                      │                                
+                                │  e edit      l            lang          ?      help  │                                
+                                │  r run       o            link          q      back  │                                
+                                │  s submit    R            refresh       ctrl+c quit  │                                
+                                │  i input     ↑↓ pgup pgdn scroll                     │                                
+                                │              ctrl+f       search all                 │                                
+                                │                                                      │                                
+                                │  Press any key to close.                             │                                
+                                │                                                      │                                
+                                ╰──────────────────────────────────────────────────────╯                                
                                                                                                                         
                                                                                                                         
                                                                                                                         

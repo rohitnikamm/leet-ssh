@@ -17,6 +17,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/leetcode"
@@ -82,6 +83,7 @@ type Model struct {
 	prob      *problemView
 
 	showHelp bool
+	picker   *tagPicker // the t key's tag picker, over the current list
 	flash    string
 	flashErr bool
 	flashID  int
@@ -367,6 +369,16 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		m.showHelp = false
 		return nil
 	}
+	if m.picker != nil {
+		cmd, done := m.picker.handleKey(msg)
+		if done {
+			m.picker = nil
+		}
+		return cmd
+	}
+	if key.Matches(msg, keys.Search) && !m.typing() {
+		return m.globalSearch()
+	}
 	if !m.typing() {
 		if m.flash != "" && msg.String() != "o" {
 			m.flash = ""
@@ -398,6 +410,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	switch m.tab {
 	case tabHome:
+		if msg.String() == "/" {
+			return m.globalSearch()
+		}
 		return m.home.handleKey(m, msg)
 	case tabNeet, tabBlind:
 		return m.curated[m.tab-tabNeet].handleKey(msg)
@@ -407,6 +422,13 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.all.handleKey(msg)
 	}
 	return nil
+}
+
+// globalSearch opens the All tab with the search open over every problem.
+func (m *Model) globalSearch() tea.Cmd {
+	m.prob = nil
+	m.tab = tabAll
+	return m.all.search()
 }
 
 func (m *Model) switchTab(t tabID) tea.Cmd {
@@ -470,6 +492,13 @@ func (m *Model) View() string {
 		}
 	}
 	body = fit(body, m.w, m.bodyHeight())
+	if m.picker != nil && !m.showHelp {
+		reset := "\x1b[0m"
+		if m.o.Renderer.ColorProfile() == termenv.Ascii {
+			reset = ""
+		}
+		body = overlay(body, m.picker.view(), m.w, m.bodyHeight(), reset)
+	}
 	return header + "\n" + body + "\n" + m.footerView()
 }
 

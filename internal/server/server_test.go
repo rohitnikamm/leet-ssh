@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/ed25519"
 	"crypto/rand"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -18,6 +19,7 @@ import (
 	gossh "golang.org/x/crypto/ssh"
 
 	"github.com/rohitnikamm/leet/internal/app"
+	"github.com/rohitnikamm/leet/internal/browser"
 	"github.com/rohitnikamm/leet/internal/config"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 )
@@ -35,9 +37,20 @@ func newSigner(t *testing.T) gossh.Signer {
 	return s
 }
 
-func startServer(t *testing.T, allowed gossh.Signer) (string, config.Paths) {
+func startServer(t *testing.T, allowed gossh.Signer) (string, config.Paths, *app.Service) {
 	t.Helper()
-	home := t.TempDir()
+	// Not t.TempDir: a TUI session's background load (problem list, profile)
+	// can still be writing the cache for a moment after the server stops, and
+	// t.TempDir's cleanup fails the test on "directory not empty". Retry instead.
+	home, err := os.MkdirTemp("", "leet-server-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; i < 40 && os.RemoveAll(home) != nil; i++ {
+			time.Sleep(50 * time.Millisecond)
+		}
+	})
 	p := config.PathsFor(home)
 	if err := os.MkdirAll(filepath.Dir(p.SSHPubKey), 0o700); err != nil {
 		t.Fatal(err)
@@ -73,7 +86,7 @@ func startServer(t *testing.T, allowed gossh.Signer) (string, config.Paths) {
 	// Stop the server and wait for its sessions to finish before t.TempDir is removed,
 	// or a session still writing under ~/.config/leet races the cleanup.
 	t.Cleanup(func() { cancel(); <-done })
-	return ln.Addr().String(), p
+	return ln.Addr().String(), p, svc
 }
 
 type syncBuffer struct {
@@ -99,7 +112,7 @@ func dial(addr string, s gossh.Signer) (*gossh.Client, error) {
 
 func TestAllowedKeyGetsTheTUI(t *testing.T) {
 	key := newSigner(t)
-	addr, p := startServer(t, key)
+	addr, p, _ := startServer(t, key)
 	if _, err := os.Stat(p.HostKey); err != nil {
 		t.Fatalf("host key not generated: %v", err)
 	}
@@ -131,7 +144,7 @@ func TestAllowedKeyGetsTheTUI(t *testing.T) {
 }
 
 func TestOtherKeyRejected(t *testing.T) {
-	addr, _ := startServer(t, newSigner(t))
+	addr, _, _ := startServer(t, newSigner(t))
 	if c, err := dial(addr, newSigner(t)); err == nil {
 		c.Close()
 		t.Fatal("a key that is not allowed got in")
@@ -141,7 +154,7 @@ func TestOtherKeyRejected(t *testing.T) {
 }
 
 func TestPasswordRejected(t *testing.T) {
-	addr, _ := startServer(t, newSigner(t))
+	addr, _, _ := startServer(t, newSigner(t))
 	_, err := gossh.Dial("tcp", addr, &gossh.ClientConfig{
 		User: "rohit", Auth: []gossh.AuthMethod{gossh.Password("hunter2")},
 		HostKeyCallback: gossh.InsecureIgnoreHostKey(), Timeout: 5 * time.Second,
@@ -191,5 +204,85 @@ func TestExtraKeysAndGitHub(t *testing.T) {
 	}
 	if !k.Check(gh.PublicKey()) {
 		t.Error("failed refresh dropped the cached GitHub keys")
+	}
+}
+
+// fakeChrome hands out fixed cookies; the real Chrome is never read.
+type fakeChrome struct{ session string }
+
+func (f fakeChrome) Read(_ context.Context, b browser.Browser, _ string) (browser.Result, error) {
+	if f.session == "" {
+		return browser.Result{}, browser.ErrNoCookies
+	}
+	return browser.Result{Browser: b, Profile: "Default",
+		Session: browser.Cookie{Name: browser.SessionCookie, Value: f.session, Expires: time.Date(2027, 1, 6, 12, 0, 0, 0, time.Local)},
+		CSRF:    browser.Cookie{Name: browser.CSRFCookie, Value: "c"}}, nil
+}
+func (fakeChrome) Fingerprint(browser.Browser) string { return "" }
+
+func runCommand(t *testing.T, addr string, key gossh.Signer, pty bool, cmd string) (string, error) {
+	t.Helper()
+	c, err := dial(addr, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	sess, err := c.NewSession()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sess.Close()
+	var out syncBuffer
+	sess.Stdout, sess.Stderr = &out, &out
+	if pty {
+		if err := sess.RequestPty("xterm-256color", 24, 80, gossh.TerminalModes{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	err = sess.Run(cmd)
+	return out.String(), err
+}
+
+func TestSSHSignin(t *testing.T) {
+	key := newSigner(t)
+	addr, p, svc := startServer(t, key)
+	lc := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("LEETCODE_SESSION"); err == nil && c.Value == "good" {
+			_, _ = w.Write([]byte(`{"data":{"userStatus":{"username":"rohit","isSignedIn":true,"isPremium":true}}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"data":{"userStatus":{"username":"","isSignedIn":false}}}`))
+	}))
+	t.Cleanup(lc.Close)
+	svc.NewClient = func(cfg config.Config) *leetcode.Client {
+		c := leetcode.New(cfg.LeetcodeSession, cfg.CSRFToken)
+		c.BaseURL = lc.URL
+		return c
+	}
+	svc.Cookies = fakeChrome{session: "good"}
+	for _, pty := range []bool{false, true} {
+		out, err := runCommand(t, addr, key, pty, "signin")
+		if err != nil {
+			t.Fatalf("pty=%v: %v\n%s", pty, err, out)
+		}
+		want := "Signed in as rohit from Chrome (Default profile), session cookie expires Jan 6, 2027."
+		if !strings.Contains(out, want) {
+			t.Errorf("pty=%v: output %q", pty, out)
+		}
+		if pty && !strings.Contains(out, "2027.\r\n") {
+			t.Errorf("pty output should end lines with \\r\\n: %q", out)
+		}
+		if strings.Contains(out, "good") {
+			t.Error("the cookie value was printed")
+		}
+	}
+	if c, _ := config.Load(p); c.LeetcodeSession != "good" {
+		t.Error("ssh leet signin did not save the cookies")
+	}
+	svc.Cookies = fakeChrome{}
+	out, err := runCommand(t, addr, key, false, "signin --profile Default")
+	var exit *gossh.ExitError
+	if !errors.As(err, &exit) || exit.ExitStatus() != 1 || !strings.Contains(out, "not signed in to leetcode.com in Chrome") {
+		t.Errorf("no cookies: err %v out %q", err, out)
 	}
 }

@@ -58,17 +58,20 @@ Other commands:
 |--------------|-----------------------------------------------------------|
 | `leet`       | run the TUI right here, no SSH (handy for a quick look)   |
 | `leet serve` | run the SSH server in the foreground (what launchd runs)  |
-| `leet signin`| read your LeetCode sign-in from Chrome (see below)        |
+| `leet signin`| read your LeetCode sign-in from Chrome (see below); also `ssh leet signin` |
 
 After rebuilding, restart the agent: `launchctl kickstart -k gui/$(id -u)/com.rohit.leet`.
 
 ## Sign in
 
 Browsing works without signing in. Run, Submit, your progress, and company lists need your LeetCode
-sign-in, which leet reads from Chrome. Sign in to <https://leetcode.com> in Chrome, then once:
+sign-in, which leet reads from Chrome. Sign in to <https://leetcode.com> in Chrome; plain `ssh leet` then
+signs in by itself the first time it needs to (the home screen's header turns from *○ signed out* to your
+name). To do it on purpose and see the result:
 
 ```sh
-leet signin
+ssh leet signin        # runs on the server, prints the line below, exits
+leet signin            # the same, straight from a terminal on the Mac
 ```
 
 ```
@@ -126,8 +129,11 @@ Tabs: **1** Home · **2** NeetCode 150 · **3** Blind 75 · **4** Companies · *
 | `↑↓` / `j k`   | lists          | move                                                       |
 | `enter` / `→`  | lists          | open a pattern, a company, or a problem                    |
 | `←` / `esc`    | lists          | back to the patterns / companies                           |
-| `/`            | lists          | search (by words in the title or number)                   |
+| `/`            | lists          | search the list (words in the title, or the number; `#tag`) |
+| `/` `ctrl+f`   | Home / anywhere| search every problem (opens All with no filters)           |
 | `d` / `f`      | All            | cycle the difficulty / status filter                       |
+| `t`            | lists          | pick tags: problems must have every tag picked             |
+| `T`            | lists          | clear the tags                                             |
 | `[` `]`        | a company      | switch period: 30 days, 3 months, 6 months, 6+ months, all |
 | `R`            | anywhere       | refresh from LeetCode (ignores the cache)                  |
 | `e`            | problem        | edit the solution in `$EDITOR`                             |
@@ -139,6 +145,18 @@ Tabs: **1** Home · **2** NeetCode 150 · **3** Blind 75 · **4** Companies · *
 | `?`            | anywhere       | all keys                                                   |
 | `q`            | anywhere       | back; quits from Home                                      |
 | `ctrl+c`       | anywhere       | quit                                                       |
+
+**Tags.** `t` on All, NeetCode 150, Blind 75 or a company's list opens a picker with every LeetCode topic
+tag in that list and how many problems have it. Type to narrow it (`dfs`, `hash`, `dp` …), `space` to
+pick, `enter` to apply, `esc` to cancel; the top row clears them. With several tags picked, a problem has
+to have all of them. The tags show as chips in the list's header, work together with the difficulty and
+status filters and with `/`, and each list remembers its own tags between sessions. On NeetCode 150 and
+Blind 75 the filter applies to the open pattern, and patterns with no match are dimmed.
+
+**Search.** In `/`, plain words match the title or number; words starting with `#` match tags:
+`#hash`, `#two-pointers`, `#dp #bit`. Short names: `#dfs` `#bfs` `#dp` `#bst` `#ll` (linked list), `#uf`
+(union find), `#bit` (bit manipulation). `/` on Home or `ctrl+f` anywhere jumps to All with the search
+open over every problem (it clears All's filters first).
 
 **Solutions** are files in `~/leet/solutions/<slug>.<ext>`, e.g. `~/leet/solutions/3sum.py`. The first
 `e` writes LeetCode's starter code for the chosen language (Python 3 unless you pick another), with the
@@ -163,7 +181,7 @@ Time Limit Exceeded with the last input. Run results show each sample case.
 | `~/.config/leet/authorized_keys`  | extra public keys allowed in (optional)                 |
 | `~/.config/leet/github_keys`      | cached copy of github.com/rohitnikamm.keys              |
 | `~/.config/leet/cache/`           | problems, statements, lists (refetched after 7 days)    |
-| `~/.config/leet/state.json`       | language and custom input per problem                   |
+| `~/.config/leet/state.json`       | language and custom input per problem, tag filters      |
 | `~/leet/solutions/`               | your solutions                                          |
 | `~/Library/Logs/leet.log`         | server log when run by launchd                          |
 

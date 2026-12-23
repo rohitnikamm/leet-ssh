@@ -143,6 +143,7 @@ func New(p config.Paths, svc *app.Service, addr string) (*Server, error) {
 		wish.WithMiddleware(
 			bubbletea.Middleware(s.teaHandler),
 			activeterm.Middleware(),
+			s.commandMiddleware, // runs before activeterm: commands need no terminal
 			logging.Middleware(),
 		),
 	)
@@ -168,6 +169,41 @@ func (s *Server) teaHandler(sess ssh.Session) (tea.Model, []tea.ProgramOption) {
 		Context:  sess.Context(),
 	})
 	return m, []tea.ProgramOption{tea.WithAltScreen()}
+}
+
+// commandMiddleware runs `ssh leet signin [--profile NAME]` on the server,
+// the same as `leet signin`, and hands everything else to the TUI.
+func (s *Server) commandMiddleware(next ssh.Handler) ssh.Handler {
+	return func(sess ssh.Session) {
+		cmd := sess.Command()
+		if len(cmd) == 0 || cmd[0] != "signin" {
+			next(sess)
+			return
+		}
+		var out, errOut io.Writer = sess, sess.Stderr()
+		if _, _, isPty := sess.Pty(); isPty {
+			// The client's terminal is raw: \n alone does not go back to the start.
+			out, errOut = crlf{sess}, crlf{sess}
+		}
+		ctx, cancel := context.WithTimeout(sess.Context(), 3*time.Minute)
+		defer cancel()
+		if err := app.SignInCommand(ctx, s.Service, cmd[1:], out); err != nil {
+			fmt.Fprintln(errOut, "leet:", err)
+			_ = sess.Exit(1)
+			return
+		}
+		_ = sess.Exit(0)
+	}
+}
+
+// crlf turns \n into \r\n.
+type crlf struct{ w io.Writer }
+
+func (c crlf) Write(p []byte) (int, error) {
+	if _, err := c.w.Write(bytes.ReplaceAll(p, []byte("\n"), []byte("\r\n"))); err != nil {
+		return 0, err
+	}
+	return len(p), nil
 }
 
 // ListenAndServe serves until ctx is cancelled.

@@ -9,8 +9,6 @@ package main
 
 import (
 	"context"
-	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -23,7 +21,6 @@ import (
 	"github.com/charmbracelet/log"
 
 	"github.com/rohitnikamm/leet/internal/app"
-	"github.com/rohitnikamm/leet/internal/browser"
 	"github.com/rohitnikamm/leet/internal/config"
 	"github.com/rohitnikamm/leet/internal/install"
 	"github.com/rohitnikamm/leet/internal/server"
@@ -84,51 +81,13 @@ func runLocal(paths config.Paths) error {
 }
 
 func signIn(paths config.Paths, args []string) error {
-	fs := flag.NewFlagSet("signin", flag.ContinueOnError)
-	profile := fs.String("profile", "", `Chrome profile folder to read ("Default", "Profile 1"); default: the one signed in to leetcode.com`)
-	if err := fs.Parse(args); err != nil {
-		return err
-	}
-	if fs.NArg() > 0 {
-		return fmt.Errorf("leet signin takes no arguments besides --profile (got %q)", fs.Arg(0))
-	}
 	svc, err := app.NewService(paths)
 	if err != nil {
 		return err
 	}
-	cfg := svc.Config()
-	src := cfg.CookieSource
-	if !cfg.AutoSignIn() {
-		src = config.DefaultCookieSource
-	}
-	b, ok := browser.Lookup(src)
-	if !ok {
-		b = browser.Browsers[0]
-	}
-	fmt.Printf("Reading your leetcode.com sign-in from %s. macOS may ask for access to %q in your\n", b.Name, b.Keychain)
-	fmt.Println("Keychain: enter your Mac password and choose Always Allow.")
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	res, err := svc.SignIn(ctx, *profile)
-	if err != nil {
-		var se *app.SignInError
-		if errors.As(err, &se) {
-			return errors.New(se.Message + "\n" + "Or paste the cookies by hand: set cookie_source = \"manual\" in " + paths.ConfigFile + " (the steps are in that file).")
-		}
-		return err
-	}
-	where := fmt.Sprintf("%s (%s)", res.Browser, browser.ProfileLabel(res.Profile))
-	if res.Verified {
-		fmt.Printf("Signed in as %s from %s, session cookie expires %s.\n", res.Username, where, app.ExpiryText(res.Expires))
-	} else {
-		fmt.Printf("Saved the sign-in from %s (session cookie expires %s), but could not check it with LeetCode: %v\n", where, app.ExpiryText(res.Expires), res.CheckErr)
-	}
-	if !cfg.AutoSignIn() {
-		fmt.Println(`cookie_source is "manual" in config.toml, so leet will not refresh these by itself; delete that line to let it.`)
-	} else {
-		fmt.Println("leet reads " + b.Name + " again by itself when LeetCode stops accepting the cookies.")
-	}
-	return nil
+	return app.SignInCommand(ctx, svc, args, os.Stdout)
 }
 
 func serve(paths config.Paths) error {
