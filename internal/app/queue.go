@@ -213,26 +213,31 @@ func (s *Service) KickQueue() {
 }
 
 // WatchQueue sends the queue whenever it has items and LeetCode answers:
-// every 30 seconds, and at once when kicked.
+// at start (a queue left from last time), every 30 seconds, and at once
+// when kicked.
 func (s *Service) WatchQueue(ctx context.Context) {
 	s.kickOnce.Do(func() { s.queueKick = make(chan struct{}, 1) })
 	t := time.NewTicker(queueEvery)
 	defer t.Stop()
 	for {
+		s.tryQueue(ctx)
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		case <-s.queueKick:
 		}
-		if len(s.Queue()) == 0 || !s.SignedIn() {
-			continue
-		}
-		if n, err := s.ReplayQueue(ctx); err != nil && !IsOffline(err) {
-			log.Warn("submit queue", "sent", n, "err", err)
-		} else if n > 0 {
-			log.Info("submit queue", "sent", n)
-		}
+	}
+}
+
+func (s *Service) tryQueue(ctx context.Context) {
+	if len(s.Queue()) == 0 || !s.SignedIn() {
+		return
+	}
+	if n, err := s.ReplayQueue(ctx); err != nil && !IsOffline(err) {
+		log.Warn("submit queue", "sent", n, "err", err)
+	} else if n > 0 {
+		log.Info("submit queue", "sent", n)
 	}
 }
 

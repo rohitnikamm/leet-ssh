@@ -485,3 +485,25 @@ func TestSyncCommand(t *testing.T) {
 		t.Fatal("extra argument")
 	}
 }
+
+// A queue waiting when leet starts goes at once, not on the first tick
+// 30 seconds later.
+func TestWatchQueueSendsAtStart(t *testing.T) {
+	first, _, _ := newJudgeService(t)
+	if _, err := first.Enqueue(question("a-one"), "python3", "x"); err != nil {
+		t.Fatal(err)
+	}
+	s, site, _ := newJudgeService(t, first.Paths) // leet started again later
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go s.WatchQueue(ctx)
+	for deadline := time.Now().Add(3 * time.Second); len(s.Queue()) > 0; {
+		if time.Now().After(deadline) {
+			t.Fatal("the queue waited for the first tick")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	if got := site.sent(); len(got) != 1 {
+		t.Fatalf("sent %v", got)
+	}
+}
