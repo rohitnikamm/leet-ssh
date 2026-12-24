@@ -644,10 +644,17 @@ func TestTreeKitty(t *testing.T) {
 		t.Error("a tree beside the activity at 70×20")
 	}
 
-	// Christmas Day solved: the star is gold.
-	x, sent := treeKitty(t, dec25, 160, 50, 1, 25)
+	// Christmas Day (animations off): the open tree, the star gold.
+	x, sent := treeKitty(t, dec25, 160, 50, 1)
 	x.View()
-	if k := treeSent(t, sent); k == nil || unscale(t, k.img, treeArtW, treeArtH).At(37, 5) != on.At(37, 5) {
+	var open *kittyImage
+	for _, kk := range decodeKitty(t, sent.take()) {
+		if kk.id == artPresentsID+uint32(len(xmasBeats)-1) {
+			kk := kk
+			open = &kk
+		}
+	}
+	if open == nil || unscale(t, open.img, treeArtW, treeArtH).At(37, 5) != on.At(37, 5) {
 		t.Error("the star is not lit on Christmas Day")
 	}
 }

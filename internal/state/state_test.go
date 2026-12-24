@@ -70,6 +70,9 @@ func TestReopenKeepsEverything(t *testing.T) {
 	if err := s.SetTreeShown("2026-12-21"); err != nil {
 		t.Fatal(err)
 	}
+	if err := s.SetPresentsOpened(2026); err != nil {
+		t.Fatal(err)
+	}
 	s2, err := Open(path)
 	if err != nil {
 		t.Fatal(err)
@@ -80,6 +83,9 @@ func TestReopenKeepsEverything(t *testing.T) {
 	}
 	if got := s2.TreeShownOn(); got != "2026-12-21" {
 		t.Errorf("tree shown after reopen: %q", got)
+	}
+	if got := s2.PresentsOpenedIn(); got != 2026 {
+		t.Errorf("presents opened after reopen: %d", got)
 	}
 	if _, err := os.Stat(path + ".tmp"); !os.IsNotExist(err) {
 		t.Errorf("temporary file left behind: %v", err)

@@ -29,6 +29,8 @@ type file struct {
 	AcceptedSince string          `json:"accepted_since,omitempty"`
 	// TreeShown is the last date whose tree animation has played.
 	TreeShown string `json:"tree_shown,omitempty"`
+	// PresentsOpened is the year whose Christmas presents have opened.
+	PresentsOpened int `json:"presents_opened,omitempty"`
 	// Playlist is the filtered list the last problem was opened from, so
 	// [ and ] still walk it after a restart.
 	Playlist *Playlist `json:"playlist,omitempty"`
@@ -206,6 +208,22 @@ func (s *Store) SetTreeShown(date string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.data.TreeShown = date
+	return s.save()
+}
+
+// PresentsOpenedIn is the year whose Christmas presents have opened (0:
+// none yet).
+func (s *Store) PresentsOpenedIn() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.data.PresentsOpened
+}
+
+// SetPresentsOpened remembers that year's presents have opened.
+func (s *Store) SetPresentsOpened(year int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.data.PresentsOpened = year
 	return s.save()
 }
 

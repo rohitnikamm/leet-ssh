@@ -61,3 +61,27 @@ func (m *Model) treeArt(lit map[int]bool, star bool, s float64) ([]string, bool)
 	m.sendArt(artTreeID, key, treeArtW, treeArtH, func() image.Image { return treeImage(lit, star) }, cols, rows)
 	return artLines(artTreeID, cols, rows), true
 }
+
+// presentsArt is beat n of the presents opening (the last beat is the
+// open tree that stays) as placeholder cells. Each beat is its own image,
+// sent once; a beat shown again only names it.
+func (m *Model) presentsArt(n int, lit map[int]bool, s float64) ([]string, bool) {
+	if !m.kittyArt() {
+		return nil, false
+	}
+	n = max(0, min(n, len(xmasBeats)-1))
+	cols, rows := 38, 26
+	if s != 1 {
+		cols, rows = 28, 19
+	}
+	mask := 0
+	for d := 1; d <= 25; d++ {
+		if lit[d] {
+			mask |= 1 << d
+		}
+	}
+	id := artPresentsID + uint32(n)
+	key := fmt.Sprintf("presents:%d:%x", n, mask)
+	m.sendArt(id, key, treeArtW, treeArtH, func() image.Image { return xmasImage(n, lit, lit[25]) }, cols, rows)
+	return artLines(id, cols, rows), true
+}

@@ -92,6 +92,10 @@ type Backend interface {
 	// animation has played.
 	TreeShown() string
 	SetTreeShown(date string)
+	// PresentsOpened and SetPresentsOpened remember the year whose
+	// Christmas presents have opened on the tree.
+	PresentsOpened() int
+	SetPresentsOpened(year int)
 	// SignInSource is the browser the cookies come from ("Chrome"), or ""
 	// when they are pasted by hand.
 	SignInSource() string
@@ -474,6 +478,12 @@ func (s *Service) TreeShown() string { return s.State.TreeShownOn() }
 
 // SetTreeShown remembers that date's animation has played.
 func (s *Service) SetTreeShown(date string) { _ = s.State.SetTreeShown(date) }
+
+// PresentsOpened is the year whose Christmas presents have opened.
+func (s *Service) PresentsOpened() int { return s.State.PresentsOpenedIn() }
+
+// SetPresentsOpened remembers that year's presents have opened.
+func (s *Service) SetPresentsOpened(year int) { _ = s.State.SetPresentsOpened(year) }
 
 // Lang is the language remembered for slug, or the default.
 func (s *Service) Lang(slug string) string {

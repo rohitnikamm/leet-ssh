@@ -95,6 +95,8 @@ const (
 	artHeatID  uint32 = 0x7e2100
 	artDialID  uint32 = 0x7e2200 // + the card's place on Home
 	artTreeID  uint32 = 0x7e2300
+	// The presents opening on the tree: + the beat.
+	artPresentsID uint32 = 0x7e2400
 )
 
 // nrgba is a blank picture to draw art into.

@@ -479,64 +479,6 @@ func treeDaily(n, day int, lit map[int]bool, s float64, bg pix) *treeScene {
 	return t
 }
 
-const xmasFrames = 4
-
-// treeChristmas is frame n of Christmas Day: 0 every bulb lit, star dark;
-// 1 the star bursts alight; 2 a wave of light down the tree, gifts popping
-// open one after another; 3 all open, sparks rising.
-func treeChristmas(n int, s float64, bg pix) *treeScene {
-	all := map[int]bool{}
-	for d := 1; d <= 24; d++ {
-		all[d] = true
-	}
-	t := newTree(all, n >= 1, s, bg)
-	rnd := rand.New(rand.NewSource(int64(n * 11)))
-	sx, sy := float64(int(t.cx)), float64(int(math.Round(5*s))-2)
-	switch n {
-	case 1:
-		burst := c3(255, 206, 92).mix(c3(255, 255, 240), 0.4)
-		for a := 0; a < 360; a += 45 {
-			reach := 6
-			if a%90 == 0 {
-				reach = 9
-			}
-			for r := 3; r < int(math.Round(float64(reach)*math.Max(s, 0.8))); r++ {
-				rad := float64(a) * math.Pi / 180
-				t.set(int(math.Round(sx+float64(r)*math.Cos(rad))), int(math.Round(sy+float64(r)*math.Sin(rad)*0.9)), burst)
-			}
-		}
-		t.glow(sx, sy, c3(255, 230, 150), 7*s, 0.5)
-	case 2:
-		lo, hi := 22*s, 32*s
-		for _, p := range t.spots {
-			if float64(p[1]) >= lo && float64(p[1]) <= hi {
-				t.glow(float64(p[0])+0.5, float64(p[1])+0.5, c3(255, 245, 215), 2.6*s, 0.5)
-			}
-		}
-	}
-	state := []int{0, 0, 0, 0}
-	switch n {
-	case 2:
-		state = []int{1, 0, 1, 0} // they pop open one after another
-	case 3:
-		state = []int{2, 2, 2, 2}
-	}
-	t.presentsAt(state, n == 3, int64(n*11))
-	if n == 3 { // glitter in the air
-		for i := 0; i < 18; i++ {
-			x, y := rnd.Intn(t.w), rnd.Intn(int(30*s))
-			if !t.at(x, y).ok {
-				if rnd.Intn(2) == 0 {
-					t.set(x, y, c3(255, 236, 170))
-				} else {
-					t.set(x, y, c3(236, 242, 250))
-				}
-			}
-		}
-	}
-	return t
-}
-
 // twinkle brightens a few lit bulbs (frame k of a slow shimmer).
 func (t *treeScene) twinkle(lit map[int]bool, k int) {
 	rnd := rand.New(rand.NewSource(int64(k)))

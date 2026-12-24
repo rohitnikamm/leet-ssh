@@ -104,31 +104,32 @@ type fakeBackend struct {
 	inputs       map[string]string
 	company      []leetcode.Problem
 
-	tags          map[string][]string
-	imgs          []*images.Image // what Images returns
-	opened        []string        // OpenFile calls
-	editor        string          // the editor command; "" is true(1)
-	theme, bg     string
-	snow          string // "" is off
-	sweep         bool   // snow_sweep = "on"
-	snowSaved     []string
-	anim          string // "" is on
-	accepted      map[string]bool
-	acceptedSince string
-	treeShown     string
-	syncs         int
-	syncStatuses  map[string]string
-	lastSub       map[string]string // slug.lang → code
-	advent        string
-	themeSaves    int
-	source        string // SignInSource: "Chrome", or "" for hand-pasted cookies
-	refreshOn     bool   // Run reports a sign-in refresh
-	mu            sync.Mutex
-	event         app.SignInEvent
-	deck          *review.Deck
-	attempts      map[string][]app.Attempt
-	statsErr      error // SubmissionStats fails with it
-	playlist      *state.Playlist
+	tags           map[string][]string
+	imgs           []*images.Image // what Images returns
+	opened         []string        // OpenFile calls
+	editor         string          // the editor command; "" is true(1)
+	theme, bg      string
+	snow           string // "" is off
+	sweep          bool   // snow_sweep = "on"
+	snowSaved      []string
+	anim           string // "" is on
+	accepted       map[string]bool
+	acceptedSince  string
+	treeShown      string
+	presentsOpened int
+	syncs          int
+	syncStatuses   map[string]string
+	lastSub        map[string]string // slug.lang → code
+	advent         string
+	themeSaves     int
+	source         string // SignInSource: "Chrome", or "" for hand-pasted cookies
+	refreshOn      bool   // Run reports a sign-in refresh
+	mu             sync.Mutex
+	event          app.SignInEvent
+	deck           *review.Deck
+	attempts       map[string][]app.Attempt
+	statsErr       error // SubmissionStats fails with it
+	playlist       *state.Playlist
 }
 
 func loadQuestion(t *testing.T, slug string) *leetcode.Question {
@@ -213,6 +214,8 @@ func (f *fakeBackend) PrefillSolution(q *leetcode.Question, lang, code string) (
 func (f *fakeBackend) AcceptedDays() (map[string]bool, string) { return f.accepted, f.acceptedSince }
 func (f *fakeBackend) TreeShown() string                       { return f.treeShown }
 func (f *fakeBackend) SetTreeShown(d string)                   { f.treeShown = d }
+func (f *fakeBackend) PresentsOpened() int                     { return f.presentsOpened }
+func (f *fakeBackend) SetPresentsOpened(y int)                 { f.presentsOpened = y }
 func (f *fakeBackend) Settings() map[string]string {
 	or := func(v, def string) string {
 		if v == "" {
