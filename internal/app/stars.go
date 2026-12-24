@@ -34,6 +34,12 @@ type starChange struct {
 	On    bool      `json:"on"`
 	At    time.Time `json:"at"`
 	Tries int       `json:"tries,omitempty"` // LeetCode answered with an error
+	// Next is when a change that failed is tried again.
+	Next time.Time `json:"next,omitzero"`
+	// Sending is when a leet began sending it: an undo then goes after it
+	// instead of dropping it. A mark older than sendingFor is a leet that
+	// stopped mid-send, and the change is sent again.
+	Sending time.Time `json:"sending,omitzero"`
 }
 
 type starsFile struct {
@@ -42,8 +48,18 @@ type starsFile struct {
 	Pending []starChange `json:"pending,omitempty"`
 }
 
-// starTries is how many times a change LeetCode keeps failing is tried.
-const starTries = 5
+const (
+	// A change LeetCode keeps failing is dropped once it has failed
+	// starTries times and for starGiveUp.
+	starTries  = 5
+	starGiveUp = 24 * time.Hour
+)
+
+// starBackoff is the wait after a change's nth failure: 30 s doubling,
+// at most 30 minutes.
+func starBackoff(n int) time.Duration {
+	return min(30*time.Second<<min(n-1, 6), 30*time.Minute)
+}
 
 func (s *Service) starsPath() string { return filepath.Join(s.Paths.ConfigDir, "stars.json") }
 
@@ -122,17 +138,27 @@ func (s *Service) PendingStars() int {
 }
 
 // SetStar puts slug in list (on) or takes it out. It shows at once and is
-// sent in the background; undoing a change not sent yet drops it.
+// sent in the background; undoing a change not sent yet drops it, and one
+// on its way is followed by the undo.
 func (s *Service) SetStar(list, slug string, on bool) error {
 	err := s.withStars(func(sf *starsFile) bool {
-		for i, c := range sf.Pending {
-			if c.List == list && c.Slug == slug {
-				if c.On == on {
-					return false
-				}
-				sf.Pending = slices.Delete(sf.Pending, i, i+1) // undone before it went
-				return true
+		for i := len(sf.Pending) - 1; i >= 0; i-- {
+			c := sf.Pending[i]
+			if c.List != list || c.Slug != slug {
+				continue
 			}
+			if c.On == on {
+				return false
+			}
+			if !c.Sending.IsZero() {
+				break // on its way: the undo goes after it
+			}
+			sf.Pending = slices.Delete(sf.Pending, i, i+1) // undone before it went
+			return true
+		}
+		if i := slices.IndexFunc(sf.Pending, func(c starChange) bool { return c.List == list && c.Slug == slug }); i >= 0 {
+			sf.Pending = append(sf.Pending, starChange{List: list, Slug: slug, On: on, At: s.Now()})
+			return true
 		}
 		for _, l := range sf.Lists {
 			if l.Slug == list && slices.Contains(l.Slugs, slug) == on {
@@ -148,28 +174,97 @@ func (s *Service) SetStar(list, slug string, on bool) error {
 	return err
 }
 
-// ReplayStars sends the waiting changes in order. It stops at the first
-// LeetCode can't take now (offline, signed out, busy), which stays first;
-// one LeetCode refuses (the list is gone) is dropped, as is one that fails
-// starTries times. It returns how many LeetCode has now.
+// ReplayStars sends the waiting changes in order. It stops, keeping them
+// all, while LeetCode can't be reached or won't take the sign-in. One
+// LeetCode refuses (the list is gone) is dropped; one that fails waits,
+// longer each time, while the changes behind it go, and is dropped once
+// it has failed starTries times and for starGiveUp. It returns how many
+// LeetCode has now.
 func (s *Service) ReplayStars(ctx context.Context) (int, error) {
 	if !s.starsSend.TryLock() {
-		return 0, nil
+		return 0, nil // a refresh or another send is on it
 	}
 	defer s.starsSend.Unlock()
-	sent := 0
-	for {
-		var c starChange
-		ok := false
-		if err := s.withStars(func(sf *starsFile) bool {
-			if len(sf.Pending) > 0 {
-				c, ok = sf.Pending[0], true
+	return s.replayStars(ctx)
+}
+
+// next marks the first change that can go now as on its way and returns
+// it; false when none can.
+func (s *Service) nextStar() (starChange, bool, error) {
+	var c starChange
+	ok := false
+	err := s.withStars(func(sf *starsFile) bool {
+		now := s.Now()
+		for i, p := range sf.Pending {
+			earlier := slices.ContainsFunc(sf.Pending[:i], func(e starChange) bool { return e.List == p.List && e.Slug == p.Slug })
+			if earlier {
+				continue // its pair goes first
 			}
+			if !p.Sending.IsZero() && now.Sub(p.Sending) < sendingFor {
+				continue // another leet is sending it
+			}
+			if p.Next.After(now) {
+				continue
+			}
+			sf.Pending[i].Sending = now
+			c, ok = sf.Pending[i], true
+			return true
+		}
+		return false
+	})
+	return c, ok, err
+}
+
+// settle records what became of c: done (LeetCode has it), dropped, or
+// kept to try again (tried counts a failure).
+func (s *Service) settle(c starChange, done, drop, tried bool) error {
+	return s.withStars(func(sf *starsFile) bool {
+		i := slices.IndexFunc(sf.Pending, func(p starChange) bool {
+			return p.List == c.List && p.Slug == c.Slug && p.On == c.On && p.Sending.Equal(c.Sending)
+		})
+		if i < 0 {
 			return false
-		}); err != nil || !ok {
+		}
+		if !done && !drop {
+			p := &sf.Pending[i]
+			p.Sending = time.Time{}
+			if tried {
+				p.Tries++
+				p.Next = s.Now().Add(starBackoff(p.Tries))
+			}
+			return true
+		}
+		sf.Pending = slices.Delete(sf.Pending, i, i+1)
+		if done {
+			for j := range sf.Lists {
+				if sf.Lists[j].Slug == c.List {
+					sf.Lists[j].Slugs = setIn(sf.Lists[j].Slugs, c.Slug, c.On)
+				}
+			}
+		}
+		return true
+	})
+}
+
+// waitForSignIn reports whether err means LeetCode can't take changes
+// now: offline, or the sign-in is missing, refused or unreadable.
+func waitForSignIn(ctx context.Context, err error) bool {
+	var se *SignInError
+	return IsOffline(err) || authFailed(err) || errors.As(err, &se) || ctx.Err() != nil
+}
+
+func (s *Service) replayStars(ctx context.Context) (int, error) {
+	sent := 0
+	var last error
+	for {
+		c, ok, err := s.nextStar()
+		if err != nil || !ok {
+			if err == nil {
+				err = last
+			}
 			return sent, err
 		}
-		err := s.withAuth(ctx, func(cl *leetcode.Client) error {
+		err = s.withAuth(ctx, func(cl *leetcode.Client) error {
 			if c.On {
 				return cl.AddToList(ctx, c.List, c.Slug)
 			}
@@ -178,38 +273,21 @@ func (s *Service) ReplayStars(ctx context.Context) (int, error) {
 		var le *leetcode.ListError
 		done := err == nil || leetcode.IsAlreadyDone(err)
 		drop := !done && errors.As(err, &le)
-		if !done && !drop {
-			if IsOffline(err) || errors.Is(err, leetcode.ErrSignedOut) || ctx.Err() != nil {
-				return sent, err
+		if !done && !drop && waitForSignIn(ctx, err) {
+			if e := s.settle(c, false, false, false); e != nil {
+				return sent, e
 			}
-			c.Tries++
-			drop = c.Tries >= starTries
+			return sent, err
+		}
+		if !done && !drop {
+			drop = c.Tries+1 >= starTries && s.Now().Sub(c.At) >= starGiveUp
+			last = err
 		}
 		if drop {
 			log.Warn("star dropped", "list", c.List, "slug", c.Slug, "err", err)
 		}
-		if e := s.withStars(func(sf *starsFile) bool {
-			if len(sf.Pending) == 0 || sf.Pending[0].List != c.List || sf.Pending[0].Slug != c.Slug {
-				return false // undone meanwhile
-			}
-			if !done && !drop {
-				sf.Pending[0].Tries = c.Tries
-				return true
-			}
-			sf.Pending = sf.Pending[1:]
-			if done {
-				for i := range sf.Lists {
-					if sf.Lists[i].Slug == c.List {
-						sf.Lists[i].Slugs = setIn(sf.Lists[i].Slugs, c.Slug, c.On)
-					}
-				}
-			}
-			return true
-		}); e != nil {
+		if e := s.settle(c, done, drop, !done && !drop); e != nil {
 			return sent, e
-		}
-		if !done && !drop {
-			return sent, err
 		}
 		if done {
 			sent++
@@ -218,9 +296,12 @@ func (s *Service) ReplayStars(ctx context.Context) (int, error) {
 }
 
 // RefreshStars sends the waiting changes, then reads the lists and their
-// problems again. Offline, it returns the lists as kept, with the error.
+// problems again. It waits for a send on its way, so what it reads has
+// it. Offline, it returns the lists as kept, with the error.
 func (s *Service) RefreshStars(ctx context.Context) ([]StarList, error) {
-	if _, err := s.ReplayStars(ctx); err != nil && (IsOffline(err) || errors.Is(err, leetcode.ErrSignedOut)) {
+	s.starsSend.Lock()
+	defer s.starsSend.Unlock()
+	if _, err := s.replayStars(ctx); err != nil && waitForSignIn(ctx, err) {
 		return s.StarLists(), err
 	}
 	var lists []StarList

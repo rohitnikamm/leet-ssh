@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/rohitnikamm/leet/internal/app"
@@ -169,7 +170,7 @@ func TestHomeStarredCard(t *testing.T) {
 				if sz[1] > 20 {
 					t.Fatalf("no Starred card:\n%s", ansi.Strip(v))
 				}
-				return // 60×20 shows only All problems
+				return // 60×20: All problems and a two-row Lists card
 			}
 			x, y := cellFrom(t, v, "Starred", 2)
 			clickAt(m, x, y)
@@ -234,4 +235,93 @@ func TestHomeFourDials(t *testing.T) {
 		}
 	}
 	t.Error("no All problems card")
+}
+
+// Lists read again while the card is open, now fewer: the cursor stays on
+// one that is there.
+func TestSaveCardListsShrink(t *testing.T) {
+	f := starredFake(t)
+	m := sized(newTestModel(f), 120, 40)
+	press(m, "3+jj") // on "New list…"
+	m.Update(starsMsg{lists: f.stars[:1]})
+	press(m, "k\r")
+	if !slices.Equal(f.starSets, []string{"fav " + firstNeet + " true"}) {
+		t.Errorf("SetStar calls = %v", f.starSets)
+	}
+	m.View()
+}
+
+// A space key adds one space; a paste keeps to one line.
+func TestListNameTyping(t *testing.T) {
+	f := starredFake(t)
+	m := sized(newTestModel(f), 120, 40)
+	press(m, "3+n")
+	for _, k := range []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("Before")}, {Type: tea.KeySpace, Runes: []rune{' '}}, {Type: tea.KeyRunes, Runes: []rune("the\nonsite\t!"), Paste: true}} {
+		m.Update(k)
+	}
+	if got := string(m.saver.name); got != "Before the onsite !" {
+		t.Errorf("name = %q", got)
+	}
+}
+
+// LeetCode's answer for a new list stars the problem the user named it
+// for, even when another card is open by then.
+func TestNewListAnswerGoesToItsCard(t *testing.T) {
+	f := starredFake(t)
+	m := sized(newTestModel(f), 120, 40)
+	press(m, "3+")
+	asked := m.saver
+	m.saver = nil
+	press(m, "j+") // another problem's card
+	m.Update(newListMsg{card: asked, list: app.StarList{Slug: "new9", Name: "Onsite"}})
+	if len(f.starSets) != 0 {
+		t.Errorf("the answer starred %v", f.starSets)
+	}
+}
+
+// Many lists in a short window: the card shows the rows around the cursor
+// and keeps its hints, and the cursor's row is always drawn.
+func TestSaveCardScrolls(t *testing.T) {
+	f := starredFake(t)
+	for i := 0; i < 14; i++ {
+		f.stars = append(f.stars, app.StarList{Slug: fmt.Sprintf("l%d", i), Name: fmt.Sprintf("List number %d", i)})
+	}
+	m := sized(newTestModel(f), 60, 20)
+	withMouse(m, f)
+	press(m, "3+")
+	for i := 0; i <= len(f.stars); i++ {
+		v := m.View()
+		checkFrame(t, v, 60, 20)
+		if !strings.Contains(ansi.Strip(v), "esc done") {
+			t.Fatalf("row %d: no hints:\n%s", i, ansi.Strip(v))
+		}
+		want := "New list"
+		if i < len(f.stars) {
+			want = f.stars[i].Name
+		}
+		if !strings.Contains(ansi.Strip(v), want) {
+			t.Fatalf("row %d: %q not drawn:\n%s", i, want, ansi.Strip(v))
+		}
+		press(m, "j")
+	}
+	// A click on a drawn list row toggles that list.
+	press(m, "k")
+	x, y := cellFrom(t, m.View(), "List number 13", 2)
+	clickAt(m, x, y)
+	if !slices.Equal(f.starSets, []string{"l13 " + firstNeet + " true"}) {
+		t.Errorf("click: %v", f.starSets)
+	}
+}
+
+// First run, lists not read yet: the card says so instead of showing only
+// "New list…".
+func TestSaveCardWhileReading(t *testing.T) {
+	f := starredFake(t)
+	f.stars = nil
+	m := sized(newTestModel(f), 120, 40)
+	m.stars.loading = true
+	press(m, "3+")
+	if !strings.Contains(ansi.Strip(m.View()), "Reading your lists from LeetCode") {
+		t.Error("no reading line")
+	}
 }

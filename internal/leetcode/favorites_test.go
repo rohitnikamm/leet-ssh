@@ -146,3 +146,23 @@ func TestListsSignedOut(t *testing.T) {
 		t.Errorf("NewList: %v", err)
 	}
 }
+
+// A reply with errors and no answer for the change is LeetCode failing,
+// not refusing: the change is tried again later, not dropped.
+func TestListChangeNoAnswer(t *testing.T) {
+	f := &fakeLists{reply: map[string]string{
+		"addQuestionToFavoriteV2": `{"data":{"addQuestionToFavoriteV2":null},"errors":[{"message":"internal error"}]}`,
+		"createEmptyFavorite":     `{"data":{"createEmptyFavorite":{"ok":true,"error":null,"favoriteSlug":""}}}`,
+	}}
+	srv := httptest.NewServer(f.handler())
+	defer srv.Close()
+	c := testClient(srv.URL)
+	err := c.AddToList(context.Background(), "x", "two-sum")
+	var le *ListError
+	if err == nil || errors.As(err, &le) {
+		t.Errorf("add err = %v, want a plain error", err)
+	}
+	if _, err := c.NewList(context.Background(), "Graphs"); err == nil {
+		t.Error("a new list with no slug is not a list")
+	}
+}

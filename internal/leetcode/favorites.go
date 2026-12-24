@@ -3,6 +3,7 @@ package leetcode
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -105,9 +106,12 @@ func (c *Client) listChange(ctx context.Context, op, list, slug string) error {
 	q := `mutation ` + op + `($favoriteSlug: String!, $questionSlug: String!) {
   ` + op + `(favoriteSlug: $favoriteSlug, questionSlug: $questionSlug) { ok error }
 }`
-	var d map[string]listResult
+	var d map[string]*listResult
 	if err := c.GraphQL(ctx, q, map[string]any{"favoriteSlug": list, "questionSlug": slug}, &d); err != nil {
 		return err
+	}
+	if d[op] == nil {
+		return fmt.Errorf("LeetCode gave no answer for %s", op) // failing, not refusing: try again
 	}
 	return d[op].err()
 }
@@ -128,6 +132,9 @@ func (c *Client) NewList(ctx context.Context, name string) (List, error) {
 	}
 	if err := d.R.err(); err != nil {
 		return List{}, err
+	}
+	if d.R.Slug == "" {
+		return List{}, errors.New("LeetCode made the list but didn't say where it is: R to read your lists again")
 	}
 	return List{Slug: d.R.Slug, Name: name}, nil
 }

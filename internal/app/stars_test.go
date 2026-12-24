@@ -13,6 +13,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/rohitnikamm/leet/internal/config"
 	"github.com/rohitnikamm/leet/internal/leetcode"
@@ -28,6 +29,10 @@ type listSite struct {
 	refuse string              // ok:false with this message
 	failN  int                 // this many more changes answer HTTP 500
 	down   atomic.Bool
+	reject atomic.Bool // every request answers 403 (expired cookies)
+	// Run before a change, and before a list's problems are answered (with
+	// the problems as they were when asked), outside the lock.
+	onChange, onList func()
 }
 
 func newStarService(t *testing.T) (*Service, *listSite) {
@@ -40,6 +45,22 @@ func newStarService(t *testing.T) (*Service, *listSite) {
 		}
 		b, _ := io.ReadAll(r.Body)
 		_ = json.Unmarshal(b, &req)
+		if site.reject.Load() {
+			http.Error(w, "forbidden", 403)
+			return
+		}
+		if site.onChange != nil && strings.Contains(req.Query, "QuestionToFavoriteV2") || site.onChange != nil && strings.Contains(req.Query, "QuestionFromFavoriteV2") {
+			site.onChange()
+		}
+		var snapshot []string
+		if strings.Contains(req.Query, "favoriteQuestionList") {
+			site.mu.Lock()
+			snapshot = slices.Clone(site.slugs[fmt.Sprint(req.Variables["favoriteSlug"])])
+			site.mu.Unlock()
+			if site.onList != nil {
+				site.onList()
+			}
+		}
 		site.mu.Lock()
 		defer site.mu.Unlock()
 		v := func(k string) string { return fmt.Sprint(req.Variables[k]) }
@@ -72,7 +93,7 @@ func newStarService(t *testing.T) (*Service, *listSite) {
 			fmt.Fprintf(w, `{"data":{"myCreatedFavoriteList":{"favorites":[%s],"hasMore":false,"totalLength":%d}}}`, strings.Join(fs, ","), len(fs))
 		case strings.Contains(req.Query, "favoriteQuestionList"):
 			var qs []string
-			for _, s := range site.slugs[v("favoriteSlug")] {
+			for _, s := range snapshot {
 				qs = append(qs, fmt.Sprintf(`{"difficulty":"EASY","questionFrontendId":"1","title":%q,"titleSlug":%q,"topicTags":[],"acRate":50}`, s, s))
 			}
 			fmt.Fprintf(w, `{"data":{"favoriteQuestionList":{"questions":[%s],"totalLength":%d,"hasMore":false}}}`, strings.Join(qs, ","), len(qs))
@@ -260,20 +281,6 @@ func TestStarRefusals(t *testing.T) {
 	if slices.Contains(starsIn(s.StarLists(), "fav"), "lru-cache") {
 		t.Error("a refused star still shows")
 	}
-	// LeetCode busy: kept for later, dropped after five tries.
-	site.refuse = ""
-	site.failN = 100
-	_ = s.SetStar("fav", "word-search", true)
-	for i := 0; i < 4; i++ {
-		_, _ = s.ReplayStars(ctx)
-	}
-	if s.PendingStars() != 1 {
-		t.Fatalf("busy: pending %d after 4 tries", s.PendingStars())
-	}
-	_, _ = s.ReplayStars(ctx)
-	if s.PendingStars() != 0 {
-		t.Errorf("busy: pending %d after 5 tries", s.PendingStars())
-	}
 }
 
 func TestNewStarList(t *testing.T) {
@@ -301,5 +308,137 @@ func TestOfflineSavesStarred(t *testing.T) {
 	got := s.offlineSlugs()
 	if !slices.Contains(got, "fizz-buzz") || !slices.Contains(got, "sqrtx") {
 		t.Errorf("offline slugs miss the starred ones: %d slugs", len(got))
+	}
+}
+
+// Expired cookies: LeetCode answers 403. The changes wait for a working
+// sign-in; none is dropped however often the queue ticks.
+func TestStarsWaitForSignIn(t *testing.T) {
+	s, site := newStarService(t)
+	ctx := context.Background()
+	_ = s.SetStar("fav", "3sum", true)
+	_ = s.SetStar("fav", "two-sum", false)
+	site.reject.Store(true)
+	for i := 0; i < 10; i++ {
+		_, _ = s.ReplayStars(ctx)
+	}
+	if n := s.PendingStars(); n != 2 {
+		t.Fatalf("pending = %d after 403s, want 2", n)
+	}
+	site.reject.Store(false)
+	if n, err := s.ReplayStars(ctx); n != 2 || err != nil {
+		t.Errorf("signed in again: sent %d, %v", n, err)
+	}
+}
+
+// Undone while LeetCode is taking it: the undo is sent after it, so
+// LeetCode and leet agree.
+func TestUndoWhileSending(t *testing.T) {
+	s, site := newStarService(t)
+	ctx := context.Background()
+	if _, err := s.RefreshStars(ctx); err != nil {
+		t.Fatal(err)
+	}
+	once := false
+	site.onChange = func() {
+		if !once {
+			once = true
+			_ = s.SetStar("fav", "3sum", false)
+		}
+	}
+	_ = s.SetStar("fav", "3sum", true)
+	if _, err := s.ReplayStars(ctx); err != nil {
+		t.Fatal(err)
+	}
+	site.mu.Lock()
+	on := slices.Contains(site.slugs["fav"], "3sum")
+	site.mu.Unlock()
+	if on || slices.Contains(starsIn(s.StarLists(), "fav"), "3sum") || s.PendingStars() != 0 {
+		t.Errorf("LeetCode has 3sum %v, leet %v, pending %d; sent %v", on, starsIn(s.StarLists(), "fav"), s.PendingStars(), site.changes())
+	}
+	// And the other way: re-starred while the unstar goes.
+	once = false
+	site.onChange = func() {
+		if !once {
+			once = true
+			_ = s.SetStar("fav", "two-sum", true)
+		}
+	}
+	_ = s.SetStar("fav", "two-sum", false)
+	_, _ = s.ReplayStars(ctx)
+	site.mu.Lock()
+	on = slices.Contains(site.slugs["fav"], "two-sum")
+	site.mu.Unlock()
+	if !on || !slices.Contains(starsIn(s.StarLists(), "fav"), "two-sum") {
+		t.Errorf("re-star lost: LeetCode %v, leet %v", on, starsIn(s.StarLists(), "fav"))
+	}
+}
+
+// A refresh while the watcher sends waits for it, so the list it reads
+// has the change and the change still shows.
+func TestRefreshWaitsForSend(t *testing.T) {
+	s, site := newStarService(t)
+	ctx := context.Background()
+	release := make(chan struct{})
+	replayed := make(chan struct{})
+	var once sync.Once
+	site.onChange = func() {
+		select {
+		case <-release:
+		case <-time.After(300 * time.Millisecond):
+		}
+	}
+	site.onList = func() {
+		once.Do(func() { close(release) })
+		select {
+		case <-replayed:
+		case <-time.After(time.Second):
+		}
+	}
+	_ = s.SetStar("fav", "3sum", true)
+	go func() { _, _ = s.ReplayStars(ctx); close(replayed) }()
+	time.Sleep(50 * time.Millisecond) // the send is on its way
+	ls, err := s.RefreshStars(ctx)
+	<-replayed
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(starsIn(ls, "fav"), "3sum") || !slices.Contains(starsIn(s.StarLists(), "fav"), "3sum") {
+		t.Errorf("the sent star vanished: refresh %v, now %v", starsIn(ls, "fav"), starsIn(s.StarLists(), "fav"))
+	}
+}
+
+// LeetCode failing for a while: the change waits (backing off) instead of
+// being dropped within minutes, and changes behind it still go.
+func TestStarFailureBacksOff(t *testing.T) {
+	s, site := newStarService(t)
+	ctx := context.Background()
+	at := time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)
+	s.Now = func() time.Time { return at }
+	site.failN = 1
+	_ = s.SetStar("fav", "3sum", true)
+	_ = s.SetStar("fav", "lru-cache", true)
+	if n, _ := s.ReplayStars(ctx); n != 1 {
+		t.Fatalf("sent %d, want the second change to go", n)
+	}
+	if s.PendingStars() != 1 {
+		t.Fatalf("pending %d", s.PendingStars())
+	}
+	site.failN = 1000
+	for i := 0; i < 20; i++ {
+		_, _ = s.ReplayStars(ctx) // the queue ticks and kicks
+	}
+	at = at.Add(2 * time.Hour)
+	for i := 0; i < 10; i++ {
+		at = at.Add(time.Hour)
+		_, _ = s.ReplayStars(ctx)
+	}
+	if s.PendingStars() != 1 {
+		t.Fatalf("dropped within a day: pending %d", s.PendingStars())
+	}
+	at = at.Add(24 * time.Hour)
+	_, _ = s.ReplayStars(ctx)
+	if s.PendingStars() != 0 {
+		t.Errorf("still pending after failing for more than a day")
 	}
 }
