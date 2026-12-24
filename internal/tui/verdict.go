@@ -6,6 +6,7 @@ import (
 	"image"
 	"net"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -314,6 +315,9 @@ func (v *verdictView) title() string {
 	r := v.v
 	switch v.state {
 	case rsAccepted:
+		if r.Kind == leetcode.KindRun && r.Local && slices.ContainsFunc(r.Cases, func(c leetcode.Case) bool { return c.Expected == "" }) {
+			return "Ran on your Mac"
+		}
 		if r.Kind == leetcode.KindRun {
 			return "Samples passed"
 		}
@@ -605,6 +609,9 @@ func (v *verdictView) body(w int) []string {
 	var out []string
 	add := func(s ...string) { out = append(out, s...) }
 	key := func(k string) string { return st.r.NewStyle().Foreground(v.stateColor()).Render(k) }
+	if r != nil && r.Local {
+		add(st.Accent.Render("☁ ")+st.Muted.Render(ansi.Truncate("tested on your Mac — not judged by LeetCode", max(w-2, 8), "…")), "")
+	}
 	passed := func() string {
 		if r.Kind == leetcode.KindRun {
 			n := 0
@@ -651,7 +658,14 @@ func (v *verdictView) body(w int) []string {
 			if r.Runtime != "" {
 				add(st.Muted.Render(r.Runtime))
 			}
-			add("", st.Muted.Render("Looks right on the samples. ")+key("s")+st.Muted.Render(" submits it."))
+			switch {
+			case r.Local && v.m.off.on:
+				add("", st.Muted.Render("Looks right on the examples. ")+key("s")+st.Muted.Render(" queues it for LeetCode."))
+			case r.Local:
+				add("", st.Muted.Render("Looks right on the examples. ")+key("s")+st.Muted.Render(" submits it to LeetCode."))
+			default:
+				add("", st.Muted.Render("Looks right on the samples. ")+key("s")+st.Muted.Render(" submits it."))
+			}
 		}
 	case rsWrong:
 		add(st.Muted.Render(passed()), "")

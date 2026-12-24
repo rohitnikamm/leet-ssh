@@ -212,6 +212,11 @@ type Trace struct {
 	ErrorLine int    `json:"errorLine"`
 	Result    *Value `json:"result"`
 	Stdout    string `json:"stdout"`
+	// JSON is the result the way LeetCode prints it ([1,2], a list for a
+	// ListNode, level order for a TreeNode); Arg0 the first argument after
+	// the call, for in-place problems.
+	JSON string `json:"json"`
+	Arg0 string `json:"arg0"`
 }
 
 // Param is a parameter of the method: its name and LeetCode type.
@@ -228,6 +233,8 @@ type Job struct {
 	Args   []string `json:"args"` // one test case, a JSON value per parameter
 	Steps  int      `json:"maxSteps"`
 	Bytes  int      `json:"maxBytes"`
+	// NoTrace runs the code without recording steps (leet's offline runs).
+	NoTrace bool `json:"noTrace,omitempty"`
 }
 
 // Python finds a Python 3: $LEET_PYTHON, Homebrew's, then the PATH's.

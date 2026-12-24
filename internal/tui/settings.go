@@ -51,6 +51,7 @@ type setRow struct {
 	names             map[string]string // how a value reads, when not as written
 	segmented         bool              // draw every value, the current one lit
 	note              string
+	action            string // a row that does something: "signin", "offline", "queue"
 }
 
 var settingRows = []setRow{
@@ -82,10 +83,13 @@ var settingRows = []setRow{
 		names: map[string]string{"claude": "Claude", "chatgpt": "ChatGPT"},
 		note:  "Who a (Ask) asks, through its own app on this Mac and your own sign-in: claude, or codex for ChatGPT. It gives hints, never the solution."},
 
+	{key: "", label: "Save offline", group: "Offline", action: "offline"},
+	{key: "", label: "Queue", group: "Offline", action: "queue"},
+
 	{key: "sync_interval", label: "Sync", group: "LeetCode", opts: []string{"1m", "2m", "5m", "15m", "off"}, segmented: true,
 		names: map[string]string{"1m": "1 min", "2m": "2 min", "5m": "5 min", "15m": "15 min"},
 		note:  "How often leet checks leetcode.com for problems you solved there, so they get their ✓ here too."},
-	{key: "", label: "Sign-in", group: "LeetCode"},
+	{key: "", label: "Sign-in", group: "LeetCode", action: "signin"},
 }
 
 var editors = []string{"", "vim", "nvim", "hx", "nano", "micro", "emacs"}
@@ -186,8 +190,14 @@ func (m *Model) settingsKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 			m.openThemes()
 			return nil, true
 		}
-		if settingRows[s.cursor].key == "" {
+		switch settingRows[s.cursor].action {
+		case "signin":
 			return m.settingsSignIn(), true
+		case "offline":
+			return m.saveOffline(), true
+		case "queue":
+			m.openQueue()
+			return nil, true
 		}
 		return m.stepSetting(1), true
 	case "s":
@@ -347,8 +357,13 @@ func (m *Model) settingsPage(w, h int) string {
 	var note []string
 	r := settingRows[s.cursor]
 	noteText := r.note
-	if r.key == "" {
+	switch r.action {
+	case "signin":
 		noteText = m.signInNote()
+	case "offline":
+		noteText = m.offlineNote()
+	case "queue":
+		noteText = queueNote
 	}
 	noteH := 3
 	if h < 22 {
@@ -357,7 +372,7 @@ func (m *Model) settingsPage(w, h int) string {
 	switch {
 	case s.err != "":
 		note = wrap(st.Bad.Render, "✗ "+s.err, iw, noteH)
-	case r.key == "" && s.signMsg != "":
+	case r.action == "signin" && s.signMsg != "":
 		render := st.Good.Render
 		mark := "✓ "
 		if s.signBad {
@@ -475,9 +490,14 @@ func (m *Model) settingLine(i, labelW, valW int) string {
 		label = st.Bold.Render(fmt.Sprintf("%-*s", labelW, r.label))
 	}
 	var val string
-	if r.key == "" {
+	switch r.action {
+	case "signin":
 		val = m.signInValue(sel)
-	} else {
+	case "offline":
+		val = m.offlineValue(sel)
+	case "queue":
+		val = m.queueValue(sel)
+	default:
 		val = m.settingValue(r, sel, valW)
 	}
 	if s.saved == i && s.err == "" {

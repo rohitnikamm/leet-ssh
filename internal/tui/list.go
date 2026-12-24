@@ -97,7 +97,11 @@ func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, sh
 		titleS = st.Bold.Render(title)
 		idS = st.Accent.Render(id)
 	}
-	return bar + statusIcon(st, p.Status) + " " + idS + "  " + titleS + lock + pad + " " + right
+	icon := statusIcon(st, p.Status)
+	if p.Queued {
+		icon = st.Medium.Render("⧗") // a submit waits to be sent
+	}
+	return bar + icon + " " + idS + "  " + titleS + lock + pad + " " + right
 }
 
 // newProblemList makes a bubbles list of problems with leet's keys and look.

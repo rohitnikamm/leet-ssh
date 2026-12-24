@@ -68,7 +68,10 @@ func (m *Model) syncUpdate(msg syncMsg) tea.Cmd {
 		next = tea.Batch(next, m.newsUpdate(newsMsg{rep: msg.news}))
 	}
 	if msg.err != nil {
-		return next // quiet: the next one will try again
+		return tea.Batch(next, m.noteNet(msg.err)) // quiet: the next one will try again
+	}
+	if m.off.on && msg.gen >= 0 {
+		next = tea.Batch(next, m.setOffline(false))
 	}
 	if m.synced == nil {
 		m.synced = map[string]string{}

@@ -139,6 +139,19 @@ type Backend interface {
 	// AskSignedIn checks one's sign-in where its CLI can say (codex);
 	// Ask streams an answer; AskHistory / AskSave / AskClear keep each
 	// problem's conversation.
+	// Offline (offline.go, queue.go): RunLocal runs Python here against
+	// the examples; Enqueue keeps a submit for later, Queue lists them,
+	// CancelQueued drops one, TakeQueueResults is the judged ones no
+	// session has shown, KickQueue tries the queue now; SaveOffline saves
+	// the offline lists, OfflineInfo is the latest save.
+	RunLocal(ctx context.Context, q *leetcode.Question, lang, code, input string) (leetcode.Verdict, error)
+	Enqueue(q *leetcode.Question, lang, code string) (Queued, error)
+	Queue() []Queued
+	CancelQueued(id string) error
+	TakeQueueResults() []QueueResult
+	KickQueue()
+	SaveOffline(ctx context.Context, progress func(done, total int)) (OfflineReport, error)
+	OfflineInfo() OfflineReport
 	AskProviders() []AskProvider
 	AskSignedIn(ctx context.Context, provider string) (known, ok bool)
 	Ask(ctx context.Context, provider string, c ask.Context, history []ask.Turn, question string, emit func(ask.Event)) error
@@ -196,6 +209,11 @@ type Service struct {
 	// AskRunner runs the tutor CLIs; tests point it at fakes.
 	AskRunner *ask.Runner
 	newsMu    sync.Mutex // new.json
+	offlineMu sync.Mutex // one save for offline at a time
+	queueMu   sync.Mutex // queue.json, in this process
+	replayMu  sync.Mutex // one replay of the queue at a time
+	queueKick chan struct{}
+	kickOnce  sync.Once
 	checkMu   sync.Mutex // one look for new problems at a time
 
 	refreshMu sync.Mutex // one browser read at a time

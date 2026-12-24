@@ -212,7 +212,43 @@ def tracer(frame, event, arg):
         record(frame, event, arg)
     return tracer
 
-out = {"steps": steps, "stopped": False, "error": None, "errorLine": 0, "result": None, "stdout": ""}
+# lc is a value the way LeetCode prints it: a ListNode as its list, a
+# TreeNode in level order (trailing nulls dropped), tuples and sets as lists.
+def lc(x, depth=0):
+    if depth > 50:
+        return "…"
+    if isinstance(x, ListNode):
+        out, seen = [], set()
+        while x is not None and id(x) not in seen and len(out) < 100000:
+            seen.add(id(x)); out.append(lc(x.val, depth + 1)); x = x.next
+        return out
+    if isinstance(x, TreeNode):
+        out, q, i = [], [x], 0
+        while i < len(q) and len(q) < 200000:
+            n = q[i]; i += 1
+            if n is None:
+                out.append(None); continue
+            out.append(lc(n.val, depth + 1)); q.append(n.left); q.append(n.right)
+        while out and out[-1] is None:
+            out.pop()
+        return out
+    if isinstance(x, (list, tuple, set, frozenset, collections.deque)):
+        return [lc(v, depth + 1) for v in x]
+    if isinstance(x, dict):
+        return {str(k): lc(v, depth + 1) for k, v in x.items()}
+    if isinstance(x, float) and (x != x or x in (float("inf"), float("-inf"))):
+        return str(x)
+    if x is None or isinstance(x, (bool, int, float, str)):
+        return x
+    return repr(x)
+
+def lcjson(x):
+    try:
+        return json.dumps(lc(x), separators=(",", ":"), ensure_ascii=False)
+    except Exception:
+        return json.dumps(repr(x))
+
+out = {"steps": steps, "stopped": False, "error": None, "errorLine": 0, "result": None, "stdout": "", "json": "", "arg0": ""}
 buf = io.StringIO()
 try:
     g = {"__name__": "__leet__"}
@@ -237,12 +273,16 @@ try:
         args.append(build(p, r, pos))
     argc = meth.__func__.__code__.co_argcount - 1
     args = args[:argc]
-    sys.settrace(tracer)
+    if not job.get("noTrace"):
+        sys.settrace(tracer)
     try:
         res = meth(*args)
     finally:
         sys.settrace(None)
     out["result"] = Enc().val(res)
+    out["json"] = lcjson(res)
+    if args:
+        out["arg0"] = lcjson(args[0])
 except Stop:
     sys.settrace(None)
     out["stopped"] = True

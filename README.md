@@ -72,6 +72,7 @@ Other commands:
 | `leet`       | run the TUI right here, no SSH (handy for a quick look)   |
 | `leet serve` | run the SSH server in the foreground (what brew services / launchd run) |
 | `leet signin`| read your LeetCode sign-in from Chrome (see below); also `ssh leet signin` |
+| `leet sync`  | send the submits you queued offline; `--offline` first saves problems for offline (see Offline) |
 
 ## Sign in
 
@@ -155,6 +156,7 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `L`            | problem        | that list in a side panel (search, filters, sort)          |
 | `~`            | problem        | a random unsolved problem from that list                   |
 | `P`            | anywhere       | call the snowplow (while it snows)                         |
+| `Q`            | anywhere       | the submits queued offline (`x` cancels one, `enter` opens it) |
 | `R`            | anywhere       | refresh from LeetCode (ignores the cache) and look for new problems |
 | `e`            | problem        | edit the solution in the split view (vim beside the statement; see below) |
 | `E`            | problem        | edit the solution with the editor full screen              |
@@ -244,6 +246,21 @@ top first (`O` for newest), with their votes and reply counts; `enter` opens a c
 replies. Both come from leetcode.com with your session (they work signed out too), 15 solutions or
 20 comments a page as you scroll, and are kept for a few hours under `~/.config/leet/cache/`. If
 LeetCode asks leet to slow down it waits a minute and shows what it already has.
+
+**Offline.** When LeetCode can't be reached, a **☁ Offline** pill shows at the top ("your work is
+saved and will sync") and leet keeps going. Problems saved for offline open as usual; `r` runs your
+Python solution on this Mac against the statement's examples, marked "tested on your Mac — not
+judged by LeetCode" (other languages need the network to run); and `s` keeps the submit, code as it
+is, in a queue, with a ⧗ beside the problem in every list. Once LeetCode answers again the queue goes
+out in order, a few seconds apart, and each verdict arrives as a toast; `leet serve` sends it even
+with leet closed, and `leet sync` sends it from a terminal. Only LeetCode's Accepted marks a problem
+solved, on the day it's judged: a queue sent after midnight counts for the next day's streak. `Q`
+(or Settings › Queue) lists what's waiting and `x` cancels one. A submit is never sent twice: one
+that was being sent when leet stopped is checked against your latest LeetCode submissions first.
+What opens offline is saved by `leet serve` once a day, by Settings › Save offline, or by
+`leet sync --offline`: NeetCode 150, Blind 75, the problems you have code for and your Review deck
+(`offline_lists` in `config.toml`), with their statements, examples, hints, templates, images and
+NeetCode's write-ups. Settings shows how many are saved and the cache's size.
 
 **Ask.** `a` in a problem (`ctrl+\ a` from vim) opens a tutor beside it: a column on the right in
 wide windows (a third one in the split view), in the statement's place in narrow ones. It already
@@ -445,6 +462,7 @@ The deck lives in `~/.config/leet/review.json` (with a `.bak` of the last good c
 | `~/.config/leet/cache/img/`       | statement images (refetched after 7 days)               |
 | `~/.config/leet/state.json`       | language and custom input per problem, tag filters      |
 | `~/.config/leet/ask/`             | the tutor conversations, one file per problem           |
+| `~/.config/leet/queue.json`       | submits waiting for LeetCode (offline), with their code |
 | `~/leet/solutions/`               | your solutions                                          |
 | `/opt/homebrew/var/log/leet.log`  | server log under brew services                          |
 | `~/Library/Logs/leet.log`         | server log under the source install's LaunchAgent       |

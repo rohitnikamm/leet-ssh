@@ -42,6 +42,19 @@ var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
 
 // fakeBackend serves fixtures; nothing touches the network.
 type fakeBackend struct {
+	// offline
+	local        []string // RunLocal calls: slug:input
+	localV       *leetcode.Verdict
+	localErr     error
+	queue        []app.Queued
+	qResults     []app.QueueResult
+	kicks        int
+	saveRep      app.OfflineReport
+	offSaveErr   error
+	saveCalls    int
+	offInfo      app.OfflineReport
+	netErr       error // Run, Submit and Sync fail with it (no network)
+	netSubmits   int
 	askProviders []app.AskProvider
 	askSigned    [2]bool // known, ok
 	asked        []string
@@ -180,6 +193,9 @@ func (f *fakeBackend) TagFilter(list string) []string { return f.tags[list] }
 func (f *fakeBackend) ThemeSetting() (string, string) { return f.theme, f.bg }
 func (f *fakeBackend) Sync(context.Context) (app.SyncResult, error) {
 	f.syncs++
+	if f.netErr != nil {
+		return app.SyncResult{}, f.netErr
+	}
 	return app.SyncResult{Statuses: f.syncStatuses}, nil
 }
 func (f *fakeBackend) LastSubmission(_ context.Context, slug, lang string) (string, bool, error) {
@@ -236,6 +252,47 @@ func (f *fakeBackend) SetSetting(k, v string) error {
 }
 func (f *fakeBackend) SignInInfo() app.SignInInfo        { return f.info }
 func (f *fakeBackend) NewProblems() map[string]time.Time { return f.newSet }
+func (f *fakeBackend) RunLocal(_ context.Context, q *leetcode.Question, lang, code, input string) (leetcode.Verdict, error) {
+	f.local = append(f.local, q.Slug+":"+input)
+	if f.localV != nil {
+		return *f.localV, f.localErr
+	}
+	return leetcode.Verdict{Kind: leetcode.KindRun, Local: true, StatusCode: leetcode.StatusAccepted, Status: "Accepted", Accepted: true, Lang: "Python 3",
+		TotalCorrect: 1, TotalTestcases: 1, Cases: []leetcode.Case{{Input: "[-1,0,1,2,-1,-4]", Output: "[[-1,-1,2],[-1,0,1]]", Expected: "[[-1,-1,2],[-1,0,1]]", Pass: true}}}, f.localErr
+}
+func (f *fakeBackend) Enqueue(q *leetcode.Question, lang, code string) (app.Queued, error) {
+	it := app.Queued{ID: fmt.Sprint(len(f.queue) + 1), Slug: q.Slug, Title: q.Title, Lang: lang, Code: code, At: now}
+	f.queue = append(f.queue, it)
+	return it, nil
+}
+func (f *fakeBackend) Queue() []app.Queued { return slices.Clone(f.queue) }
+func (f *fakeBackend) CancelQueued(id string) error {
+	for i, it := range f.queue {
+		if it.ID == id {
+			f.queue = append(f.queue[:i], f.queue[i+1:]...)
+			return nil
+		}
+	}
+	return fmt.Errorf("not queued")
+}
+func (f *fakeBackend) TakeQueueResults() []app.QueueResult {
+	r := f.qResults
+	f.qResults = nil
+	return r
+}
+func (f *fakeBackend) KickQueue() { f.kicks++ }
+func (f *fakeBackend) SaveOffline(_ context.Context, progress func(done, total int)) (app.OfflineReport, error) {
+	f.saveCalls++
+	if progress != nil {
+		progress(1, 2)
+		progress(2, 2)
+	}
+	if f.offSaveErr == nil {
+		f.offInfo = f.saveRep
+	}
+	return f.saveRep, f.offSaveErr
+}
+func (f *fakeBackend) OfflineInfo() app.OfflineReport { return f.offInfo }
 func (f *fakeBackend) AskProviders() []app.AskProvider {
 	if f.askProviders != nil {
 		return f.askProviders
@@ -435,6 +492,9 @@ func (f *fakeBackend) signInErr() error {
 }
 func (f *fakeBackend) Run(context.Context, *leetcode.Question, string, string, string) (leetcode.Verdict, error) {
 	time.Sleep(30 * time.Millisecond)
+	if f.netErr != nil {
+		return leetcode.Verdict{}, f.netErr
+	}
 	if !f.signedIn {
 		return leetcode.Verdict{}, f.signInErr()
 	}
@@ -447,6 +507,10 @@ func (f *fakeBackend) Run(context.Context, *leetcode.Question, string, string, s
 }
 func (f *fakeBackend) Submit(context.Context, *leetcode.Question, string, string) (leetcode.Verdict, error) {
 	time.Sleep(30 * time.Millisecond)
+	if f.netErr != nil {
+		f.netSubmits++
+		return leetcode.Verdict{}, f.netErr
+	}
 	if !f.signedIn {
 		return leetcode.Verdict{}, f.signInErr()
 	}

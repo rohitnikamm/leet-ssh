@@ -1,0 +1,24 @@
+ leet   ▦ NeetCode 150 › Two Poin… ▾   ‹   ›   ⤨  3 / 5  ☁ Offline   ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                 ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions  ·  Discussion            H S D ctrl+← → ▕
+▏ Given an integer array nums, return all the triplets [;m[nums[i], nums[j],   [0m   ▕
+▏ [0m[;m[0m[;mn[0m[;m[0m[;m[0m[;m[0m[;m[0m▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁[0m[;m[0m[;m[0m[;m[0m[;m[0m[;m[0m[;m[0m  ▕
+▏ [0m[;m[0m[;mn[0m▏                                                                        ▕[0m[;m[0m[;m[0m  ▕
+▏  ▏  ✓ Samples passed                                                      ▕  ▕
+▏ N▏                                                                        ▕  ▕
+▏  ▏  ☁ tested on your Mac — not judged by LeetCode                         ▕  ▕
+▏ [;1m[0m[;1m[0m[;1mE[0m▏                                                                        ▕[;1m[0m[;1m[0m[;1m[0m  ▕
+▏  ▏  1 / 1 sample cases passed · Python 3                                  ▕  ▕
+▏  ▏                                                                        ▕  ▕
+▏  ▏  Looks right on the examples. s queues it for LeetCode.                ▕  ▕
+▏  ▏                                                                        ▕  ▕
+▏  ▏  enter close · e edit · r run · s submit                               ▕  ▕
+▏  ▏                                                                        ▕  ▕
+▏  ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔  ▕
+▏   The distinct triplets are [-1,0,1] and [-1,-1,2].                          ▕
+▏   Notice that the order of the output and the order of the triplets does     ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py · run: examples                         0%
+ e edit · r run · s submit · l lang · i input · o link · ? help · q back

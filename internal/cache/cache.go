@@ -73,9 +73,28 @@ func (s *Store) Put(key string, v any) error {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return err
 	}
-	tmp := s.path(key) + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+	return writeAtomic(s.path(key), data)
+}
+
+// writeAtomic writes through a temporary file of its own, so two writers
+// of the same file (two sessions) never trip over each other's.
+func writeAtomic(path string, data []byte) error {
+	f, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*.tmp")
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.path(key))
+	_, err = f.Write(data)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(f.Name(), 0o600)
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), path)
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
 }

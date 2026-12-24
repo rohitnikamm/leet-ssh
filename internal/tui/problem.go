@@ -15,6 +15,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
 
+	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 )
@@ -165,6 +166,9 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 		}
 		p.loading = false
 		p.q, p.err = msg.q, msg.err
+		if msg.err != nil && msg.q == nil {
+			return p.m.noteNet(msg.err)
+		}
 		if p.q != nil {
 			if _, ok := p.q.Snippet(p.lang); !ok && len(p.q.Snippets) > 0 {
 				// Remembered/default language not offered here (e.g. SQL problems).
@@ -229,14 +233,23 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 	if msg, ok := msg.(freshMsg); ok {
 		return p.freshDone(msg)
 	}
+	var back tea.Cmd
+	if vm, ok := msg.(verdictMsg); ok {
+		if cmd, ok := p.offlineVerdict(vm); ok {
+			return cmd // no network: a local run, or the queue
+		}
+		if vm.err == nil && !vm.v.Local {
+			back = p.m.setOffline(false) // LeetCode answered
+		}
+	}
 	if p.verdict != nil {
 		cmd, solved := p.verdict.update(msg)
 		if solved {
 			slug := p.slug
 			p.askRating()
-			return tea.Batch(cmd, func() tea.Msg { return solvedMsg{slug} })
+			return tea.Batch(back, cmd, func() tea.Msg { return solvedMsg{slug} })
 		}
-		return cmd
+		return tea.Batch(back, cmd)
 	}
 	return nil
 }
@@ -475,6 +488,9 @@ func (p *problemView) run() tea.Cmd {
 	if input == "" {
 		input = p.q.TestInput()
 	}
+	if p.m.off.on {
+		return p.runLocal(code, input)
+	}
 	q, lang, b := p.q, p.lang, p.m.o.Backend
 	c := p.startJudge(leetcode.KindRun, func(ctx context.Context) (leetcode.Verdict, error) {
 		return b.Run(ctx, q, lang, code, input)
@@ -487,6 +503,9 @@ func (p *problemView) submit() tea.Cmd {
 	code, cmd, ok := p.code()
 	if !ok {
 		return cmd
+	}
+	if p.m.off.on {
+		return p.queueSubmit(code)
 	}
 	q, lang, b := p.q, p.lang, p.m.o.Backend
 	p.submits++
@@ -635,6 +654,10 @@ func (p *problemView) view() string {
 	switch {
 	case p.loading && p.q == nil:
 		content = "\n " + p.m.spin.View() + st.Muted.Render(" Fetching the problem from LeetCode…")
+	case p.err != nil && p.q == nil && app.IsOffline(p.err):
+		content = "\n " + st.Accent.Render("☁ ") + st.Text.Render("You're offline, and this problem isn't saved for offline yet.") + "\n " +
+			st.Muted.Render(ansi.Wordwrap("Settings › Save offline (or leet sync --offline) saves NeetCode 150, Blind 75 and the problems you have code for, so they open with no network.", max(p.w-4, 20), " ")) +
+			"\n\n " + st.Muted.Render("R to try again · q to go back")
 	case p.err != nil && p.q == nil:
 		content = "\n " + st.FlashErr.Render("Could not load the problem: "+p.err.Error()) + "\n " + st.Muted.Render("R to retry · q to go back")
 	default:

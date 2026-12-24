@@ -116,6 +116,12 @@ type Config struct {
 	// AskModel picks the tutor's model ("" lets the CLI choose).
 	AskModel string `toml:"ask_model"`
 
+	// OfflineLists is what leet saves for offline (leet sync --offline,
+	// Settings, and daily in leet serve): "neetcode150", "blind75",
+	// "recent" (problems you have code or settings for) and "review" (the
+	// Review deck). Unset means all four.
+	OfflineLists []string `toml:"offline_lists"`
+
 	// SyncInterval is how often leet checks leetcode.com for problems you
 	// solved there: "1m", "2m" (the default), "5m", "15m" or "off".
 	SyncInterval string `toml:"sync_interval"`
@@ -133,6 +139,14 @@ const DefaultCookieSource = "chrome"
 
 // AutoSignIn reports whether leet reads the cookies from a browser.
 func (c Config) AutoSignIn() bool { return c.CookieSource != Manual }
+
+// OfflineSets is offline_lists, or every set when it is unset.
+func (c Config) OfflineSets() []string {
+	if c.OfflineLists == nil {
+		return []string{"neetcode150", "blind75", "recent", "review"}
+	}
+	return c.OfflineLists
+}
 
 // SignedIn reports whether both LeetCode cookies are filled in.
 func (c Config) SignedIn() bool {
@@ -236,6 +250,12 @@ advent = "auto"
 # How often leet asks leetcode.com for problems you solved on the website:
 # "1m", "2m", "5m", "15m" or "off".
 sync_interval = "2m"
+
+# What leet saves for offline (statements, examples, hints, templates,
+# images, NeetCode's write-ups): daily in leet serve, or now with
+# leet sync --offline. "neetcode150", "blind75", "recent" (problems you have
+# code for) and "review" (your Review deck).
+offline_lists = ["neetcode150", "blind75", "recent", "review"]
 
 # Review (spaced repetition, FSRS like Anki): how likely you should be to
 # solve a problem when it comes back. Higher means more frequent reviews.

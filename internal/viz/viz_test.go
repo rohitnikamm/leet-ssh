@@ -168,3 +168,36 @@ func TestTraceNodes(t *testing.T) {
 		t.Errorf("node %d should still be 3 at the end", first.ID)
 	}
 }
+
+// NoTrace runs without steps and gives the result as LeetCode prints it.
+func TestNoTraceJSON(t *testing.T) {
+	need(t)
+	run := func(code, method string, params []Param, args ...string) *Trace {
+		t.Helper()
+		tr, err := Run(context.Background(), Job{Code: code, Method: method, Params: params, Args: args, NoTrace: true, Steps: 5}, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tr
+	}
+	// More lines than Steps: without tracing nothing stops it.
+	tr := run(twoSumII, "twoSum", []Param{{"numbers", "integer[]"}, {"target", "integer"}}, "[2,7,11,15]", "9")
+	if len(tr.Steps) != 0 || tr.Stopped || tr.JSON != "[1,2]" {
+		t.Fatalf("steps %d stopped %v json %q", len(tr.Steps), tr.Stopped, tr.JSON)
+	}
+	rev := "class Solution:\n    def reverseList(self, head):\n        prev = None\n        while head:\n            head.next, prev, head = prev, head, head.next\n        return prev\n"
+	if tr := run(rev, "reverseList", []Param{{"head", "ListNode"}}, "[1,2,3]"); tr.JSON != "[3,2,1]" {
+		t.Fatalf("list %q", tr.JSON)
+	}
+	inv := "class Solution:\n    def invertTree(self, root):\n        if root:\n            root.left, root.right = self.invertTree(root.right), self.invertTree(root.left)\n        return root\n"
+	if tr := run(inv, "invertTree", []Param{{"root", "TreeNode"}}, "[4,2,7,1,3,null,9]"); tr.JSON != "[4,7,2,9,null,3,1]" {
+		t.Fatalf("tree %q", tr.JSON)
+	}
+	inPlace := "class Solution:\n    def sortColors(self, nums):\n        nums.sort()\n"
+	if tr := run(inPlace, "sortColors", []Param{{"nums", "integer[]"}}, "[2,0,1]"); tr.JSON != "null" || tr.Arg0 != "[0,1,2]" {
+		t.Fatalf("in place %q %q", tr.JSON, tr.Arg0)
+	}
+	if tr := run("class Solution:\n    def f(self, s):\n        return s[::-1] == s\n", "f", []Param{{"s", "string"}}, `"aba"`); tr.JSON != "true" {
+		t.Fatalf("bool %q", tr.JSON)
+	}
+}

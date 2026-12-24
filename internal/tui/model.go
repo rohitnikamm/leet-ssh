@@ -136,6 +136,8 @@ type Model struct {
 	rater       *rater         // the d card: rate a problem for Review
 	session     *session       // a Review session (p), while one runs
 	confirm     *confirmGiveUp // "Leave it unrated?" in a session
+	off         offlineState   // LeetCode can't be reached; the submit queue
+	queue       *queueView     // Q: the queued submits
 	unratedSeen bool           // the one-time "N solved problems aren't in Review" notice was shown
 	curated     [2]*curatedView
 	companies   *companiesView
@@ -174,6 +176,10 @@ func New(o Options) *Model {
 	m.sweep = o.Backend.SnowSweep()
 	m.mouse = o.Backend.Mouse()
 	m.newSet = o.Backend.NewProblems()
+	m.off.queued = map[string]bool{}
+	for _, it := range o.Backend.Queue() {
+		m.off.queued[it.Slug] = true
+	}
 	m.frosted = o.Backend.PanelFrosted()
 	m.anim = animSetting != "off" && !o.ReduceMotion
 	seed := o.Seed
@@ -219,6 +225,9 @@ func (m *Model) Init() tea.Cmd {
 	cmds = append(cmds, m.syncMouse())
 	if m.o.NoFetch {
 		return tea.Batch(cmds...)
+	}
+	if len(m.off.queued) > 0 {
+		cmds = append(cmds, m.watchQueue())
 	}
 	return tea.Batch(append(cmds, m.loadProblems(false), m.loadProfile(false), m.spin.Tick, m.syncNow())...)
 }
@@ -281,6 +290,7 @@ func (m *Model) SetProblems(ps []leetcode.Problem) {
 	m.bySlug = make(map[string]leetcode.Problem, len(ps))
 	for i := range ps {
 		_, ps[i].New = m.newSet[ps[i].Slug]
+		ps[i].Queued = m.off.queued[ps[i].Slug]
 		m.bySlug[ps[i].Slug] = ps[i]
 	}
 	m.loading = false
@@ -368,6 +378,17 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case chanMsg:
 		_, cmd := m.update(msg.msg)
 		return m, tea.Batch(cmd, waitFor(msg.ch))
+	case probeTickMsg:
+		return m, m.probe(msg.gen)
+	case probeMsg:
+		return m, m.probeUpdate(msg)
+	case queueTickMsg:
+		m.off.watching = false
+		return m, m.readQueue()
+	case queueMsg:
+		return m, m.queueUpdate(msg)
+	case saveProgressMsg, savedOfflineMsg:
+		return m, m.saveUpdate(msg)
 	case loadProgressMsg:
 		m.loadDone, m.loadTotal = msg.done, msg.total
 		return m, nil
@@ -490,7 +511,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) busy() bool {
-	return m.loading || m.profileLoading || m.companies.loading || (m.prob != nil && m.prob.busy())
+	return m.loading || m.profileLoading || m.companies.loading || m.off.saving || (m.prob != nil && m.prob.busy())
 }
 
 func (m *Model) startSpin() tea.Cmd { return m.spin.Tick }
@@ -533,6 +554,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if m.rater != nil && msg.String() != "ctrl+c" {
 		return m.rater.key(m, msg)
 	}
+	if m.queue != nil && msg.String() != "ctrl+c" && !m.showHelp {
+		return m.queueKey(msg)
+	}
 	if m.panel != nil && m.prob != nil && !m.showHelp && msg.String() != "ctrl+c" {
 		return m.panelKey(msg)
 	}
@@ -567,6 +591,10 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	if key.Matches(msg, keys.Search) && !m.typing() {
 		return m.globalSearch()
+	}
+	if msg.String() == "Q" && !m.typing() {
+		m.openQueue()
+		return nil
 	}
 	if !m.typing() {
 		if m.flash != "" && msg.String() != "o" {
@@ -793,6 +821,9 @@ func (m *Model) View() string {
 	if m.confirm != nil && !m.showHelp {
 		body = overlay(body, m.confirm.view(m), m.w, m.bodyHeight(), m.reset())
 	}
+	if m.queue != nil && !m.showHelp {
+		body = overlay(body, m.queueCard(m.bodyHeight()), m.w, m.bodyHeight(), m.reset())
+	}
 	if m.themes != nil && !m.showHelp {
 		reset := "\x1b[0m"
 		if m.o.Renderer.ColorProfile() == termenv.Ascii {
@@ -864,6 +895,12 @@ func (m *Model) headerView() string {
 	}
 	if icon := m.treeIcon(); icon != "" {
 		right += " " + icon
+	}
+	m.off.pillW = 0
+	if pill := m.offlinePill(m.w/3 - 2); pill != "" {
+		right = pill + "  " + right
+		m.off.pillW = lipgloss.Width(pill)
+		m.off.pillX = m.w - 1 - lipgloss.Width(right)
 	}
 	if before, ok := strings.CutSuffix(left, "\x00tabs"); ok {
 		left = before + m.tabsView(m.w-lipgloss.Width(before)-lipgloss.Width(right)-2)

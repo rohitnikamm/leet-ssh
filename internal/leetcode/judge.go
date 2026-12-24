@@ -118,6 +118,9 @@ type Verdict struct {
 	Error             string // compile or runtime error text
 	Cases             []Case // Run only
 	SubmissionID      string // Submit only: for the runtime and memory charts
+	// Local is a run on this Mac (offline), checked against the
+	// statement's examples: not judged by LeetCode.
+	Local bool
 }
 
 // ParseVerdict turns a finished check response into a Verdict. input is

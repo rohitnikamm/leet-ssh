@@ -1,0 +1,36 @@
+ leet   Home  Review  NeetCode 150  Blind 75  Companies  All  Settings                        ☁ Offline ⧗1   ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ NeetCode 150               6/150 ▕ ▏ Two Pointers  2 of 5 solved                                                     ▕
+▏ █████████ ███████████ ██████████ ▕ ▏   ✓    10  Valid Palindrome                                        Medium  50%  ▕
+▏   Arrays & Hashing           3/9 ▕ ▏   ·    11  Two Sum Ii Input Array Is Sorted                        Hard    51%  ▕
+▏ ▌ Two Pointers               2/5 ▕ ▏ ▌ ⧗    15  3Sum                                                    Medium  52%  ▕
+▏   Sliding Window             1/6 ▕ ▏   ✓    13  Container With Most Water                               Medium  53%  ▕
+▏   Stack                      0/7 ▕ ▏   ·    14  Trapping Rain Water                                     Hard    54%  ▕
+▏   Binary Search              0/7 ▕ ▏                                                                                 ▕
+▏   Linked List               0/11 ▕ ▏                                                                                 ▕
+▏   Trees                     0/15 ▕ ▏                                                                                 ▕
+▏   Tries         ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁                 ▕
+▏   Heap / Priorit▏                                                                                  ▕                 ▕
+▏   Backtracking  ▏  Queued submits                                                                  ▕                 ▕
+▏   Graphs        ▏  Offline: they go once leet can reach LeetCode.                                  ▕                 ▕
+▏   Advanced Graph▏                                                                                  ▕                 ▕
+▏   1-D DP        ▏  ▌ ⧗ 1  3Sum · Python 3 · Dec 23 8:15 PM                                         ▕                 ▕
+▏   2-D DP        ▏                                                                                  ▕                 ▕
+▏   Greedy        ▏  They go in this order. Only LeetCode's Accepted marks a problem solved, on the  ▕                 ▕
+▏   Intervals     ▏  day it is judged: sent after midnight, it counts for the next day.              ▕                 ▕
+▏   Math & Geometr▏                                                                                  ▕                 ▕
+▏   Bit Manipulati▏  enter open · x cancel one · esc close                                           ▕                 ▕
+▏                 ▏                                                                                  ▕                 ▕
+▏                 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▏                                  ▕ ▏                                                                                 ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ ↑↓ move · enter/→ open · ← patterns · / search · t tags · 1-7 tabs · ? help

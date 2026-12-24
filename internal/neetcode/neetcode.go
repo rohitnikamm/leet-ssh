@@ -332,11 +332,21 @@ func (s *Source) saveIndex(ix *Index) error {
 	if err != nil {
 		return err
 	}
-	tmp := s.indexPath() + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+	f, err := os.CreateTemp(s.Dir, "index.json.*.tmp") // its own, so two saves never collide
+	if err != nil {
 		return err
 	}
-	return os.Rename(tmp, s.indexPath())
+	_, err = f.Write(b)
+	if cerr := f.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), s.indexPath())
+	}
+	if err != nil {
+		os.Remove(f.Name())
+	}
+	return err
 }
 
 // prune removes files kept for other commits.

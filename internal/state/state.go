@@ -100,6 +100,17 @@ func (s *Store) Get(slug string) Problem {
 	return s.data.Problems[slug]
 }
 
+// Slugs is every problem leet remembers something about.
+func (s *Store) Slugs() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]string, 0, len(s.data.Problems))
+	for k := range s.data.Problems {
+		out = append(out, k)
+	}
+	return out
+}
+
 // Update changes the entry for slug and saves the file.
 func (s *Store) Update(slug string, f func(*Problem)) error {
 	s.mu.Lock()

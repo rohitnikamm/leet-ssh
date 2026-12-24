@@ -1,0 +1,24 @@
+ leet   ‹ Review NeetCode 150 Blind 75 Companies ›    ☁ Offline ⧗1   ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ NeetCode 150         6/150 ▕ ▏ Two Pointers  2 of 5 solved                   ▕
+▏ ███████ █████████ ████████ ▕ ▏   ✓    10  Valid Palindrome           Medium  ▕
+▏ ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ▕
+▏ ▏                                                                          ▕ ▕
+▏ ▏  Queued submits                                                          ▕ ▕
+▏ ▏  Offline: they go once leet can reach LeetCode.                          ▕ ▕
+▏ ▏                                                                          ▕ ▕
+▏ ▏  ▌ ⧗ 1  3Sum · Python 3 · Dec 23 8:15 PM                                 ▕ ▕
+▏ ▏                                                                          ▕ ▕
+▏ ▏  They go in this order. Only LeetCode's Accepted marks a problem         ▕ ▕
+▏ ▏  solved, on the day it is judged: sent after midnight, it counts for     ▕ ▕
+▏ ▏  the next day.                                                           ▕ ▕
+▏ ▏                                                                          ▕ ▕
+▏ ▏  enter open · x cancel one · esc close                                   ▕ ▕
+▏ ▏                                                                          ▕ ▕
+▏ ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ▕
+▏   Greedy               0/8 ▕ ▏                                               ▕
+▏   Intervals            0/6 ▕ ▏                                               ▕
+▏   Math & Geometry      0/8 ▕ ▏                                               ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ ↑↓ move · enter/→ open · ← patterns · / search · t tags · 1-7 tabs · ? help

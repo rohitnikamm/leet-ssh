@@ -162,7 +162,7 @@ func (m *Model) contextKeys() helpKeys {
 		}
 		return pk
 	}
-	common := []key.Binding{keys.Tabs, keys.NextTab, keys.Refresh, kb(",", "settings", ","), kb("*", "snow", "*"), kb("P", "snowplow", "P"), keys.Help, kb("ctrl+c", "quit", "ctrl+c")}
+	common := []key.Binding{keys.Tabs, keys.NextTab, keys.Refresh, kb(",", "settings", ","), kb("*", "snow", "*"), kb("P", "snowplow", "P"), kb("Q", "queued submits", "Q"), keys.Help, kb("ctrl+c", "quit", "ctrl+c")}
 	switch m.tab {
 	case tabHome:
 		hk := helpKeys{

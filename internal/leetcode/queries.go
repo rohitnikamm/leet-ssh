@@ -23,6 +23,7 @@ type Problem struct {
 	Tags       []string `json:"tags"`
 	Frequency  float64  `json:"frequency,omitempty"` // company lists only
 	New        bool     `json:"-"`                   // first seen in the last week (leet sets it)
+	Queued     bool     `json:"-"`                   // a submit is waiting to be sent (offline; the TUI sets it)
 }
 
 // Solved reports whether the problem is accepted.

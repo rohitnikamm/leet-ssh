@@ -113,7 +113,7 @@ func TestSettingsChangeAndApply(t *testing.T) {
 	arrow(m, tea.KeyRight) // mouse on
 	press(m, "j")
 	arrow(m, tea.KeyRight) // tutor: ChatGPT
-	press(m, "j")
+	press(m, "jjj")        // past Save offline and Queue (← → do nothing there)
 	arrow(m, tea.KeyRight) // sync 5 min
 	if !m.sweep || !m.frosted || !m.mouse || !m.mouseOn || m.syncEvery != 5*time.Minute {
 		t.Errorf("sweep %v frosted %v mouse %v/%v sync %v", m.sweep, m.frosted, m.mouse, m.mouseOn, m.syncEvery)

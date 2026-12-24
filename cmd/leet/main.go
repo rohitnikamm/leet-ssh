@@ -3,6 +3,7 @@
 //	leet            run the TUI in this terminal
 //	leet serve      run the SSH server (ssh leet)
 //	leet signin     read the LeetCode sign-in from Chrome
+//	leet sync       send queued submits (--offline: save problems for offline)
 //	leet install    add `Host leet` to ~/.ssh/config (and, outside Homebrew, a LaunchAgent)
 //	leet uninstall  undo leet install
 package main
@@ -35,6 +36,9 @@ const usage = `leet: LeetCode in your terminal, over SSH.
   leet serve       run the SSH server (then: ssh leet)
   leet signin      sign in to LeetCode with Chrome's cookies
                    (--profile "Profile 1" to pick a Chrome profile)
+  leet sync        send the submits you queued offline
+                   (--offline: also save NeetCode 150, Blind 75 and your
+                   recent problems so they open with no network)
   leet install     add Host leet to ~/.ssh/config (built from source: also a LaunchAgent)
   leet uninstall   undo leet install
 `
@@ -66,6 +70,8 @@ func run(args []string) error {
 		return serve(paths)
 	case "signin":
 		return signIn(paths, args[1:])
+	case "sync":
+		return syncCmd(paths, args[1:])
 	case "install", "uninstall":
 		return doInstall(paths, cmd == "install")
 	case "-h", "--help", "help":
@@ -107,6 +113,9 @@ func runLocal(paths config.Paths, theme string) error {
 	if err != nil {
 		return err
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go svc.WatchQueue(ctx) // submits queued offline (leet serve sends them too)
 	img := images.Detect(svc.Config().Images, os.Getenv("TERM"), os.Environ(), nil)
 	out := tui.NewSyncOutput(os.Stdout)
 	m := tui.New(tui.Options{Backend: svc, Images: img.Protocol, TrueColor: img.TrueColor, Send: out.Send, Theme: theme})
@@ -122,6 +131,16 @@ func signIn(paths config.Paths, args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	return app.SignInCommand(ctx, svc, args, os.Stdout)
+}
+
+func syncCmd(paths config.Paths, args []string) error {
+	svc, err := app.NewService(paths)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return app.SyncCommand(ctx, svc, args, os.Stdout)
 }
 
 func serve(paths config.Paths) error {
@@ -144,7 +163,9 @@ func serve(paths config.Paths) error {
 			log.Warn("could not refresh GitHub keys; using the cached copy if any", "err", err)
 		}
 	}()
-	go svc.WatchNew(ctx) // new problems, once a day
+	go svc.WatchNew(ctx)     // new problems, once a day
+	go svc.WatchOffline(ctx) // the offline lists, once a day
+	go svc.WatchQueue(ctx)   // submits queued offline, once LeetCode answers
 	log.Info("leet is listening", "addr", cfg.Listen, "host_key", paths.HostKey)
 	return srv.ListenAndServe(ctx)
 }
