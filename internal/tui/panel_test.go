@@ -54,7 +54,7 @@ func panelModel(t *testing.T, p termenv.Profile, w, h int) (*Model, *fakeBackend
 // its place in it, and L shows it.
 func TestPanelFromFilteredList(t *testing.T) {
 	m, f := panelModel(t, termenv.Ascii, 140, 40)
-	press(m, "6D\r")
+	press(m, "7D\r")
 	if m.prob == nil {
 		t.Fatal("no problem open")
 	}
@@ -178,7 +178,7 @@ func TestPlaylistCrossesSections(t *testing.T) {
 // The playlist is remembered: after a restart ] still walks it.
 func TestPlaylistAfterRestart(t *testing.T) {
 	m, f := panelModel(t, termenv.Ascii, 120, 36)
-	press(m, "6D\r")
+	press(m, "7D\r")
 	saved := f.playlist
 	m2 := New(Options{Backend: f, Renderer: colourRenderer(termenv.Ascii), Now: func() time.Time { return now }, NoFetch: true, ReduceMotion: true})
 	m2.SetProblems(fixtureProblems())

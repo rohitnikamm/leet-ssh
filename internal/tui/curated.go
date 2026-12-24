@@ -25,12 +25,13 @@ type curatedView struct {
 	leftW  int
 	rightW int
 	tags   []string // only problems with all of these
+	empty  string   // said in place of a group with no problems
 	hits   hits     // the patterns and the problems, as last drawn
 }
 
 func newCuratedView(m *Model, l lists.List) *curatedView {
 	c := &curatedView{m: m, list: l}
-	c.plist = newProblemList(&m.st, nil, 40, 10, true)
+	c.plist = m.newProblemList(nil, 40, 10, true)
 	c.tags = m.o.Backend.TagFilter(c.key())
 	c.rebuild()
 	return c
@@ -210,7 +211,7 @@ func (c *curatedView) view() string {
 		name := ansi.Truncate(g.Name, nameW, "…")
 		pad := strings.Repeat(" ", max(0, nameW-lipgloss.Width(name)))
 		countS := st.Faint.Render(count)
-		if gd == len(g.Slugs) {
+		if gd == len(g.Slugs) && gd > 0 {
 			countS = st.Good.Render(count)
 		} else if gd > 0 {
 			countS = st.Muted.Render(count)
@@ -284,4 +285,9 @@ func (c *curatedView) clickGroup(i int) tea.Cmd {
 }
 
 // listBody is the list; its filter input is drawn in the heading instead.
-func (c *curatedView) listBody() string { return c.plist.View() }
+func (c *curatedView) listBody() string {
+	if c.empty != "" && len(c.list.Groups[c.group].Slugs) == 0 {
+		return "\n" + c.m.st.Muted.Render(c.empty)
+	}
+	return c.plist.View()
+}

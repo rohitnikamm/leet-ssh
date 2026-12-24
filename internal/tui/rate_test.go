@@ -203,7 +203,7 @@ func TestAcceptedRates(t *testing.T) {
 func TestRateFromList(t *testing.T) {
 	m, f := reviewModel(t, termenv.Ascii)
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 36})
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("6")})
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("7")})
 	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("d")})
 	if m.rater == nil {
 		t.Fatal("d did not open the rating card")

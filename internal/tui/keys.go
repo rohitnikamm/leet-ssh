@@ -192,6 +192,11 @@ func (m *Model) contextKeys() helpKeys {
 			short: []key.Binding{keys.Move, kb("←→", "patterns/problems", "left"), kb("enter", "practise", "enter"), kb("p", "session", "p"), keys.Tags, keys.Tabs, keys.Help},
 			full:  [][]key.Binding{{keys.Up, keys.Down, kb("← →", "patterns / problems", "left"), kb("enter", "practise again", "enter")}, {kb("p", "review session", "p"), keys.Tags, keys.ClearTags}, common},
 		}
+	case tabStarred:
+		return helpKeys{
+			short: []key.Binding{keys.Move, kb("enter/→", "open", "enter"), kb("←", "lists", "left"), kb("R", "sync with LeetCode", "R"), keys.Tabs, keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "lists", "left")}, {keys.Filter, filterTags, keys.Tags, keys.ClearTags}, {keys.Search, kb("R", "sync with LeetCode", "R"), kb("d", "rate for Review", "d")}, common},
+		}
 	case tabNeet, tabBlind:
 		return helpKeys{
 			short: []key.Binding{keys.Move, kb("enter/→", "open", "enter"), kb("←", "patterns", "left"), keys.Filter, keys.Tags, keys.Tabs, keys.Help},

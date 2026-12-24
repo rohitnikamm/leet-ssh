@@ -414,10 +414,10 @@ func TestNoStaleRegions(t *testing.T) {
 	// for another tab is pressed, and that tab's own regions are there
 	// once it is drawn.
 	m, _ = listModel(t, 120, 40)
-	press(m, "6")
+	press(m, "7")
 	p := shown(m.all.plist, 2)
 	x, y := cell(t, m.View(), p.Title)
-	for _, tab := range []string{"3", "1", "2", "5"} {
+	for _, tab := range []string{"3", "1", "2", "6"} {
 		press(m, tab)
 		feed(m, tea.MouseMsg{X: x, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
 		feed(m, tea.MouseMsg{X: x, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
@@ -432,7 +432,7 @@ func TestNoStaleRegions(t *testing.T) {
 		if m.prob != nil {
 			press(m, "q")
 		}
-		press(m, "6")
+		press(m, "7")
 		m.View()
 	}
 	// A resize drops them too.

@@ -32,7 +32,7 @@ func TestNewBadgeAndFilter(t *testing.T) {
 	for _, sz := range []struct{ w, h int }{{120, 36}, {80, 24}, {60, 20}} {
 		t.Run(fmt.Sprintf("%dx%d", sz.w, sz.h), func(t *testing.T) {
 			m, _ := newsModel(t, sz.w, sz.h)
-			press(m, "6ffff") // All, f to New (All › Solved › Attempted › To do › New)
+			press(m, "7ffff") // All, f to New (All › Solved › Attempted › To do › New)
 			if m.all.status != 4 || m.all.count != 2 {
 				t.Fatalf("the New filter: status %d, %d problems", m.all.status, m.all.count)
 			}

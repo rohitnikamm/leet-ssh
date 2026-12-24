@@ -109,7 +109,7 @@ func TestClickListRows(t *testing.T) {
 	}
 	lists := []list{
 		{name: "All", open: func(t *testing.T, m *Model) (string, string) {
-			press(m, "6")
+			press(m, "7")
 			p := shown(m.all.plist, 3)
 			return p.Title, p.Slug
 		}, then: func(t *testing.T, m *Model) {
@@ -142,7 +142,7 @@ func TestClickListRows(t *testing.T) {
 			return p.Title, p.Slug
 		}},
 		{name: "Companies", open: func(t *testing.T, m *Model) (string, string) {
-			press(m, "5")
+			press(m, "6")
 			click(t, m, "Google")
 			if m.companies.company == nil || m.companies.company.Name != "Google" {
 				t.Fatal("the company row didn't open Google's list")
@@ -176,7 +176,7 @@ func TestClickListRows(t *testing.T) {
 			}
 		}},
 		{name: "list panel", open: func(t *testing.T, m *Model) (string, string) {
-			press(m, "6\rL")
+			press(m, "7\rL")
 			slug := m.panelRows()[4]
 			return titleStart(m.problem(slug).Title), slug
 		}, then: func(t *testing.T, m *Model) {
@@ -228,7 +228,7 @@ func TestClickListRows(t *testing.T) {
 func TestClickRowsPastFirstPage(t *testing.T) {
 	for _, sz := range []struct{ w, h int }{{120, 40}, {80, 24}} {
 		m, _ := listModel(t, sz.w, sz.h)
-		press(m, "6")
+		press(m, "7")
 		pressKey(m, tea.KeyPgDown)
 		pressKey(m, tea.KeyPgDown)
 		pressKey(m, tea.KeyDown)
@@ -275,7 +275,7 @@ func TestClickSearchResults(t *testing.T) {
 
 		// "/" and nothing typed yet: every row.
 		m, _ = listModel(t, sz.w, sz.h)
-		press(m, "6/")
+		press(m, "7/")
 		p = shown(m.all.plist, 2)
 		click(t, m, titleStart(p.Title))
 		opened(t, m, p.Slug, at+": an empty search")
@@ -289,7 +289,7 @@ func TestClickSearchResults(t *testing.T) {
 
 		// A company's list, typing.
 		m, _ = listModel(t, sz.w, sz.h)
-		press(m, "5")
+		press(m, "6")
 		click(t, m, "Amazon")
 		press(m, "/isl")
 		click(t, m, "Number of Islands")
@@ -297,7 +297,7 @@ func TestClickSearchResults(t *testing.T) {
 
 		// The companies themselves, typing.
 		m, _ = listModel(t, sz.w, sz.h)
-		press(m, "5/oo")
+		press(m, "6/oo")
 		click(t, m, "Google")
 		if m.companies.company == nil || m.companies.company.Name != "Google" {
 			t.Fatalf("%s: a click on a company found by search", at)
@@ -305,7 +305,7 @@ func TestClickSearchResults(t *testing.T) {
 
 		// The panel's search, typing.
 		m, _ = listModel(t, sz.w, sz.h)
-		press(m, "6\rL/pal")
+		press(m, "7\rL/pal")
 		rows := m.panelRows()
 		if !m.panel.searching || len(rows) == 0 {
 			t.Fatal("the panel isn't searching")
@@ -320,7 +320,7 @@ func TestClickSearchResults(t *testing.T) {
 func TestClickPickers(t *testing.T) {
 	for _, sz := range []struct{ w, h int }{{120, 40}, {80, 24}} {
 		m, f := listModel(t, sz.w, sz.h)
-		press(m, "6t")
+		press(m, "7t")
 		tag := m.picker.visible()[1].name
 		click(t, m, tag)
 		if !m.picker.sel[tag] || len(m.picker.sel) != 1 {
@@ -365,7 +365,7 @@ func TestClickPickers(t *testing.T) {
 // headings above them.
 func TestClickOnlyRows(t *testing.T) {
 	m, _ := listModel(t, 120, 40)
-	press(m, "6D") // Easy: the list's last page has blank space under it
+	press(m, "7D") // Easy: the list's last page has blank space under it
 	pressKey(m, tea.KeyEnd)
 	l := m.all.plist
 	last := len(l.VisibleItems()) - l.Paginator.Page*l.Paginator.PerPage - 1
@@ -379,7 +379,7 @@ func TestClickOnlyRows(t *testing.T) {
 		t.Fatalf("a click off the rows opened %s", m.prob.slug)
 	}
 	// Companies' column names, a pattern's heading.
-	press(m, "5")
+	press(m, "6")
 	click(t, m, "Amazon")
 	click(t, m, "Title")
 	press(m, "3")
@@ -406,7 +406,7 @@ func TestClicksUnderOverlaysOnRows(t *testing.T) {
 			{name: "queue", keys: "Q", gone: func(m *Model) bool { return m.queue == nil }},
 		} {
 			m, _ := listModel(t, sz.w, sz.h)
-			press(m, "6")
+			press(m, "7")
 			// The row's first cells: left of any card.
 			_, y := cell(t, m.View(), titleStart(shown(m.all.plist, 5).Title))
 			press(m, c.keys)
@@ -468,7 +468,7 @@ func TestClicksUnderOverlaysOnRows(t *testing.T) {
 // same: with the mouse on, j and enter still open the row.
 func TestRowKeysWithMouseOn(t *testing.T) {
 	m, _ := listModel(t, 120, 40)
-	press(m, "6jj\r")
+	press(m, "7jj\r")
 	opened(t, m, m.all.plist.VisibleItems()[2].(problemItem).p.Slug, "keys")
 	press(m, "q3jl\r")
 	opened(t, m, "valid-palindrome", "NeetCode keys")

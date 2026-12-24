@@ -774,12 +774,12 @@ func TestCompileErrorCard(t *testing.T) {
 }
 
 func TestAllTab(t *testing.T) {
-	goldenScreens(t, "all", signedIn, step{keys: "6", wait: "All problems"}, step{keys: "Df", wait: "Solved"})
-	goldenScreens(t, "all_search", signedIn, step{keys: "6/two", wait: "two▏   7 found"})
+	goldenScreens(t, "all", signedIn, step{keys: "7", wait: "All problems"}, step{keys: "Df", wait: "Solved"})
+	goldenScreens(t, "all_search", signedIn, step{keys: "7/two", wait: "two▏   7 found"})
 }
 
 func TestCompaniesNeedPremium(t *testing.T) {
-	goldenScreens(t, "companies", signedIn, step{keys: "5", wait: "Bloomberg"}, step{keys: "\r", wait: "Premium"})
+	goldenScreens(t, "companies", signedIn, step{keys: "6", wait: "Bloomberg"}, step{keys: "\r", wait: "Premium"})
 }
 
 func TestCompaniesPremium(t *testing.T) {
@@ -793,7 +793,7 @@ func TestCompaniesPremium(t *testing.T) {
 		}
 		return newTestModel(f)
 	}
-	goldenScreens(t, "companies_premium", mk, step{keys: "5", wait: "Bloomberg"}, step{keys: "\r", wait: "LRU Cache"})
+	goldenScreens(t, "companies_premium", mk, step{keys: "6", wait: "Bloomberg"}, step{keys: "\r", wait: "LRU Cache"})
 }
 
 func TestHelp(t *testing.T) {
@@ -892,10 +892,10 @@ func TestTagSearch(t *testing.T) {
 
 func TestTagPickerAll(t *testing.T) {
 	f := newFake(t, true)
-	goldenScreens(t, "picker", func(t *testing.T) *Model { return newTestModel(f) }, step{keys: "6", wait: "All problems"}, step{keys: "t", wait: "Clear all tags"})
+	goldenScreens(t, "picker", func(t *testing.T) *Model { return newTestModel(f) }, step{keys: "7", wait: "All problems"}, step{keys: "t", wait: "Clear all tags"})
 	var f2 *fakeBackend
 	goldenScreens(t, "applied", func(t *testing.T) *Model { f2 = newFake(t, true); return newTestModel(f2) },
-		step{keys: "6", wait: "All problems"},
+		step{keys: "7", wait: "All problems"},
 		step{keys: "t", wait: "Clear all tags"},
 		step{keys: "two", wait: "Two Pointers"},
 		step{keys: " \r", wait: "t  Two Pointers"})

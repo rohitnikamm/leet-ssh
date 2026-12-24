@@ -34,6 +34,7 @@ type problemDelegate struct {
 	st       *Styles // the model's, so a theme change shows at once
 	showRate bool
 	showFreq bool
+	starred  func(slug string) bool // a ★ after the title; nil: none
 }
 
 func (d problemDelegate) Height() int                         { return 1 }
@@ -45,7 +46,8 @@ func (d problemDelegate) Render(w io.Writer, m list.Model, index int, item list.
 	if !ok {
 		return
 	}
-	fmt.Fprint(w, problemRow(*d.st, it.p, m.Width(), index == m.Index(), d.showRate && m.Width() >= 70, d.showFreq))
+	star := d.starred != nil && d.starred(it.p.Slug)
+	fmt.Fprint(w, problemRow(*d.st, it.p, m.Width(), index == m.Index(), d.showRate && m.Width() >= 70, d.showFreq, star))
 }
 
 func statusIcon(st Styles, status string) string {
@@ -58,7 +60,7 @@ func statusIcon(st Styles, status string) string {
 	return st.Faint.Render("·")
 }
 
-func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, showFreq bool) string {
+func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, showFreq, starred bool) string {
 	diffW := 7
 	right := st.Difficulty(p.Difficulty).Render(fmt.Sprintf("%-6s", p.Difficulty))
 	rightW := diffW
@@ -76,6 +78,10 @@ func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, sh
 	if p.PaidOnly {
 		lock = " " + st.Muted.Render("◆")
 		lockW = 2
+	}
+	if starred {
+		lock += " " + st.Medium.Render("★")
+		lockW += 2
 	}
 	if p.New && width >= 40 {
 		lock += " " + st.Accent.Render("new")
@@ -105,8 +111,9 @@ func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, sh
 }
 
 // newProblemList makes a bubbles list of problems with leet's keys and look.
-func newProblemList(st *Styles, items []list.Item, w, h int, showRate bool) list.Model {
-	d := problemDelegate{st: st, showRate: showRate}
+func (m *Model) newProblemList(items []list.Item, w, h int, showRate bool) list.Model {
+	st := &m.st
+	d := problemDelegate{st: st, showRate: showRate, starred: m.isStarred}
 	l := list.New(items, d, w, h)
 	styleList(*st, &l)
 	return l

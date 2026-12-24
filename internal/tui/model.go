@@ -65,12 +65,13 @@ const (
 	tabReview
 	tabNeet
 	tabBlind
+	tabStarred
 	tabCompanies
 	tabAll
 	tabSettings
 )
 
-var tabNames = []string{"Home", "Review", "NeetCode 150", "Blind 75", "Companies", "All", "Settings"}
+var tabNames = []string{"Home", "Review", "NeetCode 150", "Blind 75", "Starred", "Companies", "All", "Settings"}
 
 // Model is the root of the TUI.
 type Model struct {
@@ -144,6 +145,8 @@ type Model struct {
 	queue       *queueView     // Q: the queued submits
 	unratedSeen bool           // the one-time "N solved problems aren't in Review" notice was shown
 	curated     [2]*curatedView
+	starred     *starredView
+	stars       starsState
 	companies   *companiesView
 	all         *allView
 	prob        *problemView
@@ -201,6 +204,8 @@ func New(o Options) *Model {
 	m.curated[1] = newCuratedView(m, lists.Blind75())
 	m.companies = newCompaniesView(m)
 	m.all = newAllView(m)
+	m.starred = newStarredView(m)
+	m.applyStars(o.Backend.StarLists())
 	m.seenSignIn = o.Backend.SignInStatus().At
 	m.syncEvery = syncInterval(o.Backend.Settings()["sync_interval"])
 	m.settings = &settingsView{}
@@ -233,7 +238,7 @@ func (m *Model) Init() tea.Cmd {
 	if len(m.off.queued) > 0 {
 		cmds = append(cmds, m.watchQueue())
 	}
-	return tea.Batch(append(cmds, m.loadProblems(false), m.loadProfile(false), m.spin.Tick, m.syncNow())...)
+	return tea.Batch(append(cmds, m.loadProblems(false), m.loadProfile(false), m.loadStars(), m.spin.Tick, m.syncNow())...)
 }
 
 func (m *Model) loadProblems(force bool) tea.Cmd {
@@ -302,6 +307,7 @@ func (m *Model) SetProblems(ps []leetcode.Problem) {
 	for _, c := range m.curated {
 		c.rebuild()
 	}
+	m.starred.rebuild()
 	m.all.rebuild()
 }
 
@@ -501,11 +507,14 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			for _, c := range m.curated {
 				c.rebuild()
 			}
+			m.starred.rebuild()
 			m.all.rebuild()
 		}
 		return m, m.loadProfile(true)
 	case companiesMsg, companyProblemsMsg:
 		return m, m.companies.update(msg)
+	case starsMsg:
+		return m, m.starsUpdate(msg)
 	case tea.KeyMsg:
 		return m, m.handleKey(msg)
 	}
@@ -521,6 +530,10 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m.tab {
 	case tabNeet, tabBlind:
 		return m, updateList(&m.curated[m.tab-tabNeet].plist, msg)
+	case tabStarred:
+		if m.starred.c != nil {
+			return m, updateList(&m.starred.c.plist, msg)
+		}
 	case tabAll:
 		return m, updateList(&m.all.plist, msg)
 	case tabCompanies:
@@ -556,6 +569,8 @@ func (m *Model) typing() bool {
 	switch m.tab {
 	case tabNeet, tabBlind:
 		return m.curated[m.tab-tabNeet].typing()
+	case tabStarred:
+		return m.starred.typing()
 	case tabCompanies:
 		return m.companies.typing()
 	case tabAll:
@@ -696,6 +711,8 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 		return m.review.handleKey(m, msg)
 	case tabNeet, tabBlind:
 		return m.curated[m.tab-tabNeet].handleKey(msg)
+	case tabStarred:
+		return m.starred.handleKey(msg)
 	case tabCompanies:
 		return m.companies.handleKey(msg)
 	case tabAll:
@@ -726,6 +743,11 @@ func (m *Model) switchTab(t tabID) tea.Cmd {
 	if t == tabCompanies {
 		return m.companies.enter()
 	}
+	if t == tabStarred && m.starsStale() {
+		if cmd := m.loadStars(); cmd != nil {
+			return tea.Batch(cmd, m.startSpin())
+		}
+	}
 	return nil
 }
 
@@ -735,7 +757,7 @@ func (m *Model) refresh() tea.Cmd {
 	case tabCompanies:
 		cmds = append(cmds, m.companies.refresh())
 	default:
-		cmds = append(cmds, m.loadProblems(true), m.loadProfile(true))
+		cmds = append(cmds, m.loadProblems(true), m.loadProfile(true), m.loadStars())
 		m.checkAfter = true
 	}
 	return tea.Batch(cmds...)
@@ -750,6 +772,7 @@ func (m *Model) resize() {
 		c.resize(bw, bh)
 	}
 	m.companies.resize(bw, bh)
+	m.starred.resize(bw, bh)
 	m.all.resize(bw, bh)
 	if m.prob != nil {
 		m.prob.resize(bw, bh)
@@ -814,6 +837,9 @@ func (m *Model) View() string {
 			c := m.curated[m.tab-tabNeet]
 			body = c.view()
 			bodyHits = c.hits
+		case tabStarred:
+			body = m.starred.view()
+			bodyHits = m.starred.hits
 		case tabCompanies:
 			body = m.companies.view()
 			bodyHits = m.companies.hits
@@ -1104,6 +1130,10 @@ func (m *Model) selectedProblem() (leetcode.Problem, bool) {
 	switch m.tab {
 	case tabNeet, tabBlind:
 		it = m.curated[m.tab-tabNeet].plist.SelectedItem()
+	case tabStarred:
+		if m.starred.c != nil {
+			it = m.starred.c.plist.SelectedItem()
+		}
 	case tabCompanies:
 		it = m.companies.plist.SelectedItem()
 	case tabAll:

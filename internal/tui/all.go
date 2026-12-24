@@ -29,7 +29,7 @@ type allView struct {
 
 func newAllView(m *Model) *allView {
 	a := &allView{m: m}
-	a.plist = newProblemList(&m.st, nil, 60, 10, true)
+	a.plist = m.newProblemList(nil, 60, 10, true)
 	a.tags = m.o.Backend.TagFilter("all")
 	return a
 }

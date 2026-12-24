@@ -148,6 +148,7 @@ func (m *Model) refreshQueue(items []app.Queued) {
 	for _, c := range m.curated {
 		c.rebuild()
 	}
+	m.starred.rebuild()
 	m.all.rebuild()
 }
 

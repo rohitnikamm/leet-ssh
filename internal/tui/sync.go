@@ -86,6 +86,7 @@ func (m *Model) syncUpdate(msg syncMsg) tea.Cmd {
 		for _, c := range m.curated {
 			c.rebuild()
 		}
+		m.starred.rebuild()
 		m.all.rebuild()
 	}
 	if len(newly) > 0 || len(msg.res.Solved) > 0 {

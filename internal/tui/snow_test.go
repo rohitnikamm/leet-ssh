@@ -213,7 +213,7 @@ func TestSnowLeavesTheMouseAlone(t *testing.T) {
 // nothing moves once they stop.
 func TestWheelBurstCoalesced(t *testing.T) {
 	m, _ := snowModel(t, termenv.Ascii, 100, 30)
-	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("6")}) // the All list
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("7")}) // the All list
 	clock := now
 	m.wheelClock = func() time.Time { return clock }
 	start := m.all.plist.Index()

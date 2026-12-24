@@ -54,7 +54,7 @@ func TestSettingsOpenClose(t *testing.T) {
 	if m.tab != tabNeet {
 		t.Errorf("esc went to tab %d", m.tab)
 	}
-	press(m, "7")
+	press(m, "8")
 	if m.tab != tabSettings {
 		t.Errorf("7 went to tab %d", m.tab)
 	}
@@ -223,7 +223,7 @@ func TestSettingsResize(t *testing.T) {
 // The tab row keeps the current tab in view however narrow.
 func TestTabsNarrow(t *testing.T) {
 	m, _ := settingsModel(t, termenv.Ascii, 60, 20)
-	press(m, "7")
+	press(m, "8")
 	head := strings.Split(m.View(), "\n")[0]
 	if !strings.Contains(head, "Settings") || !strings.Contains(head, "‹") {
 		t.Errorf("60 columns: %q", head)

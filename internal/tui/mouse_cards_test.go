@@ -50,7 +50,7 @@ func TestClickRaterCard(t *testing.T) {
 				m, f := reviewModel(t, termenv.Ascii)
 				withMouse(m, f)
 				m.Update(tea.WindowSizeMsg{Width: sz[0], Height: sz[1]})
-				press(m, "6")
+				press(m, "7")
 				press(m, "d")
 				if m.rater == nil {
 					t.Fatal("d did not open the rating card")
