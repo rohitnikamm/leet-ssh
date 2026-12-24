@@ -89,9 +89,36 @@ func problemRow(st Styles, p leetcode.Problem, width int, selected, showRate, sh
 	}
 	// 2 bar + 2 icon + 5 id + 2 gap + title + lock + 1 gap + right
 	titleW := width - 2 - 2 - 5 - 2 - lockW - 1 - rightW
-	if titleW < 8 {
-		titleW = 8
+	// A narrow pane: the rate, then the frequency, then the difficulty's
+	// word give way so the title keeps 8 columns and the row one line.
+	if titleW < 8 && showRate {
+		showRate = false
+		titleW += 5
 	}
+	if titleW < 8 && showFreq && p.Frequency > 0 {
+		showFreq = false
+		titleW += 5
+	}
+	short := titleW < 8
+	if short {
+		titleW += diffW - 2
+	}
+	if showRate || showFreq || short {
+		d := fmt.Sprintf("%-6s", p.Difficulty)
+		if short {
+			d = fmt.Sprintf("%-1.1s", p.Difficulty)
+		}
+		right = st.Difficulty(p.Difficulty).Render(d)
+		if showRate {
+			right += st.Muted.Render(fmt.Sprintf(" %3.0f%%", p.AcRate))
+		}
+		if showFreq && p.Frequency > 0 {
+			right = st.Muted.Render(fmt.Sprintf("%3.0f%% ", p.Frequency)) + right
+		}
+	} else {
+		right = st.Difficulty(p.Difficulty).Render(fmt.Sprintf("%-6s", p.Difficulty))
+	}
+	titleW = max(titleW, 1)
 	title := ansi.Truncate(p.Title, titleW, "…")
 	pad := strings.Repeat(" ", max(0, titleW-lipgloss.Width(title)))
 

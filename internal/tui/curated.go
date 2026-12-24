@@ -249,6 +249,9 @@ func (c *curatedView) view() string {
 		}
 	}
 	head := st.Section.Render(g.Name) + st.Muted.Render(fmt.Sprintf("  %d of %d solved", gd, len(g.Slugs)))
+	if lipgloss.Width(head) > c.rightW-4 {
+		head = st.Section.Render(g.Name) + st.Muted.Render(fmt.Sprintf("  %d of %d", gd, len(g.Slugs)))
+	}
 	if len(c.tags) > 0 {
 		head = st.Section.Render(g.Name) + st.Muted.Render(fmt.Sprintf("  %d of %d", len(c.plist.Items()), len(g.Slugs)))
 		chips := tagChips(st, c.tags, c.rightW-4-lipgloss.Width(head)-2)
@@ -260,6 +263,7 @@ func (c *curatedView) view() string {
 	if c.m.loading && len(c.m.problems) == 0 {
 		head += "  " + c.m.spin.View() + st.Muted.Render(" fetching")
 	}
+	head = ansi.Truncate(head, max(c.rightW-4, 1), "…") // one line, however narrow
 	right := rightStyle.Width(c.rightW - 2).Height(innerH).Render(head + "\n" + c.listBody())
 	// The right pane starts after the left one and a space.
 	rowHits(&c.hits, &c.plist, c.leftW+1+2, 1+linesAt(head, c.rightW-4), func() tea.Cmd {

@@ -2,19 +2,19 @@
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁ ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
 ▏ NeetCode 150         6/150 ▕ ▏ Two Pointers  2 of 5      ▕
-▏ ███████ █████████ ████████ ▕ ▏ solved                    ▕
-▏   Arrays & Hashing     3/9 ▕ ▏   ✓    10  Valid P…       ▕
-▏ ▌ Two Pointers         2/5 ▕ ▏ Medium                    ▕
-▏   Sliding Window       1/6 ▕ ▏   ·    11  Two Sum… Hard  ▕
-▏   Stack                0/7 ▕ ▏ ▌ ◐    15  3Sum           ▕
-▏   Binary Search        0/7 ▕ ▏ Medium                    ▕
-▏   Linked List         0/11 ▕ ▏   ✓    13  Contain…       ▕
-▏   Trees               0/15 ▕ ▏ Medium                    ▕
-▏   Tries                0/3 ▕ ▏   ·    14  Trappin… Hard  ▕
+▏ ███████ █████████ ████████ ▕ ▏   ✓    10  Valid Pali… M  ▕
+▏   Arrays & Hashing     3/9 ▕ ▏   ·    11  Two Sum Ii… H  ▕
+▏ ▌ Two Pointers         2/5 ▕ ▏ ▌ ◐    15  3Sum        M  ▕
+▏   Sliding Window       1/6 ▕ ▏   ✓    13  Container … M  ▕
+▏   Stack                0/7 ▕ ▏   ·    14  Trapping R… H  ▕
+▏   Binary Search        0/7 ▕ ▏                           ▕
+▏   Linked List         0/11 ▕ ▏                           ▕
+▏   Trees               0/15 ▕ ▏                           ▕
+▏   Tries                0/3 ▕ ▏                           ▕
 ▏   Heap / Priority Que… 0/7 ▕ ▏                           ▕
 ▏   Backtracking         0/9 ▕ ▏                           ▕
 ▏   Graphs              0/13 ▕ ▏                           ▕
 ▏   Advanced Graphs      0/6 ▕ ▏                           ▕
 ▏   1-D DP              0/12 ▕ ▏                           ▕
-▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ▏                           ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔ ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
  ↑↓ move · enter/→ open · ← patterns · / search · t tags …

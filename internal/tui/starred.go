@@ -42,8 +42,14 @@ func (m *Model) isStarred(slug string) bool { return len(m.stars.of[slug]) > 0 }
 // when none is.
 func (m *Model) starredList() (lists.List, bool) {
 	var slugs []string
+	seen := map[string]bool{}
 	for _, l := range m.stars.lists {
-		slugs = append(slugs, l.Slugs...)
+		for _, s := range l.Slugs {
+			if !seen[s] {
+				seen[s] = true
+				slugs = append(slugs, s)
+			}
+		}
 	}
 	l := lists.List{Key: "starred", Name: "Starred", Groups: []lists.Group{{Name: "Starred", Slugs: slugs}}}
 	return l, len(slugs) > 0

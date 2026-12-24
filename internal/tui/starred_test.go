@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/rohitnikamm/leet/internal/app"
 )
@@ -125,5 +126,43 @@ func TestStarsArriveLater(t *testing.T) {
 	v := ansi.Strip(m.View())
 	if !strings.Contains(v, "3Sum") || !m.isStarred("3sum") {
 		t.Errorf("lists from LeetCode don't show:\n%s", v)
+	}
+}
+
+// At 60×20 the list pane is narrow: each row and the header stay on one
+// line (the rate, then the difficulty's word, give way first).
+func TestNarrowListRowsFit(t *testing.T) {
+	m, _ := panelModel(t, termenv.Ascii, 60, 20)
+	press(m, "3j\r") // NeetCode 150 › Two Pointers
+	lines := plainLines(m.View())
+	for _, l := range lines {
+		i := strings.LastIndex(l, "▏ ")
+		if i < 0 {
+			continue
+		}
+		right := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(l[i+len("▏ "):]), "▕"))
+		if strings.Contains(right, "…  ") || strings.HasSuffix(right, "sol…") {
+			t.Errorf("a cut header: %q", l)
+		}
+		for _, frag := range []string{"solved", "Medium", "Hard", "Easy"} {
+			if strings.HasPrefix(right, frag) {
+				t.Errorf("a wrapped line in the list pane: %q\n%s", l, strings.Join(lines, "\n"))
+			}
+		}
+	}
+	if len(lines) != 20 {
+		t.Errorf("%d lines", len(lines))
+	}
+}
+
+// A problem in two lists counts once in Home's Starred card.
+func TestStarredListOnce(t *testing.T) {
+	f := starredFake(t)
+	f.stars = append(f.stars, app.StarList{Slug: "onsite", Name: "Onsite", Slugs: []string{"3sum", "two-sum"}})
+	m := newTestModel(f)
+	m.applyStars(f.StarLists())
+	l, _ := m.starredList()
+	if n := len(l.Groups[0].Slugs); n != 3 {
+		t.Errorf("%d slugs, want 3: %v", n, l.Groups[0].Slugs)
 	}
 }

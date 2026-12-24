@@ -218,3 +218,20 @@ func TestTitleEmptyStar(t *testing.T) {
 		t.Error("signed out, the title has a ☆")
 	}
 }
+
+// Wide enough for four smaller dials: all four sit in a row, not one
+// dial and a Lists card.
+func TestHomeFourDials(t *testing.T) {
+	m, f := listModel(t, 200, 50)
+	f.stars = starredFake(t).stars
+	m.applyStars(f.StarLists())
+	for _, l := range plainLines(m.View()) {
+		if strings.Contains(l, "All problems") {
+			if !strings.Contains(l, "★ Starred") || !strings.Contains(l, "Blind 75") {
+				t.Errorf("the dials aren't in one row:\n%s", ansi.Strip(m.View()))
+			}
+			return
+		}
+	}
+	t.Error("no All problems card")
+}

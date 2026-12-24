@@ -517,7 +517,23 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 		}
 		return titledBox(st, "Lists", lines, w, hgt)
 	}
-	for _, sz := range []struct{ w, gw, gh int }{{54, 22, 11}, {46, 18, 9}} {
+	sizes := []struct{ w, gw, gh int }{{54, 22, 11}, {46, 18, 9}}
+	// Every dial in a row, at the largest size that fits; four cards try
+	// the smaller dials before folding the lists into one card.
+	for i, sz := range sizes {
+		if i > 0 && n <= 3 {
+			break // three cards keep the large dial beside split bars
+		}
+		if rows >= sz.gh+2 && inner >= n*sz.w+2*(n-1) {
+			w := min((inner-2*(n-1))/n, sz.w+12)
+			var parts []string
+			for i, c := range cards {
+				parts = append(parts, m.gaugeCard(i, c.title, c.cs, w, sz.gw, sz.gh))
+			}
+			return row(parts...)
+		}
+	}
+	for _, sz := range sizes {
 		ch := sz.gh + 2
 		if rows < ch {
 			continue
