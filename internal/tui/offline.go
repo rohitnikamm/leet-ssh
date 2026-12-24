@@ -419,6 +419,7 @@ func (m *Model) queueValue(sel bool) string {
 type queueView struct {
 	items  []app.Queued
 	cursor int
+	hits   hits // the rows, over the body as last drawn
 }
 
 func (q *queueView) clamp() { q.cursor = min(max(q.cursor, 0), max(len(q.items)-1, 0)) }
@@ -476,7 +477,10 @@ func (m *Model) queueCard(h int) string {
 	}
 	room := max(h-12, 3)
 	first := min(max(q.cursor-room/2, 0), max(len(q.items)-room, 0))
+	var rows hits
 	for i := first; i < min(len(q.items), first+room); i++ {
+		// Inside the card's border and padding.
+		rows.click(3, 2+len(lines), iw, 1, func() tea.Cmd { q.cursor = i; return m.queueKey(tea.KeyMsg{Type: tea.KeyEnter}) })
 		it := q.items[i]
 		bar := "  "
 		title := st.Text.Render(it.Title)
@@ -500,5 +504,7 @@ func (m *Model) queueCard(h int) string {
 		st.Key.Render("x") + st.KeyDesc.Render(" cancel one") + st.Faint.Render(" · ") +
 		st.Key.Render("esc") + st.KeyDesc.Render(" close")
 	lines = append(lines, "", ansi.Truncate(keys, iw, "…"))
-	return st.Card.BorderForeground(st.T.Medium).Padding(1, 2).Width(cw - 2).Render(strings.Join(lines, "\n"))
+	card := st.Card.BorderForeground(st.T.Medium).Padding(1, 2).Width(cw - 2).Render(strings.Join(lines, "\n"))
+	q.hits = onCard(rows, card, m.w, h)
+	return card
 }

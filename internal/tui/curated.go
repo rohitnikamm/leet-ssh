@@ -25,6 +25,7 @@ type curatedView struct {
 	leftW  int
 	rightW int
 	tags   []string // only problems with all of these
+	hits   hits     // the patterns and the problems, as last drawn
 }
 
 func newCuratedView(m *Model, l lists.List) *curatedView {
@@ -181,6 +182,7 @@ func (c *curatedView) handleKey(msg tea.KeyMsg) tea.Cmd {
 func (c *curatedView) view() string {
 	st := c.m.st
 	innerH := c.h - 2
+	c.hits = nil
 
 	// Left: patterns with progress.
 	var rows []string
@@ -213,6 +215,8 @@ func (c *curatedView) view() string {
 		} else if gd > 0 {
 			countS = st.Muted.Render(count)
 		}
+		// Under the pane's top border, the title and the split bar.
+		c.hits.click(2, 3+i-c.gOff, c.leftW-4, 1, func() tea.Cmd { return c.clickGroup(i) })
 		if len(c.tags) > 0 && i != c.group {
 			if n := c.matches(i); n == 0 {
 				rows = append(rows, "  "+st.Faint.Render(name)+pad+" "+st.Faint.Render(count))
@@ -256,7 +260,27 @@ func (c *curatedView) view() string {
 		head += "  " + c.m.spin.View() + st.Muted.Render(" fetching")
 	}
 	right := rightStyle.Width(c.rightW - 2).Height(innerH).Render(head + "\n" + c.listBody())
+	// The right pane starts after the left one and a space.
+	rowHits(&c.hits, &c.plist, c.leftW+1+2, 1+linesAt(head, c.rightW-4), func() tea.Cmd {
+		c.focus = 1
+		return c.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+	})
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, " ", right)
+}
+
+// clickGroup picks pattern i as the arrow keys would and then does what
+// enter does there: the focus goes to its problems.
+func (c *curatedView) clickGroup(i int) tea.Cmd {
+	if c.focus == 1 {
+		c.plist.ResetFilter() // as ← does
+		c.focus = 0
+	}
+	if i != c.group {
+		c.group = i
+		c.plist.Select(0)
+		c.rebuild()
+	}
+	return c.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
 }
 
 // listBody is the list; its filter input is drawn in the heading instead.

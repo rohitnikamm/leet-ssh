@@ -30,6 +30,7 @@ type panelState struct {
 	cursor, off int
 	query       string
 	searching   bool
+	hits        hits // the rows, as last drawn
 }
 
 func (m *Model) openPanel() tea.Cmd {
@@ -169,6 +170,16 @@ func (m *Model) panelKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
+// clickPanelRow opens row i, as enter does there; a search being typed is
+// accepted first, so the click is one action.
+func (m *Model) clickPanelRow(i int) tea.Cmd {
+	if m.panel.searching {
+		m.panelKey(tea.KeyMsg{Type: tea.KeyEnter})
+	}
+	m.panel.cursor = i
+	return m.panelKey(tea.KeyMsg{Type: tea.KeyEnter})
+}
+
 // pcell is one cell of the panel: r 0 is empty (the page shows through).
 type pcell struct {
 	r    rune
@@ -304,9 +315,12 @@ func (m *Model) panelView(w, h int) [][]pcell {
 		}
 	}
 	numW := 4
+	ps.hits = nil
 	for k := 0; k < shown && ps.off+k < len(rows); k++ {
 		y := top + k
 		s := rows[ps.off+k]
+		i := ps.off + k
+		ps.hits.click(1, y, inner-2, 1, func() tea.Cmd { return m.clickPanelRow(i) })
 		q := m.problem(s)
 		selected := ps.off+k == ps.cursor
 		bg := ""

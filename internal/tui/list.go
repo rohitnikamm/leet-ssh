@@ -348,3 +348,43 @@ func bar(st Styles, done, total, w int) string {
 	}
 	return st.Accent.Render(strings.Repeat("━", filled)) + st.Faint.Render(strings.Repeat("━", w-filled))
 }
+
+// rowHits notes a click region on each row l shows, the page's first row
+// at (x, y) in the view's lines and columns. A click selects the row (a
+// search being typed is accepted first, so the click is one action) and
+// runs enter, the view's own enter. leet's lists draw one line a row with
+// no gap, and the regions stop at the last row: the blank space under it
+// and the page dots don't click.
+func rowHits(h *hits, l *list.Model, x, y int, enter func() tea.Cmd) {
+	start, end := l.Paginator.GetSliceBounds(len(l.VisibleItems()))
+	for j := 0; j < end-start; j++ {
+		i := start + j
+		h.click(x, y+j, l.Width(), 1, func() tea.Cmd {
+			pickRow(l, i)
+			return enter()
+		})
+	}
+}
+
+// pickRow selects row i of what l shows, accepting a search being typed.
+func pickRow(l *list.Model, i int) {
+	if l.SettingFilter() {
+		if l.FilterValue() == "" {
+			l.ResetFilter() // "/" and nothing typed: every row, in order
+		} else {
+			*l, _ = l.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		}
+	}
+	l.Select(i)
+}
+
+// linesAt is how many lines s takes wrapped to w columns, as a pane w
+// wide draws it.
+func linesAt(s string, w int) int {
+	return lipgloss.Height(lipgloss.NewStyle().Width(max(w, 1)).Render(s))
+}
+
+// cardAt is where overlay puts card over a w×h area: its top-left cell.
+func cardAt(card string, w, h int) (int, int) {
+	return max((w-min(lipgloss.Width(card), w))/2, 0), max((h-strings.Count(card, "\n")-1)/2, 0)
+}

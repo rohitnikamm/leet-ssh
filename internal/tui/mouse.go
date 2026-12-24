@@ -19,6 +19,35 @@ func (m *Model) covered() bool {
 		(m.prob != nil && m.prob.modal != modalNone && !m.settingsShown())
 }
 
+// cardHits are the regions of what is drawn on top of the body, relative
+// to it, when that is a list: the themes, the queue, the list panel, the
+// tag picker, the language picker. Its rows click; nothing under it does.
+// Help, the rating and confirm cards and the tree take no clicks.
+func (m *Model) cardHits() hits {
+	switch {
+	case m.showHelp:
+		return nil
+	case m.themes != nil:
+		return m.themes.hits
+	case m.queue != nil:
+		return m.queue.hits
+	case m.confirm != nil || m.rater != nil:
+		return nil
+	case m.panel != nil:
+		if m.prob != nil && m.playlist != nil && !m.settingsShown() {
+			return m.panel.hits
+		}
+		return nil
+	case m.advent.overlay && m.prob == nil && m.tab == tabHome && m.adventOn():
+		return nil
+	case m.picker != nil:
+		return m.picker.hits
+	case m.prob != nil && m.prob.modal == modalLang && !m.settingsShown():
+		return m.prob.modalHits
+	}
+	return nil
+}
+
 // mouseMsg routes the mouse. A click runs the region it went down and came
 // up in (a drag off it does nothing); the wheel scrolls the pane under the
 // pointer; the rest (sweeping, the wheel on lists) goes to snow as before.

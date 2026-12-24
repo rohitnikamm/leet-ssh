@@ -24,6 +24,7 @@ type allView struct {
 	tags   []string // only problems with all of these
 	w, h   int
 	count  int
+	hits   hits // the rows, as last drawn
 }
 
 func newAllView(m *Model) *allView {
@@ -168,6 +169,12 @@ func (a *allView) view() string {
 		head = left + spaces(a.w-4-lipgloss.Width(left)-lipgloss.Width(chips)) + chips
 	}
 	body := a.plist.View()
+	split := a.m.splitHeader(a.m.countsOf(a.slugs()), a.w-4)
+	a.hits = nil
+	if len(a.m.problems) > 0 {
+		// The pane's border and padding, the heading, the split bar.
+		rowHits(&a.hits, &a.plist, 2, 1+linesAt(head, a.w-4)+linesAt(split, a.w-4), a.enter)
+	}
 	if len(a.m.problems) == 0 {
 		switch {
 		case a.m.loading && a.m.loadTotal > 0:
@@ -178,8 +185,11 @@ func (a *allView) view() string {
 			body = "\n  " + st.FlashErr.Render("Could not fetch problems: "+a.m.loadErr.Error()) + "\n  " + st.Muted.Render("Press R to try again.")
 		}
 	}
-	return st.PaneFocused.Width(a.w - 2).Height(a.h - 2).Render(head + "\n" + a.m.splitHeader(a.m.countsOf(a.slugs()), a.w-4) + "\n" + body)
+	return st.PaneFocused.Width(a.w - 2).Height(a.h - 2).Render(head + "\n" + split + "\n" + body)
 }
+
+// enter is the enter key, for a click on a row.
+func (a *allView) enter() tea.Cmd { return a.handleKey(tea.KeyMsg{Type: tea.KeyEnter}) }
 
 // slugs is every problem's slug.
 func (a *allView) slugs() []string {

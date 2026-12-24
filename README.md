@@ -281,9 +281,12 @@ API key: each runs signed in your way, with its tools off, in an empty folder. S
 terminal's history, and selecting text takes Option (Shift in some terminals) while you drag. Turn it
 on in Settings (Problems › Mouse, or `mouse = "on"`) and the statement tabs, the next hint, the
 solution and video cards, a write-up's approaches, community solutions and their switches, comments, the list header's buttons, the 🎄 and the Settings
-rows all click, and the wheel scrolls the pane under the pointer. In leet's editor a click places the
-cursor, a drag selects (scrolling past the edge), a double click selects a word and a triple click a
-line; the wheel scrolls it, and a click on the statement or the editor moves the focus there. With
+rows all click, and the wheel scrolls the pane under the pointer. A click on a list row does what
+`enter` does there: a problem opens (from a tab, a search, Recently solved, Review, the queue or
+the `L` panel), a pattern or a company shows its problems, a tag in the picker turns on or off,
+and a language or theme is picked. In leet's editor a click places the cursor, a drag selects
+(scrolling past the edge), a double click selects a word and a triple click a line; the wheel
+scrolls it, and a click on the statement or the editor moves the focus there. With
 `editor = "vim"` leet lets go of the mouse while the split editor is open, so selecting text in vim
 works as before. Every click has a key.
 

@@ -134,3 +134,12 @@ func (h *hits) place(rs hits, dx, dy int, clip rect) {
 		}
 	}
 }
+
+// onCard moves rs, noted in card's lines and columns, to where overlay
+// puts card over a w×h area, and cuts them to it.
+func onCard(rs hits, card string, w, h int) hits {
+	x, y := cardAt(card, w, h)
+	var out hits
+	out.place(rs, x, y, rect{0, 0, w, h})
+	return out
+}

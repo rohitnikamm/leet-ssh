@@ -171,6 +171,7 @@ type reviewView struct {
 	pat, card int // cursors
 	focus     int // 0 patterns, 1 cards
 	tags      []string
+	hits      hits // the patterns and the cards, as last drawn
 }
 
 func (r *reviewView) clamp(rows []patternRow) {
@@ -257,6 +258,7 @@ func (r *reviewView) view(m *Model) string {
 	inner := w - 4
 	now := m.o.Now()
 	deck := m.o.Backend.Review()
+	r.hits = nil
 	rows := m.reviewPatterns(r.tags)
 	r.clamp(rows)
 	cards := deck.Cards()
@@ -314,7 +316,9 @@ func (r *reviewView) view(m *Model) string {
 	}
 	nameW := max(pw-4-17, 8)
 	plines := []string{st.Faint.Render(fmt.Sprintf("  %-*s %-5s %s", nameW, "pattern", "due", "memory"))}
+	patOn := []int{-1} // the pattern on each line, -1 for none
 	for i, pr := range rows {
+		patOn = append(patOn, i)
 		mark := "  "
 		name := ansi.Truncate(pr.label, nameW, "…")
 		ns := st.Text
@@ -348,8 +352,10 @@ func (r *reviewView) view(m *Model) string {
 	pr := rows[r.pat]
 	titleW := max(cw-4-2-6-18-12, 10)
 	clines := []string{st.Faint.Render(fmt.Sprintf("  %-5s %-*s %-18s %s", "#", titleW, "problem", "last felt", "next"))}
+	cardOn := []int{-1} // the card on each line, -1 for none
 	sel := -1
 	for i, c := range pr.cards {
+		cardOn = append(cardOn, i)
 		p := m.problem(c.Slug)
 		dot := st.Faint.Render("○")
 		if c.DueBy(now) {
@@ -377,6 +383,7 @@ func (r *reviewView) view(m *Model) string {
 			}
 			if len(tags) > 0 {
 				clines = append(clines, "        "+st.Muted.Render(ansi.Truncate(strings.Join(tags, " · "), titleW, "…")))
+				cardOn = append(cardOn, -1)
 			}
 		}
 	}
@@ -395,6 +402,7 @@ func (r *reviewView) view(m *Model) string {
 			start = sel - room + 2
 		}
 		clines = append(clines[:1:1], clines[start:min(start+room-1, len(clines))]...)
+		cardOn = append(cardOn[:1:1], cardOn[start:min(start+room-1, len(cardOn))]...)
 	}
 	ctitle := pr.label
 	if pr.due > 0 {
@@ -411,9 +419,27 @@ func (r *reviewView) view(m *Model) string {
 			start = r.pat + 1 - room + 2
 		}
 		plines = append(plines[:1:1], plines[start:min(start+room-1, len(plines))]...)
+		patOn = append(patOn[:1:1], patOn[start:min(start+room-1, len(patOn))]...)
 	}
 	pbox := titledBox(st, ptitle, plines, pw, ph)
 	cbox := titledBox(st, ctitle, clines, cw, ch)
+	// The boxes sit under the heading, a column in; their lines start
+	// under the title, inside "▏ ".
+	top := lipgloss.Height(head)
+	px, py, cx, cy := 1, top, 1+pw+2, top
+	if stacked {
+		cx, cy = 1, top+ph
+	}
+	for k, i := range patOn {
+		if i >= 0 && k < ph-2 {
+			r.hits.click(px+2, py+1+k, pw-4, 1, func() tea.Cmd { return r.clickPattern(m, i) })
+		}
+	}
+	for k, i := range cardOn {
+		if i >= 0 && k < ch-2 {
+			r.hits.click(cx+2, cy+1+k, cw-4, 1, func() tea.Cmd { return r.clickCard(m, i) })
+		}
+	}
 	var body string
 	if stacked {
 		body = pbox + "\n" + cbox
@@ -421,6 +447,22 @@ func (r *reviewView) view(m *Model) string {
 		body = lipgloss.JoinHorizontal(lipgloss.Top, pbox, "  ", cbox)
 	}
 	return head + "\n" + indentBy(body, 1)
+}
+
+// clickPattern picks pattern i as the arrow keys would, then does what
+// enter does there: the focus goes to its cards.
+func (r *reviewView) clickPattern(m *Model, i int) tea.Cmd {
+	r.focus = 0
+	if r.pat != i {
+		r.pat, r.card = i, 0
+	}
+	return r.handleKey(m, tea.KeyMsg{Type: tea.KeyEnter})
+}
+
+// clickCard picks card i of the pattern and practises it, as enter does.
+func (r *reviewView) clickCard(m *Model, i int) tea.Cmd {
+	r.focus, r.card = 1, i
+	return r.handleKey(m, tea.KeyMsg{Type: tea.KeyEnter})
 }
 
 func indentBy(s string, n int) string {

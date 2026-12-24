@@ -409,6 +409,39 @@ func TestNoStaleRegions(t *testing.T) {
 	if m.prob.side.tab != tabSols {
 		t.Fatal("a click after keys used an old frame")
 	}
+
+	// A list's rows go with its tab: All's row does nothing once the key
+	// for another tab is pressed, and that tab's own regions are there
+	// once it is drawn.
+	m, _ = listModel(t, 120, 40)
+	press(m, "6")
+	p := shown(m.all.plist, 2)
+	x, y := cell(t, m.View(), p.Title)
+	for _, tab := range []string{"3", "1", "2", "5"} {
+		press(m, tab)
+		feed(m, tea.MouseMsg{X: x, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+		feed(m, tea.MouseMsg{X: x, Y: y, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
+		if m.prob != nil {
+			t.Fatalf("after %s, a click used the All tab's rows: %s", tab, m.prob.slug)
+		}
+		m.View()
+		clickAt(m, x, y)
+		if m.prob != nil && m.prob.slug == p.Slug {
+			t.Fatalf("drawn after %s, the All tab's row is still there", tab)
+		}
+		if m.prob != nil {
+			press(m, "q")
+		}
+		press(m, "6")
+		m.View()
+	}
+	// A resize drops them too.
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+	feed(m, tea.MouseMsg{X: x, Y: y + 6, Button: tea.MouseButtonLeft, Action: tea.MouseActionPress})
+	feed(m, tea.MouseMsg{X: x, Y: y + 6, Button: tea.MouseButtonLeft, Action: tea.MouseActionRelease})
+	if m.prob != nil {
+		t.Fatal("a click after a resize used the old rows")
+	}
 }
 
 // A window wider than 223 columns (SGR's reach, X10's limit) and both

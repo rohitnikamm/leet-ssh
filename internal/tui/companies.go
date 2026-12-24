@@ -29,6 +29,7 @@ type companiesView struct {
 	raw     []leetcode.Problem // the open company's list before the tag filter
 	tags    []string
 	w, h    int
+	hits    hits // the rows, as last drawn
 }
 
 type companiesMsg struct {
@@ -254,6 +255,8 @@ func (c *companiesView) handleKey(msg tea.KeyMsg) tea.Cmd {
 func (c *companiesView) view() string {
 	st := c.m.st
 	pane := st.PaneFocused.Width(c.w - 2).Height(c.h - 2)
+	c.hits = nil
+	enter := func() tea.Cmd { return c.handleKey(tea.KeyMsg{Type: tea.KeyEnter}) }
 	if c.company == nil {
 		var head string
 		if c.clist.FilterState() != list.Unfiltered {
@@ -267,6 +270,7 @@ func (c *companiesView) view() string {
 			head += spaces(c.w-4-lipgloss.Width(head)-lipgloss.Width(note)) + note
 		}
 		body := c.clist.View()
+		rowHits(&c.hits, &c.clist, 2, 1+linesAt(head, c.w-4), enter) // under the border and the heading
 		switch {
 		case c.loading && len(c.clist.Items()) == 0:
 			body = "\n  " + c.m.spin.View() + st.Muted.Render(" Fetching companies from LeetCode…")
@@ -317,7 +321,10 @@ func (c *companiesView) view() string {
 	default:
 		cols := st.Faint.Render(fmt.Sprintf("%9s  %s", "#", "Title"))
 		right := st.Faint.Render("freq diff    acc ")
-		body = cols + spaces(c.w-4-lipgloss.Width(cols)-lipgloss.Width(right)) + right + "\n" + c.plist.View()
+		cols += spaces(c.w-4-lipgloss.Width(cols)-lipgloss.Width(right)) + right
+		body = cols + "\n" + c.plist.View()
+		// Under the border, the heading, the periods and the column names.
+		rowHits(&c.hits, &c.plist, 2, 1+linesAt(head, c.w-4)+linesAt(chipLine, c.w-4)+linesAt(cols, c.w-4), enter)
 	}
 	return pane.Render(head + "\n" + chipLine + "\n" + body)
 }

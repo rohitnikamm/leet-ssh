@@ -71,8 +71,9 @@ type problemView struct {
 
 	viz *vizView // the visualizer (v); nil when closed
 
-	side sideState // the statement pane's tabs (Hints, Solutions)
-	hits hits      // the view's clickable regions, relative to it
+	side      sideState // the statement pane's tabs (Hints, Solutions)
+	hits      hits      // the view's clickable regions, relative to it
+	modalHits hits      // the language picker's rows, relative to the view
 
 	inputGood map[string]string // the last value of each input line that drew
 	heapTree  bool              // heap arrays drawn as trees
@@ -668,6 +669,7 @@ func (p *problemView) view() string {
 		content = p.tabRow(p.vp.Width) + "\n" + p.vp.View()
 	}
 	p.hits = p.hits[:0]
+	p.modalHits = nil
 	var body string
 	if p.viz != nil {
 		body = title + "\n" + p.vizBody(p.w, max(p.h-2, 3)) + "\n " + p.vizStatus()
@@ -703,6 +705,13 @@ func (p *problemView) view() string {
 	case modalLang:
 		head := st.Section.Render("Language") + "\n" + st.Muted.Render("enter pick · / search · esc close") + "\n\n"
 		card := st.Card.Padding(1, 2).Render(head + p.langs.View())
+		// The rows: inside the card's border and padding, under the head.
+		var rows hits
+		rowHits(&rows, &p.langs, 3, 2+strings.Count(head, "\n"), func() tea.Cmd {
+			cmd, _ := p.handleKey(tea.KeyMsg{Type: tea.KeyEnter})
+			return cmd
+		})
+		p.modalHits = onCard(rows, card, p.w, p.h)
 		return p.overlay(body, card)
 	case modalImages:
 		return p.overlay(body, p.imagesCard())

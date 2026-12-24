@@ -16,6 +16,7 @@ type themePicker struct {
 	cursor int
 	orig   Theme
 	origBg string
+	hits   hits // the rows, over the body as last drawn
 }
 
 var backgrounds = []string{"auto", "terminal", "theme"}
@@ -108,6 +109,7 @@ func (m *Model) themesView(h int) string {
 	room := max(h-2-2-len(head), 3) // card border and padding
 	first := min(max(tp.cursor-room/2, 0), max(len(themes)-room, 0))
 	var rows []string
+	var rh hits
 	for i := first; i < len(themes) && i < first+room; i++ {
 		t := themes[i]
 		sw := ""
@@ -118,13 +120,25 @@ func (m *Model) themesView(h int) string {
 		if t.Light {
 			tag = st.Faint.Render("light ")
 		}
+		row := "  " + st.Text.Render(name) + tag + sw
 		if i == tp.cursor {
-			rows = append(rows, st.Accent.Render("▌ ")+st.Bold.Render(name)+tag+sw)
-		} else {
-			rows = append(rows, "  "+st.Text.Render(name)+tag+sw)
+			row = st.Accent.Render("▌ ") + st.Bold.Render(name) + tag + sw
 		}
+		// Inside the card's border and padding, under the head.
+		rh.click(3, 2+len(head)+len(rows), lipgloss.Width(row), 1, func() tea.Cmd { return m.clickTheme(i) })
+		rows = append(rows, row)
 	}
-	return st.Card.Padding(1, 2).Render(strings.Join(append(head, rows...), "\n"))
+	card := st.Card.Padding(1, 2).Render(strings.Join(append(head, rows...), "\n"))
+	tp.hits = onCard(rh, card, m.w, h)
+	return card
+}
+
+// clickTheme moves to theme i, as the arrows do, and keeps it, as enter
+// does.
+func (m *Model) clickTheme(i int) tea.Cmd {
+	m.themes.cursor = i
+	m.applyTheme(themes[i])
+	return m.themeKey(tea.KeyMsg{Type: tea.KeyEnter})
 }
 
 // paintsBase reports whether leet paints the theme's base colour under

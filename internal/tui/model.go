@@ -805,14 +805,20 @@ func (m *Model) View() string {
 		switch m.tab {
 		case tabHome:
 			body = m.home.view(m)
+			bodyHits = m.home.hits
 		case tabReview:
 			body = m.review.view(m)
+			bodyHits = m.review.hits
 		case tabNeet, tabBlind:
-			body = m.curated[m.tab-tabNeet].view()
+			c := m.curated[m.tab-tabNeet]
+			body = c.view()
+			bodyHits = c.hits
 		case tabCompanies:
 			body = m.companies.view()
+			bodyHits = m.companies.hits
 		case tabAll:
 			body = m.all.view()
+			bodyHits = m.all.hits
 		}
 	}
 	body = fit(body, m.w, m.bodyHeight())
@@ -852,6 +858,8 @@ func (m *Model) View() string {
 	if !m.covered() {
 		m.headerHits()
 		m.hits.place(bodyHits, 0, headH, bodyR)
+	} else {
+		m.hits.place(m.cardHits(), 0, headH, bodyR)
 	}
 	lines := strings.Split(header+"\n"+body+"\n"+m.footerView(), "\n")
 	var imgSeq string

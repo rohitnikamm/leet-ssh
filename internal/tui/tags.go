@@ -118,6 +118,7 @@ type tagPicker struct {
 	cursor int // 0 is the "clear" row, then the visible tags
 	off    int
 	apply  func(sel []string) tea.Cmd
+	hits   hits // the rows, in the card as last drawn
 }
 
 func newTagPicker(m *Model, scope string, ps []leetcode.Problem, current []string, apply func([]string) tea.Cmd) *tagPicker {
@@ -219,6 +220,14 @@ func (t *tagPicker) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	return nil, false
 }
 
+// click picks row i and does what space does there: the clear row
+// clears, a tag turns on or off.
+func (t *tagPicker) click(i int) tea.Cmd {
+	t.cursor = i
+	cmd, _ := t.handleKey(tea.KeyMsg{Type: tea.KeySpace, Runes: []rune{' '}})
+	return cmd
+}
+
 func (t *tagPicker) view() string {
 	st := t.m.st
 	w := min(t.m.w-8, 60)
@@ -244,7 +253,12 @@ func (t *tagPicker) view() string {
 		t.off = t.cursor - rows + 1
 	}
 	var lines []string
+	t.hits = nil
+	// Inside the card's border and padding, under the heading, the note, a
+	// blank line and the search.
+	y0 := 2 + linesAt(head, inner) + linesAt(sub, inner) + 1 + linesAt(query, inner)
 	for i := t.off; i <= len(vis) && i < t.off+rows; i++ {
+		t.hits.click(3, y0+i-t.off, inner, 1, func() tea.Cmd { return t.click(i) })
 		cur := i == t.cursor
 		bar := "  "
 		if cur {
@@ -284,5 +298,7 @@ func (t *tagPicker) view() string {
 	}
 	foot := st.Muted.Render("space pick · enter apply · esc cancel")
 	body := head + "\n" + sub + "\n\n" + query + "\n" + strings.Join(lines, "\n") + "\n\n" + foot
-	return st.Card.Padding(1, 2).Width(w - 2).Render(body)
+	card := st.Card.Padding(1, 2).Width(w - 2).Render(body)
+	t.hits = onCard(t.hits, card, t.m.w, t.m.bodyHeight())
+	return card
 }

@@ -18,6 +18,9 @@ type homeView struct {
 
 	dialStarted bool // the dials' opening animation has begun
 	dialFrame   int  // its frame (dialFrames: done)
+
+	shown []int // the recent problems recentView drew, a line each under its heading
+	hits  hits  // their rows, as last drawn
 }
 
 func (h *homeView) recent(m *Model) []leetcode.RecentAC {
@@ -107,6 +110,7 @@ func (h *homeView) view(m *Model) string {
 	st := m.st
 	w, bh := m.w, m.bodyHeight()
 	inner := w - 4 // left/right margin of 2
+	h.hits, h.shown = nil, nil
 
 	// Greeting line.
 	name := ""
@@ -175,6 +179,18 @@ func (h *homeView) view(m *Model) string {
 	out := "\n" + top + "\n\n" + boxes + "\n"
 	if lower != "" {
 		out += "\n" + lower
+		// The recent rows: under the boxes and the activity, then the
+		// heading; the margin of 2 in.
+		y := strings.Count(out, "\n") - strings.Count(lower, "\n") + 1
+		if activity != "" {
+			y += lipgloss.Height(activity) + 1
+		}
+		for k, i := range h.shown {
+			h.hits.click(2, y+k, leftW, 1, func() tea.Cmd {
+				h.cursor = i
+				return h.handleKey(m, tea.KeyMsg{Type: tea.KeyEnter})
+			})
+		}
 	}
 	return indent(out, 2)
 }
@@ -307,6 +323,7 @@ func (h *homeView) recentView(m *Model, w, rows int, note string) string {
 	}
 	for i := start; i < len(rec) && i-start < rows-1; i++ {
 		r := rec[i]
+		h.shown = append(h.shown, i)
 		p := m.problem(r.Slug)
 		right := st.Difficulty(p.Difficulty).Render(fmt.Sprintf("%-6s", p.Difficulty)) + "  " + st.Muted.Render(fmt.Sprintf("%9s", ago(m.o.Now(), r.At)))
 		titleW := w - 4 - lipgloss.Width(right) - 1
