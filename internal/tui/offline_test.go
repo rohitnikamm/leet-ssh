@@ -212,6 +212,9 @@ func TestQueueResults(t *testing.T) {
 	if !strings.Contains(m.flash, "✓ Queued submit judged: 3Sum — Accepted") || m.problem("3sum").Status != "ac" {
 		t.Fatalf("flash %q status %q", m.flash, m.problem("3sum").Status)
 	}
+	if m.rater == nil || m.rater.box.slug != "3sum" || !strings.Contains(m.View(), "3Sum") {
+		t.Fatalf("no rating card for the queued Accepted:\n%s", m.View())
+	}
 	before := m.problem("group-anagrams").Status
 	f.qResults = []app.QueueResult{
 		{Item: app.Queued{Slug: "two-sum", Title: "Two Sum"}, Status: "Accepted", Accepted: true},
@@ -220,6 +223,38 @@ func TestQueueResults(t *testing.T) {
 	feed(m, queueTickMsg{})
 	if !strings.Contains(m.flash, "Sent 2 queued submits: 1 Accepted · Group Anagrams: Wrong Answer") || m.problem("group-anagrams").Status != before {
 		t.Fatalf("flash %q", m.flash)
+	}
+	// The card already open rates the next Accepted after its own; the
+	// Wrong Answer is not rated.
+	if m.rater == nil || m.rater.box.slug != "3sum" || len(m.rater.queue) != 1 || m.rater.queue[0] != "two-sum" || m.rater.total != 2 {
+		t.Fatalf("rater %+v", m.rater)
+	}
+}
+
+// A queued Accepted never opens its rating card over typing: it waits
+// until the search is done.
+func TestQueueResultWaitsForTyping(t *testing.T) {
+	m, f := sideModel(t, termenv.Ascii, images.Blocks, 120, 36)
+	press(m, "q")
+	press(m, "/")
+	if !m.typing() {
+		t.Fatal("not typing a search")
+	}
+	f.qResults = []app.QueueResult{{Item: app.Queued{Slug: "3sum", Title: "3Sum", Lang: "python3"}, Status: "Accepted", Accepted: true}}
+	feed(m, queueTickMsg{})
+	if m.rater != nil {
+		t.Fatal("the rating card opened over a search being typed")
+	}
+	press(m, "two")
+	if m.rater != nil {
+		t.Fatal("the card took keys typed into the search")
+	}
+	pressKey(m, tea.KeyEnter) // the search is done
+	if m.typing() {
+		t.Fatal("still typing")
+	}
+	if m.rater == nil || m.rater.box.slug != "3sum" {
+		t.Fatalf("no rating card once the search was done:\n%s", m.View())
 	}
 }
 

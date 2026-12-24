@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -40,6 +41,7 @@ type offlineState struct {
 	saved     app.OfflineReport
 	pillX     int // where the header drew the pill (a click opens the queue)
 	pillW     int
+	toRate    []string // queued submits judged Accepted, waiting for the rating card
 }
 
 type probeTickMsg struct{ gen int }
@@ -175,6 +177,9 @@ func (m *Model) queueUpdate(msg queueMsg) tea.Cmd {
 			if r.Accepted {
 				slug := r.Item.Slug
 				cmds = append(cmds, func() tea.Msg { return solvedMsg{slug} })
+				if !slices.Contains(m.off.toRate, slug) {
+					m.off.toRate = append(m.off.toRate, slug)
+				}
 			}
 		}
 	}
@@ -182,6 +187,32 @@ func (m *Model) queueUpdate(msg queueMsg) tea.Cmd {
 		cmds = append(cmds, m.watchQueue())
 	}
 	return tea.Batch(cmds...)
+}
+
+// rateQueued opens the rating card for queued submits LeetCode accepted,
+// as an Accepted in leet does, once nothing else has the keys: never over
+// typing, the editor or another card. A card already open takes them after
+// its own.
+func (m *Model) rateQueued() {
+	q := m.off.toRate
+	if len(q) == 0 {
+		return
+	}
+	if m.rater != nil {
+		for _, s := range q {
+			if s != m.rater.box.slug && !slices.Contains(m.rater.queue, s) {
+				m.rater.queue = append(m.rater.queue, s)
+				m.rater.total++
+			}
+		}
+		m.off.toRate = nil
+		return
+	}
+	if m.typing() || m.covered() || m.settingsShown() || (m.prob != nil && (m.prob.modal != modalNone || m.prob.viz != nil)) {
+		return
+	}
+	m.off.toRate = nil
+	m.rater = &rater{box: m.newRatingBox(q[0], m.o.Backend.Lang(q[0]), 0, 0, false, false), queue: q[1:], total: len(q)}
 }
 
 func anyAccepted(rs []app.QueueResult) bool {

@@ -368,6 +368,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.mouseOn, m.mouseAll = false, false
 	}
 	mod, cmd := m.update(msg)
+	m.rateQueued()
 	m.syncKitty()
 	if c := m.adventCheck(); c != nil {
 		cmd = tea.Batch(cmd, c)
