@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rohitnikamm/leet/internal/ask"
 	"github.com/rohitnikamm/leet/internal/browser"
 	"github.com/rohitnikamm/leet/internal/cache"
 	"github.com/rohitnikamm/leet/internal/config"
@@ -134,6 +135,16 @@ type Backend interface {
 	// NewProblems are the problems first seen in the last week; TakeNews
 	// the latest look's report once; CheckNew looks now (force) or when a
 	// day has passed.
+	// AskProviders are the tutors and whether each CLI is installed;
+	// AskSignedIn checks one's sign-in where its CLI can say (codex);
+	// Ask streams an answer; AskHistory / AskSave / AskClear keep each
+	// problem's conversation.
+	AskProviders() []AskProvider
+	AskSignedIn(ctx context.Context, provider string) (known, ok bool)
+	Ask(ctx context.Context, provider string, c ask.Context, history []ask.Turn, question string, emit func(ask.Event)) error
+	AskHistory(slug string) []ask.Turn
+	AskSave(slug string, turns []ask.Turn) error
+	AskClear(slug string) error
 	NewProblems() map[string]time.Time
 	TakeNews() (NewReport, bool)
 	CheckNew(ctx context.Context, force bool) (NewReport, error)
@@ -181,7 +192,9 @@ type Service struct {
 	deckOnce     sync.Once
 	deck         *review.Deck
 
-	slowUntil time.Time  // LeetCode asked for fewer community requests until then
+	slowUntil time.Time // LeetCode asked for fewer community requests until then
+	// AskRunner runs the tutor CLIs; tests point it at fakes.
+	AskRunner *ask.Runner
 	newsMu    sync.Mutex // new.json
 	checkMu   sync.Mutex // one look for new problems at a time
 
@@ -512,6 +525,7 @@ func (s *Service) Settings() map[string]string {
 		"default_language": c.DefaultLanguage,
 		"editor":           c.Editor,
 		"sync_interval":    or(c.SyncInterval, "2m"),
+		"ask_provider":     or(c.AskProvider, "claude"),
 	}
 }
 

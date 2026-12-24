@@ -75,7 +75,7 @@ func (p *problemView) splitShown() bool { return p.split != nil && p.split.shown
 
 // editorFocused: keys go to the editor.
 func (p *problemView) editorFocused() bool {
-	return p.splitShown() && p.split.focus == focusEditor && p.split.pane != nil && p.modal == modalNone && p.viz == nil
+	return p.splitShown() && p.split.focus == focusEditor && p.split.pane != nil && p.modal == modalNone && p.viz == nil && !p.ask.open
 }
 
 // openSplit is the e key.
@@ -169,7 +169,8 @@ func (p *problemView) paneUpdate(msg paneMsg) tea.Cmd {
 
 // layout sizes the statement, the editor pane and the result strip.
 func (p *problemView) layout() {
-	w, h := p.w, p.h
+	defer p.renderAsk()
+	w, h := p.w-p.askColumn(), p.h
 	if !p.splitShown() {
 		p.vp.Width = w - 4
 		p.vp.Height = max(h-5, 3) // and the tab row
@@ -234,6 +235,8 @@ func (p *problemView) editorKey(msg tea.KeyMsg) tea.Cmd {
 		return p.saveThen(leetcode.KindSubmit)
 	case "v":
 		return p.openViz()
+	case "a":
+		return p.openAsk()
 	case "x":
 		s.result = false
 		p.layout()
@@ -365,16 +368,24 @@ func (p *problemView) splitBody(content string) string {
 	if s.pane != nil {
 		screen = strings.Join(s.pane.Lines(s.focus == focusEditor), "\n")
 	}
+	if p.askReplaces() && !s.stacked {
+		left = p.askBordered(s.lw, s.rows)
+	}
 	right := border(focusEditor).Padding(0).Width(s.edCols).Height(s.edRows).Render(screen)
 	if s.stripH > 0 && p.verdict != nil {
 		strip := lipgloss.Place(s.rw, s.stripH, lipgloss.Center, lipgloss.Top, p.verdict.view())
 		right = lipgloss.JoinVertical(lipgloss.Left, right, strip)
 	}
 	switch {
+	case s.stacked && p.ask.open:
+		return p.askBordered(p.w, s.rows)
 	case s.stacked && s.focus == focusEditor:
 		return right
 	case s.stacked:
 		return left
+	}
+	if aw := p.askColumn(); aw > 0 {
+		return lipgloss.JoinHorizontal(lipgloss.Top, left, right, p.askBordered(aw, s.rows))
 	}
 	return lipgloss.JoinHorizontal(lipgloss.Top, left, right)
 }

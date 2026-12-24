@@ -110,6 +110,12 @@ type Config struct {
 	// Advent: "auto" (the December tree on Home) or "off".
 	Advent string `toml:"advent"`
 
+	// AskProvider is the tutor a (in a problem) asks: "claude" (the
+	// default, through the claude CLI) or "chatgpt" (through codex).
+	AskProvider string `toml:"ask_provider"`
+	// AskModel picks the tutor's model ("" lets the CLI choose).
+	AskModel string `toml:"ask_model"`
+
 	// SyncInterval is how often leet checks leetcode.com for problems you
 	// solved there: "1m", "2m" (the default), "5m", "15m" or "off".
 	SyncInterval string `toml:"sync_interval"`
@@ -218,6 +224,9 @@ snow_sweep = "off"
 # trackpad scrolls leet instead of your terminal and selecting text needs
 # Option held. "off" (the default) leaves the mouse to the terminal.
 mouse = "off"
+# ask_provider: the tutor a asks in a problem: "claude" (the claude CLI) or
+# "chatgpt" (the codex CLI), each signed in its own way; leet keeps no keys.
+ask_provider = "claude"
 # panel_backdrop: how the list panel (L) covers the page: "solid" or
 # "frosted" (the page's colours show through blurred, no text).
 panel_backdrop = "solid"
@@ -299,6 +308,7 @@ var Settable = map[string][]string{
 	"default_language": nil,
 	"editor":           nil,
 	"sync_interval":    {"1m", "2m", "5m", "15m", "off"},
+	"ask_provider":     {"claude", "chatgpt"},
 }
 
 // SetSetting writes one key of config.toml, in place and atomically,

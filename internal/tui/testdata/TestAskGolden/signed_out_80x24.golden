@@ -1,0 +1,24 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5           ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                 ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Ask Claude · claude-opus-5-5                            p ChatGPT  esc close ▕
+▏ ▸ What I can see · 15. 3Sum · Medium · tags: Array, Two Pointers, Sorting ·… ▕
+▏ ──────────────────────────────────────────────────────────────────────────── ▕
+▏ Claude helps you get there yourself: hints and questions, never the          ▕
+▏ solution.                                                                    ▕
+▏                                                                              ▕
+▏ ▌ 1 Why is my answer wrong?                                                  ▕
+▏   2 Give me a hint                                                           ▕
+▏   3 What pattern fits here?                                                  ▕
+▏   4 What's the complexity of my code?                                        ▕
+▏                                                                              ▕
+▏  ✗ Claude isn't signed in on this Mac. Run claude in a terminal once and     ▕
+▏    sign in, then ask again.                                                  ▕
+▏                                                                              ▕
+▏                                                                              ▕
+▏ ──────────────────────────────────────────────────────────────────────────── ▕
+▏ › Give me a hint▏                                                            ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                   0%
+ enter send · ↑↓ scroll · tab what I can see · p other tutor (empty box) …

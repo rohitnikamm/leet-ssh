@@ -169,7 +169,7 @@ func TestSetSettingKeepsSecrets(t *testing.T) {
 	want := map[string]string{
 		"theme": "rose-pine", "background": "terminal", "snow": "off", "snow_sweep": "on", "panel_backdrop": "frosted",
 		"animations": "off", "advent": "off", "images": "blocks", "default_language": "golang", "editor": `nvim -u "my init.lua"`,
-		"sync_interval": "5m", "mouse": "on",
+		"sync_interval": "5m", "mouse": "on", "ask_provider": "chatgpt",
 	}
 	for k := range Settable {
 		if _, ok := want[k]; !ok {

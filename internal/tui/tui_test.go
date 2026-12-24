@@ -29,6 +29,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/rohitnikamm/leet/internal/app"
+	"github.com/rohitnikamm/leet/internal/ask"
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
@@ -41,44 +42,54 @@ var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
 
 // fakeBackend serves fixtures; nothing touches the network.
 type fakeBackend struct {
-	newSet    map[string]time.Time
-	news      app.NewReport // TakeNews' report
-	newsShown bool
-	checkRep  app.NewReport // CheckNew's
-	checks    int
-	cs        []leetcode.Post   // community solutions
-	csBody    map[string]string // their content by topic id
-	csErr     error
-	csPer     int
-	csCalls   []string
-	disc      []leetcode.Comment
-	discErr   error
-	discCalls []string
-	replies   map[int][]leetcode.Comment
-	visualize func(viz.Job) (*viz.Trace, error)
-	settings  map[string]string // Settings over the defaults below
-	saves     []string          // SetSetting calls, "key=value"
-	saveErr   error
-	info      app.SignInInfo
-	signIn    func() (app.SignInResult, error)
-	mouse     bool               // mouse = "on"
-	nc        *neetcode.Solution // NeetCodeSolution's answer
-	ncErr     error
-	ncHints   []neetcode.Hint
-	ncCalls   int
-	video     string // VideoTitle's answer
-	mpv       bool
-	videos    []string // OpenVideo calls, "id" or "mpv:id"
-	replaced  []string // ReplaceSolution calls, "lang:code"
-	frosted   bool
-	signedIn  bool
-	premium   bool
-	dir       string
-	q         *leetcode.Question
-	run, sub  leetcode.Verdict
-	langs     map[string]string
-	inputs    map[string]string
-	company   []leetcode.Problem
+	askProviders []app.AskProvider
+	askSigned    [2]bool // known, ok
+	asked        []string
+	askCtx       ask.Context
+	askHist      []ask.Turn
+	askReply     []string
+	askModel     string
+	askErr       error
+	askBlock     chan struct{} // Ask waits on it (a long answer)
+	askSaved     map[string][]ask.Turn
+	newSet       map[string]time.Time
+	news         app.NewReport // TakeNews' report
+	newsShown    bool
+	checkRep     app.NewReport // CheckNew's
+	checks       int
+	cs           []leetcode.Post   // community solutions
+	csBody       map[string]string // their content by topic id
+	csErr        error
+	csPer        int
+	csCalls      []string
+	disc         []leetcode.Comment
+	discErr      error
+	discCalls    []string
+	replies      map[int][]leetcode.Comment
+	visualize    func(viz.Job) (*viz.Trace, error)
+	settings     map[string]string // Settings over the defaults below
+	saves        []string          // SetSetting calls, "key=value"
+	saveErr      error
+	info         app.SignInInfo
+	signIn       func() (app.SignInResult, error)
+	mouse        bool               // mouse = "on"
+	nc           *neetcode.Solution // NeetCodeSolution's answer
+	ncErr        error
+	ncHints      []neetcode.Hint
+	ncCalls      int
+	video        string // VideoTitle's answer
+	mpv          bool
+	videos       []string // OpenVideo calls, "id" or "mpv:id"
+	replaced     []string // ReplaceSolution calls, "lang:code"
+	frosted      bool
+	signedIn     bool
+	premium      bool
+	dir          string
+	q            *leetcode.Question
+	run, sub     leetcode.Verdict
+	langs        map[string]string
+	inputs       map[string]string
+	company      []leetcode.Problem
 
 	tags          map[string][]string
 	imgs          []*images.Image // what Images returns
@@ -206,7 +217,7 @@ func (f *fakeBackend) Settings() map[string]string {
 	}
 	s := map[string]string{"theme": or(f.theme, "leet"), "background": or(f.bg, "auto"), "snow": or(f.snow, "off"), "mouse": mouse,
 		"snow_sweep": sweep, "panel_backdrop": backdrop, "animations": or(f.anim, "on"), "advent": or(f.advent, "off"),
-		"images": "auto", "default_language": "python3", "editor": "", "sync_interval": "2m"}
+		"images": "auto", "default_language": "python3", "editor": "", "sync_interval": "2m", "ask_provider": "claude"}
 	for k, v := range f.settings {
 		s[k] = v
 	}
@@ -225,6 +236,40 @@ func (f *fakeBackend) SetSetting(k, v string) error {
 }
 func (f *fakeBackend) SignInInfo() app.SignInInfo        { return f.info }
 func (f *fakeBackend) NewProblems() map[string]time.Time { return f.newSet }
+func (f *fakeBackend) AskProviders() []app.AskProvider {
+	if f.askProviders != nil {
+		return f.askProviders
+	}
+	return []app.AskProvider{{Provider: ask.Providers[0], Installed: true}, {Provider: ask.Providers[1], Installed: false}}
+}
+func (f *fakeBackend) AskSignedIn(_ context.Context, id string) (bool, bool) {
+	return f.askSigned[0], f.askSigned[1]
+}
+func (f *fakeBackend) Ask(ctx context.Context, provider string, c ask.Context, history []ask.Turn, q string, emit func(ask.Event)) error {
+	f.asked = append(f.asked, provider+": "+q)
+	f.askCtx = c
+	f.askHist = history
+	if f.askBlock != nil {
+		<-f.askBlock
+		return ctx.Err()
+	}
+	if f.askModel != "" {
+		emit(ask.Event{Model: f.askModel})
+	}
+	for _, part := range f.askReply {
+		emit(ask.Event{Text: part})
+	}
+	return f.askErr
+}
+func (f *fakeBackend) AskHistory(slug string) []ask.Turn { return f.askSaved[slug] }
+func (f *fakeBackend) AskSave(slug string, t []ask.Turn) error {
+	if f.askSaved == nil {
+		f.askSaved = map[string][]ask.Turn{}
+	}
+	f.askSaved[slug] = slices.Clone(t)
+	return nil
+}
+func (f *fakeBackend) AskClear(slug string) error { delete(f.askSaved, slug); return nil }
 func (f *fakeBackend) TakeNews() (app.NewReport, bool) {
 	r, ok := f.news, !f.news.Empty() && !f.newsShown
 	f.newsShown = true

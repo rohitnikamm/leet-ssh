@@ -78,6 +78,9 @@ var settingRows = []setRow{
 		note: "How the list panel (L) covers the problem: solid, or frosted, its colours glowing faintly through."},
 	{key: "mouse", label: "Mouse", group: "Problems", opts: []string{"off", "on"}, segmented: true,
 		note: "On, you can click tabs, hints, solutions and buttons, and the wheel scrolls the pane under the pointer. Off by default: while leet has the mouse the trackpad scrolls leet, not your terminal, and selecting text needs Option (⌥) held."},
+	{key: "ask_provider", label: "Tutor", group: "Problems", opts: []string{"claude", "chatgpt"}, segmented: true,
+		names: map[string]string{"claude": "Claude", "chatgpt": "ChatGPT"},
+		note:  "Who a (Ask) asks, through its own app on this Mac and your own sign-in: claude, or codex for ChatGPT. It gives hints, never the solution."},
 
 	{key: "sync_interval", label: "Sync", group: "LeetCode", opts: []string{"1m", "2m", "5m", "15m", "off"}, segmented: true,
 		names: map[string]string{"1m": "1 min", "2m": "2 min", "5m": "5 min", "15m": "15 min"},
@@ -282,6 +285,11 @@ func (m *Model) applySetting(key, v string) tea.Cmd {
 		m.frosted = v == "frosted"
 	case "sync_interval":
 		return m.setSyncInterval(syncInterval(v))
+	case "ask_provider":
+		if p := m.prob; p != nil && p.ask.provider != "" && !p.ask.streaming {
+			p.ask.provider, p.ask.model, p.ask.err, p.ask.signedOut, p.ask.codexOut = v, "", nil, false, false
+			p.renderAsk()
+		}
 	}
 	return nil
 }

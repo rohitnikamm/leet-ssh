@@ -147,6 +147,7 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `d`            | Home           | rate your solved problems that are not in Review yet       |
 | `p`            | Review         | start a session of everything due                          |
 | `A`            | problem        | your earlier attempts at it, with the code                 |
+| `a`            | problem, split | ask the tutor (Claude or ChatGPT) about this problem; `esc` closes |
 | `t`            | lists          | pick tags: problems must have every tag picked             |
 | `T`            | lists          | clear the tags                                             |
 | `[` `]`        | a company      | switch period: 30 days, 3 months, 6 months, 6+ months, all |
@@ -243,6 +244,21 @@ top first (`O` for newest), with their votes and reply counts; `enter` opens a c
 replies. Both come from leetcode.com with your session (they work signed out too), 15 solutions or
 20 comments a page as you scroll, and are kept for a few hours under `~/.config/leet/cache/`. If
 LeetCode asks leet to slow down it waits a minute and shows what it already has.
+
+**Ask.** `a` in a problem (`ctrl+\ a` from vim) opens a tutor beside it: a column on the right in
+wide windows (a third one in the split view), in the statement's place in narrow ones. It already
+knows the problem, your code and language, your last Run or Submit and where you are in the list;
+`tab` shows exactly what it sees, read fresh with every question. It never gives you the solution:
+it is told to answer with hints and questions, and leet hides any code block longer than two lines
+or whole function it writes anyway ("hidden — leet's tutor doesn't show solution code"). It doesn't
+see NeetCode's or the community's solutions. Pick a starter (`1`-`4`: why is my answer wrong, a
+hint, which pattern fits, the complexity of my code) or type your own; `enter` sends, `ctrl+c` stops
+an answer, `ctrl+l` clears the conversation, which is otherwise kept per problem in
+`~/.config/leet/ask/`. Claude is the default and goes through the `claude` app on your Mac with your
+own sign-in (install Claude Code from claude.com/claude-code, then run `claude` once to sign in); `p` switches to
+ChatGPT, through OpenAI's `codex` (`brew install codex`, then `codex login`). leet never handles an
+API key: each runs signed in your way, with its tools off, in an empty folder. Settings › Tutor
+(`ask_provider`) picks the default; `ask_model` in `config.toml` picks a model.
 
 **Mouse.** Off by default, because when leet takes the mouse your trackpad scrolls leet instead of the
 terminal's history, and selecting text takes Option (Shift in some terminals) while you drag. Turn it
@@ -428,6 +444,7 @@ The deck lives in `~/.config/leet/review.json` (with a `.bak` of the last good c
 | `~/.config/leet/cache/`           | problems, statements, lists (refetched after 7 days)    |
 | `~/.config/leet/cache/img/`       | statement images (refetched after 7 days)               |
 | `~/.config/leet/state.json`       | language and custom input per problem, tag filters      |
+| `~/.config/leet/ask/`             | the tutor conversations, one file per problem           |
 | `~/leet/solutions/`               | your solutions                                          |
 | `/opt/homebrew/var/log/leet.log`  | server log under brew services                          |
 | `~/Library/Logs/leet.log`         | server log under the source install's LaunchAgent       |

@@ -1,0 +1,40 @@
+ leet   ▦ NeetCode 150 › Two Pointers ▾   ‹   ›   ⤨  3 / 5                                                   ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · Sorting                                                         ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏ Description  ·  Hints  ·  Solutions  ·  Discussion       H S D ctrl+← → ▕▏ Ask Claude           p ChatGPT  esc close ▕
+▏ Given an integer array nums, return all the triplets [;m[nums[i],       [0m   ▕▏ ▸ What I can see · 15. 3Sum · Medium · t… ▕
+▏ [0m[;m[0m[;mnums[j], nums[k]][0m such that [;mi != j[0m, [;mi != k[0m, and [;mj != k[0m, and [;mnums[i] +[0m   ▕▏ ───────────────────────────────────────── ▕
+▏ [0m[;m[0m[;mnums[j] + nums[k] == 0[0m.                                                 ▕▏ Claude helps you get there yourself:      ▕
+▏                                                                         ▕▏ hints and questions, never the solution.  ▕
+▏ Notice that the solution set must not contain duplicate triplets.       ▕▏                                           ▕
+▏                                                                         ▕▏ ▌ 1 Why is my answer wrong?               ▕
+▏ [;1m[0m[;1m[0m[;1mExample 1:[0m                                                              ▕▏   2 Give me a hint                        ▕
+▏                                                                         ▕▏   3 What pattern fits here?               ▕
+▏   Input: nums = [-1,0,1,2,-1,-4]                                        ▕▏   4 What's the complexity of my code?     ▕
+▏   Output: [[-1,-1,2],[-1,0,1]]                                          ▕▏                                           ▕
+▏   Explanation:                                                          ▕▏                                           ▕
+▏   nums[0] + nums[1] + nums[2] = (-1) + 0 + 1 = 0.                       ▕▏                                           ▕
+▏   nums[1] + nums[2] + nums[4] = 0 + 1 + (-1) = 0.                       ▕▏                                           ▕
+▏   nums[0] + nums[3] + nums[4] = (-1) + 2 + (-1) = 0.                    ▕▏                                           ▕
+▏   The distinct triplets are [-1,0,1] and [-1,-1,2].                     ▕▏                                           ▕
+▏   Notice that the order of the output and the order of the triplets     ▕▏                                           ▕
+▏ does not matter.                                                        ▕▏                                           ▕
+▏                                                                         ▕▏                                           ▕
+▏ [;1m[0m[;1m[0m[;1mExample 2:[0m                                                              ▕▏                                           ▕
+▏                                                                         ▕▏                                           ▕
+▏   Input: nums = [0,1,1]                                                 ▕▏                                           ▕
+▏   Output: []                                                            ▕▏                                           ▕
+▏   Explanation: The only possible triplet does not sum up to 0.          ▕▏                                           ▕
+▏                                                                         ▕▏                                           ▕
+▏ [;1m[0m[;1m[0m[;1mExample 3:[0m                                                              ▕▏                                           ▕
+▏                                                                         ▕▏                                           ▕
+▏   Input: nums = [0,0,0]                                                 ▕▏                                           ▕
+▏   Output: [[0,0,0]]                                                     ▕▏                                           ▕
+▏   Explanation: The only possible triplet sums up to 0.                  ▕▏                                           ▕
+▏                                                                         ▕▏                                           ▕
+▏ [;1m[0m[;1m[0m[;1mConstraints:[0m                                                            ▕▏ ───────────────────────────────────────── ▕
+▏                                                                         ▕▏ › ▏Ask, or pick one above (1-4)           ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py (new) · run: examples                                                           0%
+ ↑↓ pick · enter ask · 1-4 ask one · tab what I can see · p other tutor · esc close

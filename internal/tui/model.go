@@ -536,6 +536,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	if m.panel != nil && m.prob != nil && !m.showHelp && msg.String() != "ctrl+c" {
 		return m.panelKey(msg)
 	}
+	if m.prob != nil && m.prob.askFocused() && !m.showHelp && m.panel == nil && m.picker == nil && m.themes == nil {
+		return m.prob.askKey(msg) // the sidebar takes every key; esc closes it
+	}
 	if m.prob != nil && m.prob.editorFocused() && !m.showHelp {
 		return m.prob.editorKey(msg) // everything goes to vim but ctrl+\
 	}
@@ -665,6 +668,7 @@ func (m *Model) closeProblem() {
 	if m.prob != nil {
 		m.prob.closeImages()
 		m.prob.closeEditor(false)
+		m.prob.stopAsk() // an answer still coming is kept, marked stopped
 	}
 	m.prob = nil
 	m.panel = nil

@@ -15,8 +15,8 @@
 ▏   Images         [auto] kitty  iterm2  sixel  blocks  off                    ▕
 ▏   List panel     [solid] frosted                                             ▕
 ▏   Mouse          [off] on                                                    ▕
+▏   Tutor          [Claude] ChatGPT                                            ▕
 ▏ LeetCode ─────────────────────────────────────────────────────────────────── ▕
-▏   Sync            1 min [2 min] 5 min  15 min  off                           ▕
 ▏ ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌ ▕
 ▏ On, the mouse sweeps snow off the screen. leet then asks the terminal for    ▕
 ▏ the mouse, so while it snows the trackpad no longer scrolls your terminal's… ▕

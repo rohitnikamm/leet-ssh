@@ -43,6 +43,7 @@ type problemView struct {
 	helped  bool      // hints, solutions or Ask were opened
 	fresh   bool      // practising from Review: start over in a fresh file
 	attempt *attemptsView
+	ask     askView // the tutor sidebar (a)
 
 	q       *leetcode.Question
 	err     error
@@ -112,7 +113,7 @@ func (p *problemView) busy() bool {
 }
 
 func (p *problemView) typing() bool {
-	return p.modal == modalInput || (p.modal == modalLang && p.langs.SettingFilter()) || p.side.cs.searching
+	return p.modal == modalInput || (p.modal == modalLang && p.langs.SettingFilter()) || p.side.cs.searching || p.askFocused()
 }
 
 func (p *problemView) resize(w, h int) {
@@ -146,6 +147,8 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 		return p.vizUpdate(msg)
 	case hintsMsg, ncMsg, thumbMsg, videoTitleMsg:
 		return p.sideUpdate(msg)
+	case askEventMsg, askDoneMsg, askTickMsg, askSignedMsg:
+		return p.askUpdate(msg)
 	case solutionsMsg, postMsg, discMsg, repliesMsg:
 		p.communityUpdate(msg)
 		if p.q != nil {
@@ -396,6 +399,8 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 		return nil, false
 	case "A":
 		return p.openAttempts(), false
+	case "a":
+		return p.openAsk(), false
 	case "i":
 		p.openInput()
 		return textarea.Blink, false
@@ -642,12 +647,28 @@ func (p *problemView) view() string {
 	} else if p.splitShown() {
 		body = title + "\n" + p.splitBody(content) + "\n " + p.splitStatus()
 	} else {
-		box := st.Pane.Width(p.w - 2).Height(p.vp.Height).Render(content)
+		aw := p.askColumn()
+		var box string
+		if p.askReplaces() {
+			box = p.askBordered(p.w, p.h-2)
+		} else {
+			box = st.Pane.Width(p.w - aw - 2).Height(p.vp.Height).Render(content)
+			if aw > 0 {
+				box = lipgloss.JoinHorizontal(lipgloss.Top, box, p.askBordered(aw, lipgloss.Height(box)))
+			}
+		}
 		body = title + "\n" + box + "\n " + p.statusLine()
 	}
 
-	if p.viz == nil && p.modal == modalNone && p.q != nil && !(p.splitShown() && p.split.stacked && p.split.focus == focusEditor) {
+	if p.viz == nil && p.modal == modalNone && p.q != nil && !p.askReplaces() && !(p.splitShown() && p.split.stacked && p.split.focus == focusEditor) {
 		p.paneHits()
+	}
+	if p.viz == nil && p.modal == modalNone && p.ask.open {
+		x := 2
+		if aw := p.askColumn(); aw > 0 {
+			x = p.w - aw + 2
+		}
+		p.askPaneHits(x, 2)
 	}
 	switch p.modal {
 	case modalVerdict:
