@@ -306,20 +306,6 @@ func (p *problemView) editorKey(msg tea.KeyMsg) tea.Cmd {
 	return nil
 }
 
-// editorExtKey is a key with no legacy form (ctrl+shift+z, shift+enter
-// from a kitty or modifyOtherKeys terminal) for leet's editor.
-func (p *problemView) editorExtKey(k editor.Key) tea.Cmd {
-	s := p.split
-	if s.leader {
-		s.leader = false
-		return nil
-	}
-	if s.ed == nil {
-		return nil
-	}
-	return s.ed.Key(k)
-}
-
 // statementKey handles split-only keys while the statement has focus; ok
 // is false for keys the problem view handles as usual.
 func (p *problemView) statementKey(msg tea.KeyMsg) (tea.Cmd, bool) {

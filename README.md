@@ -428,8 +428,10 @@ quotes close themselves, and typing the closer steps over it. Indents are the la
 two spaces in Ruby, four elsewhere) unless the file already uses others. Long lines scroll sideways.
 Copying also puts the text on your Mac's clipboard through the terminal (OSC 52: Ghostty, iTerm2,
 kitty, WezTerm; Terminal.app ignores it, and `ctrl+v` in leet still pastes it). `cmd+v` pastes as one
-undo step, without auto-indent. In Ghostty `cmd+←`/`cmd+→` send the same key as `ctrl+a`/`ctrl+e`, so
-there they select all and go to the end of the line.
+undo step, without auto-indent. While the editor has focus leet turns on the kitty keyboard protocol
+in terminals that have it (Ghostty, kitty, WezTerm), so `ctrl+a` and Ghostty's `cmd+←` (which sends
+the same byte as `ctrl+a` otherwise) are told apart: `cmd+←` `cmd+→` go to the line's start and end,
+`cmd+⌫` deletes to its start, and `ctrl+shift+z` redoes. In Terminal.app `ctrl+a` selects all.
 
 It saves before every run, submit and visualize, when hidden, when you close the problem or quit, and
 if the SSH connection drops; a save writes a temporary file and renames it over, so a crash never

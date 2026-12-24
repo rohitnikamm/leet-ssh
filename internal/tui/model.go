@@ -87,6 +87,7 @@ type Model struct {
 	hits          hits              // the last frame's clickable regions
 	clip          *editor.Clipboard // what leet's editors copied this session
 	grab          *region           // the drag region the left button went down in
+	kitty         kittyState        // the kitty keyboard mode, for leet's editor
 	pressed       *region           // the region a button went down on
 	fired         region            // the last region a click ran, and when
 	firedAt       time.Time
@@ -367,6 +368,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.mouseOn, m.mouseAll = false, false
 	}
 	mod, cmd := m.update(msg)
+	m.syncKitty()
 	if c := m.adventCheck(); c != nil {
 		cmd = tea.Batch(cmd, c)
 	}
@@ -507,19 +509,7 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.handleKey(msg)
 	}
 	if x, ok := msg.(extKeyMsg); ok {
-		// A key Bubble Tea v1 passed on unread (the kitty protocol,
-		// modifyOtherKeys): as a usual key when it has a legacy form.
-		k, ok := editor.DecodeCSI(x.b)
-		if !ok {
-			return m, nil
-		}
-		if km, ok := k.Tea(); ok {
-			return m, m.handleKey(km)
-		}
-		if m.prob != nil && m.prob.editorFocused() && !m.showHelp && m.confirm == nil && m.rater == nil && m.panel == nil {
-			return m, m.prob.editorExtKey(k)
-		}
-		return m, nil
+		return m, m.extKey(x.b)
 	}
 
 	// Everything else (async results, animation frames) goes to the active screen.

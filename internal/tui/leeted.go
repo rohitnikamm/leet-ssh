@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -151,4 +152,83 @@ func (p *problemView) editorHits(x, y int) {
 		ed.Scroll(2 * d)
 		return nil
 	})
+}
+
+// Keys from the kitty keyboard protocol. Bubble Tea v1 reads only legacy
+// bytes, where ctrl+a and Ghostty's ⌘← are both ^A and ctrl+shift+z is
+// ctrl+z. While leet's editor has focus leet asks a terminal that speaks
+// the protocol for it (CSI > 1 u, "disambiguate"); every key it then
+// sends with ctrl or alt, and esc, comes as CSI code;mods u, which
+// Bubble Tea passes on unread and extKey decodes. Plain typing, enter,
+// tab and backspace stay as they were. Leaving the editor pops it again,
+// so the rest of leet sees what it always has; the alternate screen keeps
+// its own stack, so quitting leaves the shell as it was.
+
+type kittyState struct {
+	asked, yes bool // asked the terminal (CSI ? u); it answered
+	on         bool // pushed: keys come as CSI u
+}
+
+// syncKitty pushes or pops the kitty keyboard mode to match whether
+// leet's editor has the keys.
+func (m *Model) syncKitty() {
+	if m.o.Send == nil {
+		return
+	}
+	var ed *editor.Editor
+	if m.prob != nil && m.prob.split != nil {
+		ed = m.prob.split.ed
+	}
+	want := ed != nil && m.prob.editorFocused()
+	switch {
+	case want && !m.kitty.asked:
+		m.kitty.asked = true
+		m.o.Send([]byte("\x1b[?u")) // a terminal without it says nothing
+	case want && m.kitty.yes && !m.kitty.on:
+		m.kitty.on = true
+		m.o.Send([]byte("\x1b[>1u"))
+		ed.SetKitty(true)
+	case !want && m.kitty.on:
+		m.kitty.on = false
+		m.o.Send([]byte("\x1b[<u"))
+		if ed != nil {
+			ed.SetKitty(false)
+		}
+	}
+}
+
+// extKey is a CSI sequence Bubble Tea v1 did not read: a key from the
+// kitty protocol or modifyOtherKeys, or the terminal's answer to CSI ? u.
+func (m *Model) extKey(b []byte) tea.Cmd {
+	if s := string(b); strings.HasPrefix(s, "\x1b[?") && strings.HasSuffix(s, "u") {
+		m.kitty.yes = true // CSI ? flags u: it speaks the protocol
+		return nil
+	}
+	k, ok := editor.DecodeCSI(b)
+	if !ok {
+		return nil
+	}
+	p := m.prob
+	overlay := m.showHelp || m.confirm != nil || m.rater != nil || m.panel != nil
+	if p != nil && p.editorFocused() && !overlay && p.split.ed != nil {
+		return p.editorExtKey(k)
+	}
+	if km, ok := k.Tea(); ok {
+		return m.handleKey(km) // as the usual key everywhere else
+	}
+	return nil
+}
+
+// editorExtKey gives leet's editor a decoded key as it is (a real ctrl+a
+// is not ⌘←), keeping ctrl+\ and what follows it leet's.
+func (p *problemView) editorExtKey(k editor.Key) tea.Cmd {
+	s := p.split
+	if s.leader || k.Ctrl && !k.Alt && k.Code == editor.CodeRune && k.Rune == '\\' {
+		if km, ok := k.Tea(); ok {
+			return p.editorKey(km)
+		}
+		s.leader = false
+		return nil
+	}
+	return s.ed.Key(k)
 }

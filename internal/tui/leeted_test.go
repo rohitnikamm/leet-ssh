@@ -320,6 +320,22 @@ func TestLeetEditorMouse(t *testing.T) {
 	if got := ed.Selection(); got != "class" {
 		t.Errorf("drag selected %q", got)
 	}
+	// The wheel scrolls the text, two lines a notch, not the statement.
+	var long strings.Builder
+	for i := range 80 {
+		fmt.Fprintf(&long, "\nrow%d = %d", i, i)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(long.String()), Paste: true})
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlHome})
+	m.View()
+	stmt := m.prob.vp.YOffset
+	feed(m, tea.MouseMsg{X: x0 + 3, Y: y0 + 3, Action: tea.MouseActionPress, Button: tea.MouseButtonWheelDown})
+	out := ansi.Strip(m.View())
+	if strings.Contains(out, "  1 class Solution") || !strings.Contains(out, "  3 ") || m.prob.vp.YOffset != stmt {
+		t.Errorf("the wheel over the editor did not scroll it two lines:\n%s", out)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlZ})
+	m.View()
 	// A resize in the middle of a drag ends it; the next move does nothing.
 	m.View()
 	pressAt(m, x0, y0+2)
@@ -439,5 +455,79 @@ func TestLeetEditorPaintedBackground(t *testing.T) {
 			t.Errorf("%q drops the painted background (%s)", q, base)
 			break
 		}
+	}
+}
+
+// In a terminal that speaks the kitty keyboard protocol (Ghostty) leet
+// turns it on while its editor has focus: a real ctrl+a (CSI 97;5u) then
+// selects all, while ⌘← (Ghostty sends ^A) goes to the line's start.
+func TestLeetEditorKittyMode(t *testing.T) {
+	f := leetFake(t)
+	var sent []string
+	m := New(Options{Backend: f, Renderer: testRenderer(), Now: func() time.Time { return now }, NoFetch: true, ReduceMotion: true,
+		Send: func(b []byte) { sent = append(sent, string(b)) }})
+	m.SetProblems(fixtureProblems())
+	m.SetProfile(fixtureProfile(f))
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.Update(openProblemMsg{slug: "3sum"})
+	for _, msg := range collect(m.prob.load(false)) {
+		m.Update(msg)
+	}
+	press(m, "e")
+	ed := m.prob.split.ed
+	if strings.Join(sent, "") != "\x1b[?u" {
+		t.Fatalf("sent %q, want the query", sent)
+	}
+	msgs := editortest.Messages("\x1b[?1u", "\x1b[97;5u", "\x1b[92;5u")
+	m.Update(msgs[0]) // the answer
+	if strings.Join(sent, "") != "\x1b[?u\x1b[>1u" {
+		t.Fatalf("sent %q, want the push", sent)
+	}
+	m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m.Update(tea.KeyMsg{Type: tea.KeyEnd})
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlA}) // ⌘←
+	if c := ed.Cursor(); c.Col != 4 || ed.Selection() != "" {
+		t.Errorf("⌘← (^A): cursor %v, selection %q", c, ed.Selection())
+	}
+	m.Update(msgs[1]) // ctrl+a
+	if ed.Selection() != ed.Text() {
+		t.Errorf("ctrl+a did not select all: %q", ed.Selection())
+	}
+	m.Update(msgs[2]) // ctrl+\ as CSI u, then tab
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if m.prob.split.focus != focusStatement {
+		t.Fatal("ctrl+\\ tab")
+	}
+	if got := sent[len(sent)-1]; got != "\x1b[<u" {
+		t.Errorf("leaving the editor sent %q, want the pop", got)
+	}
+	// Back in the editor it is pushed again, without asking.
+	m.Update(tea.KeyMsg{Type: tea.KeyTab})
+	if got := sent[len(sent)-1]; got != "\x1b[>1u" || len(sent) != 4 {
+		t.Errorf("sent %q", sent)
+	}
+}
+
+// A terminal that does not answer (Terminal.app) is never switched.
+func TestLeetEditorNoKitty(t *testing.T) {
+	f := leetFake(t)
+	var sent []string
+	m := New(Options{Backend: f, Renderer: testRenderer(), Now: func() time.Time { return now }, NoFetch: true, ReduceMotion: true,
+		Send: func(b []byte) { sent = append(sent, string(b)) }})
+	m.SetProblems(fixtureProblems())
+	m.SetProfile(fixtureProfile(f))
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m.Update(openProblemMsg{slug: "3sum"})
+	for _, msg := range collect(m.prob.load(false)) {
+		m.Update(msg)
+	}
+	press(m, "e")
+	typeIn(m, "x")
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlA})
+	if strings.Join(sent, "") != "\x1b[?u" {
+		t.Errorf("sent %q", sent)
+	}
+	if ed := m.prob.split.ed; ed.Selection() != ed.Text() {
+		t.Error("ctrl+a should select all in a legacy terminal")
 	}
 }
