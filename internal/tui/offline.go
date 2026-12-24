@@ -431,7 +431,7 @@ func (m *Model) offlineValue(sel bool) string {
 }
 
 func (m *Model) offlineNote() string {
-	return "Saves NeetCode 150, Blind 75, the problems you have code for and your Review deck (offline_lists in config.toml): statements, examples, hints, templates, images and NeetCode's write-ups, so they open with no network. leet serve does it every day; leet sync --offline does it from a terminal."
+	return "Saves NeetCode 150, Blind 75, your starred lists, the problems you have code for and your Review deck (offline_lists in config.toml): statements, examples, hints, templates, images and NeetCode's write-ups, so they open with no network. leet serve does it every day; leet sync --offline does it from a terminal."
 }
 
 func (m *Model) queueValue(sel bool) string {

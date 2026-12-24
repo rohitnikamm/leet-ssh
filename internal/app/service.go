@@ -155,6 +155,16 @@ type Backend interface {
 	TakeQueueResults() []QueueResult
 	KickQueue()
 	SaveOffline(ctx context.Context, progress func(done, total int)) (OfflineReport, error)
+	// Starred lists (stars.go): StarLists is the user's LeetCode lists as
+	// last read, with the changes not yet sent applied; RefreshStars sends
+	// those changes and reads the lists again; SetStar puts a problem in a
+	// list or takes it out (sent in the background); NewStarList makes a
+	// list (online only); PendingStars counts the changes waiting.
+	StarLists() []StarList
+	RefreshStars(ctx context.Context) ([]StarList, error)
+	SetStar(list, slug string, on bool) error
+	NewStarList(ctx context.Context, name string) (StarList, error)
+	PendingStars() int
 	OfflineInfo() OfflineReport
 	AskProviders() []AskProvider
 	AskSignedIn(ctx context.Context, provider string) (known, ok bool)
@@ -215,6 +225,8 @@ type Service struct {
 	newsMu    sync.Mutex // new.json
 	offlineMu sync.Mutex // one save for offline at a time
 	queueMu   sync.Mutex // queue.json, in this process
+	starsMu   sync.Mutex // stars.json, in this process
+	starsSend sync.Mutex // one sender of the star changes at a time
 	replayMu  sync.Mutex // one replay of the queue at a time
 	queueKick chan struct{}
 	kickOnce  sync.Once

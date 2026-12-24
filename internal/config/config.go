@@ -118,8 +118,8 @@ type Config struct {
 
 	// OfflineLists is what leet saves for offline (leet sync --offline,
 	// Settings, and daily in leet serve): "neetcode150", "blind75",
-	// "recent" (problems you have code or settings for) and "review" (the
-	// Review deck). Unset means all four.
+	// "starred" (your LeetCode lists), "recent" (problems you have code or
+	// settings for) and "review" (the Review deck). Unset means all five.
 	OfflineLists []string `toml:"offline_lists"`
 
 	// SyncInterval is how often leet checks leetcode.com for problems you
@@ -143,7 +143,7 @@ func (c Config) AutoSignIn() bool { return c.CookieSource != Manual }
 // OfflineSets is offline_lists, or every set when it is unset.
 func (c Config) OfflineSets() []string {
 	if c.OfflineLists == nil {
-		return []string{"neetcode150", "blind75", "recent", "review"}
+		return []string{"neetcode150", "blind75", "starred", "recent", "review"}
 	}
 	return c.OfflineLists
 }
@@ -255,9 +255,9 @@ sync_interval = "2m"
 
 # What leet saves for offline (statements, examples, hints, templates,
 # images, NeetCode's write-ups): daily in leet serve, or now with
-# leet sync --offline. "neetcode150", "blind75", "recent" (problems you have
-# code for) and "review" (your Review deck).
-offline_lists = ["neetcode150", "blind75", "recent", "review"]
+# leet sync --offline. "neetcode150", "blind75", "starred" (your LeetCode
+# lists), "recent" (problems you have code for) and "review" (your Review deck).
+offline_lists = ["neetcode150", "blind75", "starred", "recent", "review"]
 
 # Review (spaced repetition, FSRS like Anki): how likely you should be to
 # solve a problem when it comes back. Higher means more frequent reviews.

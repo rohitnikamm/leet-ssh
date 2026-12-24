@@ -104,6 +104,10 @@ func (s *Service) offlineSlugs() []string {
 			add(lists.Blind75().Slugs()...)
 		case "recent":
 			add(s.recentSlugs()...)
+		case "starred":
+			for _, l := range s.StarLists() {
+				add(l.Slugs...)
+			}
 		case "review":
 			for _, c := range s.Review().Cards() {
 				add(c.Slug)

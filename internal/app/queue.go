@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/charmbracelet/log"
@@ -104,8 +105,11 @@ func (s *Service) withQueue(f func(q *queueFile) bool) error {
 	return os.Rename(tmp, s.queuePath())
 }
 
-func (s *Service) lockQueue() (func(), error) {
-	path := s.queuePath() + ".lock"
+func (s *Service) lockQueue() (func(), error) { return s.lockFile(s.queuePath() + ".lock") }
+
+// lockFile takes a lock file next to a file leet serve and a local leet
+// both write.
+func (s *Service) lockFile(path string) (func(), error) {
 	_ = os.MkdirAll(s.Paths.ConfigDir, 0o700)
 	for i := 0; ; i++ {
 		f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
@@ -122,7 +126,7 @@ func (s *Service) lockQueue() (func(), error) {
 			continue
 		}
 		if i >= 100 {
-			return nil, errors.New("the submit queue is busy")
+			return nil, fmt.Errorf("%s is busy", filepath.Base(strings.TrimSuffix(path, ".lock")))
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
@@ -231,7 +235,17 @@ func (s *Service) WatchQueue(ctx context.Context) {
 }
 
 func (s *Service) tryQueue(ctx context.Context) {
-	if len(s.Queue()) == 0 || !s.SignedIn() {
+	if !s.SignedIn() {
+		return
+	}
+	if s.PendingStars() > 0 {
+		if n, err := s.ReplayStars(ctx); err != nil && !IsOffline(err) {
+			log.Warn("star queue", "sent", n, "err", err)
+		} else if n > 0 {
+			log.Info("star queue", "sent", n)
+		}
+	}
+	if len(s.Queue()) == 0 {
 		return
 	}
 	if n, err := s.ReplayQueue(ctx); err != nil && !IsOffline(err) {

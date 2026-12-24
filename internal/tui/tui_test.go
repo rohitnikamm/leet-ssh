@@ -42,6 +42,12 @@ var now = time.Date(2026, 12, 23, 20, 15, 0, 0, time.Local)
 
 // fakeBackend serves fixtures; nothing touches the network.
 type fakeBackend struct {
+	// starred lists
+	stars      []app.StarList
+	starSets   []string // SetStar calls: "list slug on"
+	starsErr   error    // RefreshStars and NewStarList fail with it
+	refreshes  int
+	newListErr error
 	// offline
 	local        []string // RunLocal calls: slug:input
 	localV       *leetcode.Verdict
@@ -1252,3 +1258,52 @@ func TestSearchClosestTitleFirst(t *testing.T) {
 		t.Errorf("tags only: %+v", ranks)
 	}
 }
+
+func (f *fakeBackend) StarLists() []app.StarList {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]app.StarList, len(f.stars))
+	for i, l := range f.stars {
+		out[i] = app.StarList{Slug: l.Slug, Name: l.Name, Slugs: slices.Clone(l.Slugs)}
+	}
+	return out
+}
+
+func (f *fakeBackend) RefreshStars(context.Context) ([]app.StarList, error) {
+	f.mu.Lock()
+	f.refreshes++
+	err := f.starsErr
+	f.mu.Unlock()
+	return f.StarLists(), err
+}
+
+func (f *fakeBackend) SetStar(list, slug string, on bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.starSets = append(f.starSets, fmt.Sprint(list, " ", slug, " ", on))
+	for i := range f.stars {
+		if f.stars[i].Slug != list {
+			continue
+		}
+		has := slices.Contains(f.stars[i].Slugs, slug)
+		if on && !has {
+			f.stars[i].Slugs = append(f.stars[i].Slugs, slug)
+		} else if !on && has {
+			f.stars[i].Slugs = slices.DeleteFunc(f.stars[i].Slugs, func(x string) bool { return x == slug })
+		}
+	}
+	return nil
+}
+
+func (f *fakeBackend) NewStarList(_ context.Context, name string) (app.StarList, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.newListErr != nil {
+		return app.StarList{}, f.newListErr
+	}
+	l := app.StarList{Slug: fmt.Sprintf("new%d", len(f.stars)), Name: name, Slugs: []string{}}
+	f.stars = append(f.stars, l)
+	return l, nil
+}
+
+func (f *fakeBackend) PendingStars() int { return 0 }
