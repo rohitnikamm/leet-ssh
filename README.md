@@ -510,6 +510,7 @@ The deck lives in `~/.config/leet/review.json` (with a `.bak` of the last good c
 | `~/leet/solutions/`               | your solutions                                          |
 | `/opt/homebrew/var/log/leet.log`  | server log under brew services                          |
 | `~/Library/Logs/leet.log`         | server log under the source install's LaunchAgent       |
+| `~/.config/leet/leet.log`         | log of `leet` run in a terminal (not over SSH)          |
 
 Keys allowed in: `~/.ssh/id_ed25519.pub`, anything in `~/.config/leet/authorized_keys`, and your GitHub
 keys (set `github_keys_user = ""` in config.toml to turn that off). Every other key, and any password, is

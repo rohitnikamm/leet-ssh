@@ -11,6 +11,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"os/user"
@@ -82,6 +83,22 @@ func run(args []string) error {
 	return fmt.Errorf("unknown command %q", cmd)
 }
 
+// localLog sends the log to ~/.config/leet/leet.log while leet runs in
+// this terminal. On the terminal it drew over the screen, and making the
+// logger (on the first line it wrote, a sync's) asked the terminal for its
+// colours while Bubble Tea was reading the keyboard: the reply arrived as
+// keys and keys typed meanwhile were lost. leet serve keeps its log on
+// stderr, which brew services writes to a file.
+func localLog(paths config.Paths) func() {
+	f, err := os.OpenFile(filepath.Join(paths.ConfigDir, "leet.log"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		log.SetDefault(log.New(io.Discard))
+		return func() {}
+	}
+	log.SetDefault(log.NewWithOptions(f, log.Options{ReportTimestamp: true}))
+	return func() { _ = f.Close() }
+}
+
 // themeFlag takes --theme NAME (or --theme=NAME) out of args.
 func themeFlag(args []string) (string, []string, error) {
 	var out []string
@@ -109,6 +126,8 @@ func themeFlag(args []string) (string, []string, error) {
 }
 
 func runLocal(paths config.Paths, theme string) error {
+	closeLog := localLog(paths)
+	defer closeLog()
 	svc, err := app.NewService(paths)
 	if err != nil {
 		return err
