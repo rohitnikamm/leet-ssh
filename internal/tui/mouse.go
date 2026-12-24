@@ -14,7 +14,7 @@ const doubleClick = 400 * time.Millisecond
 // covered reports whether something drawn over the page (a panel, a card,
 // help) hides its regions: then only that thing takes the mouse.
 func (m *Model) covered() bool {
-	return m.picker != nil || m.panel != nil || m.rater != nil || m.confirm != nil || m.queue != nil || m.themes != nil || m.showHelp ||
+	return m.picker != nil || m.panel != nil || m.rater != nil || m.saver != nil || m.confirm != nil || m.queue != nil || m.themes != nil || m.showHelp ||
 		(m.advent.overlay && m.prob == nil && m.tab == tabHome && m.adventOn()) ||
 		(m.prob != nil && m.prob.modal != modalNone && !m.settingsShown())
 }
@@ -36,6 +36,8 @@ func (m *Model) cardHits() hits {
 		return nil
 	case m.rater != nil:
 		return m.rater.hits
+	case m.saver != nil:
+		return m.saver.hits
 	case m.panel != nil:
 		if m.prob != nil && m.playlist != nil && !m.settingsShown() {
 			return m.panel.hits

@@ -78,7 +78,8 @@ type problemView struct {
 	inputGood map[string]string // the last value of each input line that drew
 	heapTree  bool              // heap arrays drawn as trees
 
-	w, h int
+	w, h         int
+	starX, starW int // the title's "★ Favorite", as last drawn
 }
 
 type questionMsg struct {
@@ -415,6 +416,8 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	case "d":
 		p.m.openRater(p.slug, p.lang)
 		return nil, false
+	case "+":
+		return p.m.openSaver(p.slug), false
 	case "A":
 		return p.openAttempts(), false
 	case "a":
@@ -591,17 +594,40 @@ func (p *problemView) openInputWith(val string) {
 
 // ---- view ---------------------------------------------------------------------
 
+// starNames is "  ★ Favorite · Before the onsite" for a starred problem,
+// and a faint ☆ to click for one in no list.
+func (p *problemView) starNames() string {
+	names := p.m.starsOf(p.slug)
+	st := p.m.st
+	if len(names) == 0 {
+		if !p.m.o.Backend.SignedIn() {
+			return ""
+		}
+		return "  " + st.Faint.Render("☆") // + saves it to a list
+	}
+	return "  " + st.Medium.Render("★ ") + st.Muted.Render(strings.Join(names, " · "))
+}
+
+// withStars is left with starNames after it, noting where they are on
+// the title row (after its one-space margin) for a click.
+func (p *problemView) withStars(left string) string {
+	s := p.starNames()
+	p.starX, p.starW = 1+lipgloss.Width(left)+2, max(lipgloss.Width(s)-2, 0)
+	return left + s
+}
+
 func (p *problemView) titleLine() string {
 	st := p.m.st
 	if p.q == nil {
 		pr := p.m.problem(p.slug)
-		return st.Title.Render(pr.Title)
+		return p.withStars(st.Title.Render(pr.Title))
 	}
 	q := p.q
 	left := st.Title.Render(q.FrontendID+". "+q.Title) + "  " + st.Pill(q.Difficulty)
 	if q.PaidOnly {
 		left += " " + st.Accent.Render("◆ Premium")
 	}
+	left = p.withStars(left)
 	status := ""
 	switch s := p.m.bySlug[p.slug].Status; {
 	case s == "ac" || q.Status == "ac":
@@ -670,6 +696,9 @@ func (p *problemView) view() string {
 	}
 	p.hits = p.hits[:0]
 	p.modalHits = nil
+	if p.starW > 0 {
+		p.hits.click(p.starX, 0, p.starW, 1, func() tea.Cmd { return p.m.openSaver(p.slug) })
+	}
 	var body string
 	if p.viz != nil {
 		body = title + "\n" + p.vizBody(p.w, max(p.h-2, 3)) + "\n " + p.vizStatus()

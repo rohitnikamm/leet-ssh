@@ -1,6 +1,6 @@
  leet                                            ● rohit △ 
 ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
- 15. 3Sum   Medium   Array · Two Pointers · S…  ◐ Attempted
+ 15. 3Sum   Medium   ☆  Array · Two Pointers …  ◐ Attempted
 ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
 ▏  1 class Solution:                                       ▕
 ▏  2     def threeSum(self, nums: list[int]) -> list[list[i▕

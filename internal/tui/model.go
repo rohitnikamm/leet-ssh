@@ -139,6 +139,7 @@ type Model struct {
 	home        homeView
 	review      reviewView
 	rater       *rater         // the d card: rate a problem for Review
+	saver       *saver         // the + card: save a problem to a LeetCode list
 	session     *session       // a Review session (p), while one runs
 	confirm     *confirmGiveUp // "Leave it unrated?" in a session
 	off         offlineState   // LeetCode can't be reached; the submit queue
@@ -515,6 +516,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.companies.update(msg)
 	case starsMsg:
 		return m, m.starsUpdate(msg)
+	case newListMsg:
+		return m, m.newListUpdate(msg)
 	case tea.KeyMsg:
 		return m, m.handleKey(msg)
 	}
@@ -587,6 +590,9 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 	}
 	if m.rater != nil && msg.String() != "ctrl+c" {
 		return m.rater.key(m, msg)
+	}
+	if m.saver != nil && msg.String() != "ctrl+c" && !m.showHelp {
+		return m.saver.key(m, msg)
 	}
 	if m.queue != nil && msg.String() != "ctrl+c" && !m.showHelp {
 		return m.queueKey(msg)
@@ -690,6 +696,11 @@ func (m *Model) handleKey(msg tea.KeyMsg) tea.Cmd {
 			return m.switchTab((m.tab + tabID(len(tabNames)) - 1) % tabID(len(tabNames)))
 		case msg.String() == "R":
 			return m.refresh()
+		}
+	}
+	if msg.String() == "+" && !m.typing() {
+		if p, ok := m.selectedProblem(); ok {
+			return m.openSaver(p.Slug)
 		}
 	}
 	if msg.String() == "d" && !m.typing() {
@@ -868,6 +879,9 @@ func (m *Model) View() string {
 	}
 	if m.rater != nil && !m.showHelp {
 		body = overlay(body, m.rater.view(m), m.w, m.bodyHeight(), m.reset())
+	}
+	if m.saver != nil && !m.showHelp {
+		body = overlay(body, m.saver.view(m), m.w, m.bodyHeight(), m.reset())
 	}
 	if m.confirm != nil && !m.showHelp {
 		body = overlay(body, m.confirm.view(m), m.w, m.bodyHeight(), m.reset())

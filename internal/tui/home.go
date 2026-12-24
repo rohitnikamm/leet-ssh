@@ -27,7 +27,7 @@ type homeView struct {
 
 // cardTab is the tab each of Home's cards opens: All problems, then the
 // lists in lists.All's order, which is the curated tabs' order.
-var cardTab = []tabID{tabAll, tabNeet, tabBlind}
+var cardTab = []tabID{tabAll, tabNeet, tabBlind, tabStarred}
 
 // noteCard makes a w×ht area of the boxes open card i's tab.
 func (h *homeView) noteCard(m *Model, i, x, y, w, ht int) {

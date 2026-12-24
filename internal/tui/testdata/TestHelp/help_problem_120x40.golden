@@ -14,10 +14,10 @@
  ▏  Keys                                                                                                              ▕ 
  ▏                                                                                                                    ▕ 
  ▏  e edit      l            lang          d rate for Review        H        hints         [ ] prev/next in the list  ▕ 
- ▏  r run       o            link          A your attempts          S        solutions     L   the list               ▕ 
- ▏  s submit    R            refresh       v visualize your code    D        discussion    ~   random unsolved        ▕ 
- ▏  i input     ↑↓ pgup pgdn scroll        a ask the tutor          ctrl+← → tabs                                     ▕ 
- ▏              ctrl+f       search all                                                                               ▕ 
+ ▏  r run       o            link          + save to a list         S        solutions     L   the list               ▕ 
+ ▏  s submit    R            refresh       A your attempts          D        discussion    ~   random unsolved        ▕ 
+ ▏  i input     ↑↓ pgup pgdn scroll        v visualize your code    ctrl+← → tabs                                     ▕ 
+ ▏              ctrl+f       search all    a ask the tutor                                                            ▕ 
  ▏                                                                                                                    ▕ 
  ▏  ,      settings                                                                                                   ▕ 
  ▏  ?      help                                                                                                       ▕ 

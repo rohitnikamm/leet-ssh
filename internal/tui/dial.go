@@ -473,6 +473,10 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 	for _, l := range lists.All() {
 		cards = append(cards, card{l.Name, scaled(m.countsList(l), f)})
 	}
+	if sl, ok := m.starredList(); ok {
+		cards = append(cards, card{"★ Starred", scaled(m.countsList(sl), f)})
+	}
+	n := len(cards)
 	join := func(parts ...string) string { return lipgloss.JoinHorizontal(lipgloss.Top, parts...) }
 	// row joins the cards side by side, each opening its tab.
 	row := func(cs ...string) string {
@@ -490,38 +494,6 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 		return join(parts...)
 	}
 
-	for _, sz := range []struct{ w, gw, gh int }{{54, 22, 11}, {46, 18, 9}} {
-		ch := sz.gh + 2
-		if rows < ch {
-			continue
-		}
-		if inner >= 3*sz.w+4 {
-			w := min((inner-4)/3, sz.w+12)
-			var parts []string
-			for i, c := range cards {
-				parts = append(parts, m.gaugeCard(i, c.title, c.cs, w, sz.gw, sz.gh))
-			}
-			return row(parts...)
-		}
-		if rw := inner - sz.w - 2; rw >= 40 {
-			rw = min(rw, 2*sz.w)
-			top := ch / 2
-			c1, c2 := splitCard(st, cards[1].title, cards[1].cs, rw, top), splitCard(st, cards[2].title, cards[2].cs, rw, ch-top)
-			g := m.gaugeCard(0, cards[0].title, cards[0].cs, sz.w, sz.gw, sz.gh)
-			gw := lipgloss.Width(g)
-			h.noteCard(m, 0, 0, 0, gw, lipgloss.Height(g))
-			h.noteCard(m, 1, gw+2, 0, lipgloss.Width(c1), lipgloss.Height(c1))
-			h.noteCard(m, 2, gw+2, lipgloss.Height(c1), lipgloss.Width(c2), lipgloss.Height(c2))
-			return join(g, "  ", c1+"\n"+c2)
-		}
-	}
-	// Split bars only.
-	if inner >= 3*30+4 && rows >= 6 {
-		w := (inner - 4) / 3
-		return row(splitCard(st, cards[0].title, cards[0].cs, w, 6),
-			splitCard(st, cards[1].title, cards[1].cs, w, 6),
-			splitCard(st, cards[2].title, cards[2].cs, inner-4-2*w, 6))
-	}
 	// Lists: a name and count, then its split bar under it (or beside
 	// it when the card is one line per list). Drawn at (x, y), each
 	// list's lines open its tab.
@@ -545,6 +517,51 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 		}
 		return titledBox(st, "Lists", lines, w, hgt)
 	}
+	for _, sz := range []struct{ w, gw, gh int }{{54, 22, 11}, {46, 18, 9}} {
+		ch := sz.gh + 2
+		if rows < ch {
+			continue
+		}
+		if inner >= n*sz.w+2*(n-1) {
+			w := min((inner-2*(n-1))/n, sz.w+12)
+			var parts []string
+			for i, c := range cards {
+				parts = append(parts, m.gaugeCard(i, c.title, c.cs, w, sz.gw, sz.gh))
+			}
+			return row(parts...)
+		}
+		if rw := inner - sz.w - 2; rw >= 40 && n > 3 {
+			// The gauge beside a Lists card: one row per list.
+			g := m.gaugeCard(0, cards[0].title, cards[0].cs, sz.w, sz.gw, sz.gh)
+			gw := lipgloss.Width(g)
+			h.noteCard(m, 0, 0, 0, gw, lipgloss.Height(g))
+			return join(g, "  ", listsCard(gw+2, 0, min(rw, 2*sz.w), ch))
+		}
+		if rw := inner - sz.w - 2; rw >= 40 {
+			rw = min(rw, 2*sz.w)
+			top := ch / 2
+			c1, c2 := splitCard(st, cards[1].title, cards[1].cs, rw, top), splitCard(st, cards[2].title, cards[2].cs, rw, ch-top)
+			g := m.gaugeCard(0, cards[0].title, cards[0].cs, sz.w, sz.gw, sz.gh)
+			gw := lipgloss.Width(g)
+			h.noteCard(m, 0, 0, 0, gw, lipgloss.Height(g))
+			h.noteCard(m, 1, gw+2, 0, lipgloss.Width(c1), lipgloss.Height(c1))
+			h.noteCard(m, 2, gw+2, lipgloss.Height(c1), lipgloss.Width(c2), lipgloss.Height(c2))
+			return join(g, "  ", c1+"\n"+c2)
+		}
+	}
+	// Split bars only.
+	if inner >= n*30+2*(n-1) && rows >= 6 {
+		w := (inner - 2*(n-1)) / n
+		var parts []string
+		for i, c := range cards {
+			cw := w
+			if i == n-1 {
+				cw = inner - 2*(n-1) - (n-1)*w
+			}
+			parts = append(parts, splitCard(st, c.title, c.cs, cw, 6))
+		}
+		return row(parts...)
+	}
 	if inner >= 76 && rows >= 6 {
 		w := (inner - 2) / 2
 		c0 := splitCard(st, cards[0].title, cards[0].cs, w, 6)
@@ -554,7 +571,7 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 	if rows >= 6+4 {
 		c0 := splitCard(st, cards[0].title, cards[0].cs, inner, 6)
 		h.noteCard(m, 0, 0, 0, lipgloss.Width(c0), lipgloss.Height(c0))
-		return c0 + "\n" + listsCard(0, lipgloss.Height(c0), inner, 4)
+		return c0 + "\n" + listsCard(0, lipgloss.Height(c0), inner, max(4, min(rows-6, 2+(n-1))))
 	}
 	c0 := splitCard(st, cards[0].title, cards[0].cs, inner, min(max(rows, 5), 6))
 	h.noteCard(m, 0, 0, 0, lipgloss.Width(c0), lipgloss.Height(c0))

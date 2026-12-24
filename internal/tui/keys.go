@@ -163,7 +163,7 @@ func (m *Model) contextKeys() helpKeys {
 			full: [][]key.Binding{
 				{keys.Edit, keys.Run, keys.Submit, keys.Input},
 				{keys.Lang, link, keys.Refresh, keys.Scroll, keys.Search},
-				{kb("d", "rate for Review", "d"), kb("A", "your attempts", "A"), kb("v", "visualize your code", "v"), kb("a", "ask the tutor", "a")},
+				{kb("d", "rate for Review", "d"), kb("+", "save to a list", "+"), kb("A", "your attempts", "A"), kb("v", "visualize your code", "v"), kb("a", "ask the tutor", "a")},
 				{kb("H", "hints", "H"), kb("S", "solutions", "S"), kb("D", "discussion", "D"), kb("ctrl+← →", "tabs", "ctrl+right")},
 				{kb("[ ]", "prev/next in the list", "["), kb("L", "the list", "L"), kb("~", "random unsolved", "~")},
 				{kb(",", "settings", ","), keys.Help, keys.Back, kb("ctrl+c", "quit", "ctrl+c")},
@@ -194,23 +194,23 @@ func (m *Model) contextKeys() helpKeys {
 		}
 	case tabStarred:
 		return helpKeys{
-			short: []key.Binding{keys.Move, kb("enter/→", "open", "enter"), kb("←", "lists", "left"), kb("R", "sync with LeetCode", "R"), keys.Tabs, keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "lists", "left")}, {keys.Filter, filterTags, keys.Tags, keys.ClearTags}, {keys.Search, kb("R", "sync with LeetCode", "R"), kb("d", "rate for Review", "d")}, common},
+			short: []key.Binding{keys.Move, kb("enter/→", "open", "enter"), kb("←", "lists", "left"), kb("+", "star / unstar", "+"), kb("n", "new list", "n"), kb("R", "sync with LeetCode", "R"), keys.Tabs, keys.Help},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "lists", "left")}, {keys.Filter, filterTags, keys.Tags, keys.ClearTags}, {keys.Search, kb("R", "sync with LeetCode", "R"), kb("d", "rate for Review", "d"), kb("+", "save to a list", "+")}, common},
 		}
 	case tabNeet, tabBlind:
 		return helpKeys{
 			short: []key.Binding{keys.Move, kb("enter/→", "open", "enter"), kb("←", "patterns", "left"), keys.Filter, keys.Tags, keys.Tabs, keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "patterns", "left")}, {keys.Filter, filterTags, keys.Tags, keys.ClearTags}, {keys.Search, kb("pgup/pgdn", "page", "pgup"), kb("d", "rate for Review", "d")}, common},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter/→", "open", "enter"), kb("←/esc", "patterns", "left")}, {keys.Filter, filterTags, keys.Tags, keys.ClearTags}, {keys.Search, kb("pgup/pgdn", "page", "pgup"), kb("d", "rate for Review", "d"), kb("+", "save to a list", "+")}, common},
 		}
 	case tabCompanies:
 		return helpKeys{
 			short: []key.Binding{keys.Move, kb("enter", "open", "enter"), keys.Period, keys.Filter, keys.Tags, kb("esc", "back", "esc"), keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("esc", "companies", "esc")}, {keys.Period, keys.Filter, filterTags}, {keys.Tags, keys.ClearTags, keys.Search, kb("d", "rate for Review", "d")}, common},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("esc", "companies", "esc")}, {keys.Period, keys.Filter, filterTags}, {keys.Tags, keys.ClearTags, keys.Search, kb("d", "rate for Review", "d"), kb("+", "save to a list", "+")}, common},
 		}
 	default:
 		return helpKeys{
 			short: []key.Binding{keys.Move, kb("enter", "open", "enter"), keys.Filter, keys.Diff, keys.Status, keys.Tags, keys.Help},
-			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("pgup/pgdn", "page", "pgup")}, {keys.Filter, filterTags, keys.Search}, {keys.Diff, keys.Status, keys.Tags, keys.ClearTags, kb("d", "rate for Review", "d")}, common},
+			full:  [][]key.Binding{{keys.Up, keys.Down, kb("enter", "open", "enter"), kb("pgup/pgdn", "page", "pgup")}, {keys.Filter, filterTags, keys.Search}, {keys.Diff, keys.Status, keys.Tags, keys.ClearTags, kb("d", "rate for Review", "d"), kb("+", "save to a list", "+")}, common},
 		}
 	}
 }

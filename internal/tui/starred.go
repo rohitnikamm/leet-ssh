@@ -38,6 +38,17 @@ const starredEmpty = "Nothing here yet · + on any problem saves it here"
 
 func (m *Model) isStarred(slug string) bool { return len(m.stars.of[slug]) > 0 }
 
+// starredList is every starred problem as one list (Home's card); false
+// when none is.
+func (m *Model) starredList() (lists.List, bool) {
+	var slugs []string
+	for _, l := range m.stars.lists {
+		slugs = append(slugs, l.Slugs...)
+	}
+	l := lists.List{Key: "starred", Name: "Starred", Groups: []lists.Group{{Name: "Starred", Slugs: slugs}}}
+	return l, len(slugs) > 0
+}
+
 // starsOf is the names of the lists holding slug, in list order.
 func (m *Model) starsOf(slug string) []string { return m.stars.of[slug] }
 
@@ -125,6 +136,9 @@ func (s *starredView) resize(w, h int) {
 func (s *starredView) typing() bool { return s.c != nil && s.c.typing() }
 
 func (s *starredView) handleKey(msg tea.KeyMsg) tea.Cmd {
+	if msg.String() == "n" && !s.typing() {
+		return s.m.openSaver("")
+	}
 	if s.c == nil {
 		if k := msg.String(); k == "q" || k == "esc" {
 			s.m.tab = tabHome

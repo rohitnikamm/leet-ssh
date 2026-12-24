@@ -6,10 +6,10 @@
    ▏  Keys                                                                 ▕    
    ▏                                                                       ▕    
    ▏  e edit      l            lang          d rate for Review             ▕    
-   ▏  r run       o            link          A your attempts               ▕    
-   ▏  s submit    R            refresh       v visualize your code         ▕    
-   ▏  i input     ↑↓ pgup pgdn scroll        a ask the tutor               ▕    
-   ▏              ctrl+f       search all                                  ▕    
+   ▏  r run       o            link          + save to a list              ▕    
+   ▏  s submit    R            refresh       A your attempts               ▕    
+   ▏  i input     ↑↓ pgup pgdn scroll        v visualize your code         ▕    
+   ▏              ctrl+f       search all    a ask the tutor               ▕    
    ▏                                                                       ▕    
    ▏  H        hints         [ ] prev/next in the list    ,      settings  ▕    
    ▏  S        solutions     L   the list                 ?      help      ▕    
