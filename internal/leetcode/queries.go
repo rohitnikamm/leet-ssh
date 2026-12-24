@@ -488,11 +488,17 @@ func (d favoriteListData) problems() []Problem {
 // CompanyProblems fetches a company's list for a period (needs Premium;
 // without it LeetCode returns an empty list).
 func (c *Client) CompanyProblems(ctx context.Context, company, period string) ([]Problem, error) {
+	return c.favoriteProblems(ctx, company+"-"+period)
+}
+
+// favoriteProblems reads every page of a list LeetCode keeps by slug (a
+// company's, or one of the user's own).
+func (c *Client) favoriteProblems(ctx context.Context, slug string) ([]Problem, error) {
 	var all []Problem
 	for skip := 0; skip < 5000; skip += PageSize {
 		var d favoriteListData
 		err := c.GraphQL(ctx, favoriteListQuery, map[string]any{
-			"favoriteSlug": company + "-" + period, "filter": map[string]any{}, "skip": skip, "limit": PageSize,
+			"favoriteSlug": slug, "filter": map[string]any{}, "skip": skip, "limit": PageSize,
 		}, &d)
 		if err != nil {
 			return nil, err
