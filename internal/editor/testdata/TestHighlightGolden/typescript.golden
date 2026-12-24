@@ -1,0 +1,5 @@
+keyword(function) text( twoSum) punct(() text(nums: ) type(number) punct([],) text( target: ) type(number) punct()) op(:) text( ) type(number) punct([]) text( ) punct({)
+text(    ) keyword(const) text( seen ) op(=) text( ) keyword(new) text( Map) punct(<) text(number) punct(,) text( number) punct(>();)
+text(    ) keyword(return) text( ) punct([];)
+punct(})
+

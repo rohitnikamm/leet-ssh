@@ -1,0 +1,10 @@
+[0m  1 class Solution:                                         [0m
+[0m  2     def twoSum([0;3mself[0m, nums, target):                     [0m
+[0m  3         seen = {}  [0;3m# value -> index[0m                     [0m
+[0m  4         for i, n in enumerate(nums):                    [0m
+[0m  5             if target - n in seen:                      [0m
+[0m  6                 return [seen[target - n], [0;7mi[0m]            [0m
+[0m  7         return []                                       [0m
+[0m  8                                                         [0m
+[0m                                                            [0m
+[0m [0;1mctrl+s[0m save · [0;1mctrl+z[0m undo · [0;1mctrl+f[0m find       Ln 6, Col 43 [0m

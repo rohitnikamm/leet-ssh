@@ -1,7 +1,12 @@
-// Package editor runs a terminal program (vim) inside a rectangle of leet's
-// own screen: the program gets a pty of that size, a virtual terminal
-// (charm.land/cvt) keeps its screen, and leet draws that screen in the pane
-// and forwards keys to it.
+// Package editor is where the solution is edited inside leet's screen.
+//
+// Editor is leet's own editor: modeless, colour-coded with chroma in the
+// theme's colours, and drawn by leet itself.
+//
+// Pane runs a terminal program (vim, or any $EDITOR) inside a rectangle of
+// leet's screen instead: the program gets a pty of that size, a virtual
+// terminal (charm.land/cvt) keeps its screen, and leet draws that screen in
+// the pane and forwards keys to it.
 package editor
 
 import (

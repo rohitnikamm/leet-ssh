@@ -1,0 +1,16 @@
+keyword(import) text( java.util.*) punct(;)
+
+comment(/* Two pointers,)
+comment(   after sorting. */)
+keyword(class) text( ) type(Solution) text( ) punct({)
+text(    ) keyword(public) text( List) op(<) text(List) op(<) text(Integer) op(>>) text( ) func(threeSum) punct(() type(int) op([]) text( nums) punct()) text( ) punct({)
+text(        Arrays) punct(.) text(sort) punct(() text(nums) punct();)
+text(        String s ) op(=) text( ) string("a\"b") punct(;)
+text(        ) type(char) text( c ) op(=) text( ) string('x') punct(;)
+text(        ) keyword(for) text( ) punct(() type(int) text( i ) op(=) text( ) number(0) punct(;) text( i ) op(<) text( nums) punct(.) text(length) punct(;) text( i) op(++) punct()) text( ) punct({) text( ) comment(// each first)
+text(            ) keyword(if) text( ) punct(() text(i ) op(>) text( ) number(0) text( ) op(&&) text( nums) op([) text(i) op(]) text( ) op(==) text( nums) op([) text(i ) op(-) text( ) number(1) op(]) punct()) text( ) keyword(continue) punct(;)
+text(        ) punct(})
+text(        ) keyword(return) text( ) keyword(new) text( ArrayList) op(<>) punct(();)
+text(    ) punct(})
+punct(})
+

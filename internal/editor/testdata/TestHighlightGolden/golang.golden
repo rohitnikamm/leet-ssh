@@ -1,0 +1,19 @@
+keyword(package) text( main)
+
+keyword(import) text( ) string("sort")
+
+comment(// twoSum finds two numbers.)
+keyword(func) text( ) func(twoSum) punct(() text(nums ) punct([]) type(int) punct(,) text( target ) type(int) punct()) text( ) punct([]) type(int) text( ) punct({)
+text(	seen ) op(:=) text( ) keyword(map) punct([) type(int) punct(]) type(int) punct({})
+text(	q ) op(:=) text( ) string(`raw)
+string(string`)
+text(	) keyword(for) text( i) punct(,) text( n ) op(:=) text( ) keyword(range) text( nums ) punct({)
+text(		) keyword(if) text( j) punct(,) text( ok ) op(:=) text( seen) punct([) text(target) op(-) text(n) punct(];) text( ok ) punct({)
+text(			) keyword(return) text( ) punct([]) type(int) punct({) text(j) punct(,) text( i) punct(})
+text(		) punct(})
+text(		seen) punct([) text(n) punct(]) text( ) punct(=) text( i)
+text(	) punct(})
+text(	_ ) punct(=) text( sort) punct(.) text(Ints)
+text(	) keyword(return) text( ) const(nil)
+punct(})
+

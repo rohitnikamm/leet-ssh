@@ -1,0 +1,15 @@
+keyword(from) text( typing ) keyword(import) text( List)
+
+keyword(class) text( ) type(Solution) punct(:)
+text(    ) deco(@cache)
+text(    ) keyword(def) text( ) func(twoSum) punct(() self(self) punct(,) text( nums) punct(:) text( List) punct([) type(int) punct(],) text( target) punct(:) text( ) type(int) punct()) text( ) op(->) text( List) punct([) type(int) punct(]:)
+text(        ) string("""Return the indices of the two numbers.)
+
+string(        One pass with a dict.""")
+text(        seen ) op(=) text( ) punct({}) text(  ) comment(# value -> index)
+text(        ) keyword(for) text( i) punct(,) text( n ) keyword(in) text( ) type(enumerate) punct(() text(nums) punct():)
+text(            ) keyword(if) text( target ) op(-) text( n ) keyword(in) text( seen ) keyword(and) text( ) const(True) punct(:)
+text(                ) keyword(return) text( ) punct([) text(seen) punct([) text(target ) op(-) text( n) punct(],) text( i) punct(])
+text(            seen) punct([) text(n) punct(]) text( ) op(=) text( i)
+text(        ) keyword(return) text( ) punct([]) text( ) keyword(if) text( ) const(None) text( ) keyword(else) text( ) punct([) op(-) number(1) punct(,) text( ) number(0x1F) punct(,) text( ) number(3.5) punct(])
+

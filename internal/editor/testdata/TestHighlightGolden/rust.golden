@@ -1,0 +1,7 @@
+keyword(impl) text( Solution ) punct({)
+text(    ) keyword(pub) text( ) keyword(fn) text( ) func(two_sum) punct(() text(nums: ) type(Vec) op(<) type(i32) op(>) punct(,) text( target: ) type(i32) punct()) text( -> ) type(Vec) op(<) type(i32) op(>) text( ) punct({)
+text(        ) keyword(let) text( s: ) keyword(&) type('static) text( ) type(str) text( ) op(=) text( ) string("x") punct(;)
+text(        ) func(vec!) punct([])
+text(    ) punct(})
+punct(})
+

@@ -1,0 +1,8 @@
+keyword(class) text( ) type(Solution) text( ) punct({)
+text(    ) keyword(fun) text( ) func(twoSum) punct(() text(nums) punct(:) text( IntArray) punct(,) text( target) punct(:) text( Int) punct():) text( IntArray ) punct({)
+text(        ) keyword(val) text( s ) punct(=) text( ) string("""multi)
+string(        line""")
+text(        ) keyword(return) text( intArrayOf) punct(())
+text(    ) punct(})
+punct(})
+

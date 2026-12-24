@@ -1,0 +1,17 @@
+preproc(#include) text( ) preproc(<vector>)
+keyword(using) text( ) keyword(namespace) text( std) punct(;)
+
+keyword(class) text( ) type(Solution) text( ) punct({)
+keyword(public) op(:)
+text(    ) comment(/* sliding)
+comment(       window */)
+text(    ) type(int) text( ) func(maxArea) punct(() text(vector) op(<) type(int) op(>&) text( height) punct()) text( ) punct({)
+text(        ) type(int) text( l ) op(=) text( ) number(0) punct(,) text( r ) op(=) text( height) punct(.) text(size) punct(()) text( ) op(-) text( ) number(1) punct(,) text( best ) op(=) text( ) number(0) punct(;)
+text(        ) keyword(while) text( ) punct(() text(l ) op(<) text( r) punct()) text( ) punct({)
+text(            best ) op(=) text( max) punct(() text(best) punct(,) text( min) punct(() text(height) punct([) text(l) punct(],) text( height) punct([) text(r) punct(])) text( ) op(*) text( ) punct(() text(r ) op(-) text( l) punct());)
+text(            ) keyword(if) text( ) punct(() text(height) punct([) text(l) punct(]) text( ) op(<) text( height) punct([) text(r) punct(])) text( l) op(++) punct(;) text( ) keyword(else) text( r) op(--) punct(;)
+text(        ) punct(})
+text(        ) keyword(return) text( best) punct(;) text( ) comment(// done)
+text(    ) punct(})
+punct(};)
+
