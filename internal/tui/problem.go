@@ -701,7 +701,9 @@ func (p *problemView) view() string {
 	}
 	switch p.modal {
 	case modalVerdict:
-		return p.overlay(body, p.verdict.view())
+		card := p.verdict.view()
+		p.modalHits = onCard(p.verdict.hits, card, p.w, p.h)
+		return p.overlay(body, card)
 	case modalLang:
 		head := st.Section.Render("Language") + "\n" + st.Muted.Render("enter pick · / search · esc close") + "\n\n"
 		card := st.Card.Padding(1, 2).Render(head + p.langs.View())
@@ -716,7 +718,9 @@ func (p *problemView) view() string {
 	case modalImages:
 		return p.overlay(body, p.imagesCard())
 	case modalAttempts:
-		return p.overlay(body, p.attempt.view(p))
+		card := p.attempt.view(p)
+		p.modalHits = onCard(p.attempt.hits, card, p.w, p.h)
+		return p.overlay(body, card)
 	case modalInput:
 		return p.overlay(body, p.inputCard())
 	}

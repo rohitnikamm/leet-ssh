@@ -20,6 +20,7 @@ type attemptsView struct {
 	list   []app.Attempt
 	cursor int
 	scroll int
+	hits   hits // the attempts, the code's wheel and the keys, as last drawn
 }
 
 type freshMsg struct {
@@ -127,11 +128,34 @@ func (a *attemptsView) view(p *problemView) string {
 	} else {
 		code = []string{st.Bad.Render("Could not read " + m.o.Backend.DisplayPath(a.list[a.cursor].Path))}
 	}
+	// The regions, in the card's lines (inside its border and padding,
+	// added below): each attempt picks it, the wheel scrolls the code or
+	// moves through the attempts.
+	var hs hits
+	pick := func(i int) func() tea.Cmd {
+		return func() tea.Cmd { a.cursor, a.scroll = i, 0; return nil }
+	}
+	step := func(dir int) tea.Cmd {
+		a.cursor, a.scroll = max(0, min(a.cursor+dir, len(a.list)-1)), 0
+		return nil
+	}
+	scroll := func(dir int) tea.Cmd { a.scroll = max(a.scroll+3*dir, 0); return nil }
+	top := len(lines)
 	if stacked {
+		for i := range left {
+			hs.click(0, top+i, inner, 1, pick(i))
+		}
+		hs.wheel(0, top, inner, len(left), step)
+		hs.wheel(0, top+len(left)+1, inner, len(code), scroll)
 		lines = append(lines, left...)
 		lines = append(lines, "")
 		lines = append(lines, code...)
 	} else {
+		for i := range left {
+			hs.click(0, top+i, listW, 1, pick(i))
+		}
+		hs.wheel(0, top, listW, len(left), step)
+		hs.wheel(listW+2, top, codeW, len(code), scroll)
 		for len(left) < len(code) {
 			left = append(left, "")
 		}
@@ -145,13 +169,26 @@ func (a *attemptsView) view(p *problemView) string {
 			lines = append(lines, ansi.Truncate(l, listW, "…")+pad+"  "+c)
 		}
 	}
-	hint := st.Key.Render("↑↓") + st.KeyDesc.Render(" attempt") + st.Faint.Render(" · ") +
-		st.Key.Render("space") + st.KeyDesc.Render(" scroll") + st.Faint.Render(" · ") +
-		st.Key.Render("enter") + st.KeyDesc.Render(" show path") + st.Faint.Render(" · ") +
-		st.Key.Render("esc") + st.KeyDesc.Render(" close")
+	send := func(k tea.KeyMsg) tea.Cmd {
+		if p.attempt != a || p.modal != modalAttempts {
+			return nil
+		}
+		cmd, _ := p.handleKey(k)
+		return cmd
+	}
+	hint, keys := hintLine(st, []hintKey{
+		{key: "↑↓", desc: "attempt"},
+		{key: "space", desc: "scroll", press: "J"},
+		{key: "enter", desc: "show path", press: "enter"},
+		{key: "esc", desc: "close", press: "esc"},
+	}, inner, send)
 	if len(lines) > ch-3 {
 		lines = lines[:max(ch-3, 1)]
 	}
-	lines = append(lines, "", ansi.Truncate(hint, inner, "…"))
+	// Inside the border and padding (0, 2); what was cut off takes none.
+	a.hits = nil
+	a.hits.place(hs, 3, 1, rect{3, 1, 3 + inner, 1 + len(lines)})
+	a.hits = append(a.hits, keys.moved(3, 1+len(lines)+1)...)
+	lines = append(lines, "", hint)
 	return st.Card.BorderForeground(st.T.Accent).Padding(0, 2).Width(cw - 2).Render(strings.Join(lines, "\n"))
 }

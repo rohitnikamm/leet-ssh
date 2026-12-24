@@ -474,6 +474,21 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 		cards = append(cards, card{l.Name, scaled(m.countsList(l), f)})
 	}
 	join := func(parts ...string) string { return lipgloss.JoinHorizontal(lipgloss.Top, parts...) }
+	// row joins the cards side by side, each opening its tab.
+	row := func(cs ...string) string {
+		x := 0
+		var parts []string
+		for i, c := range cs {
+			if i > 0 {
+				parts = append(parts, "  ")
+				x += 2
+			}
+			h.noteCard(m, i, x, 0, lipgloss.Width(c), lipgloss.Height(c))
+			x += lipgloss.Width(c)
+			parts = append(parts, c)
+		}
+		return join(parts...)
+	}
 
 	for _, sz := range []struct{ w, gw, gh int }{{54, 22, 11}, {46, 18, 9}} {
 		ch := sz.gh + 2
@@ -484,32 +499,42 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 			w := min((inner-4)/3, sz.w+12)
 			var parts []string
 			for i, c := range cards {
-				if i > 0 {
-					parts = append(parts, "  ")
-				}
 				parts = append(parts, m.gaugeCard(i, c.title, c.cs, w, sz.gw, sz.gh))
 			}
-			return join(parts...)
+			return row(parts...)
 		}
 		if rw := inner - sz.w - 2; rw >= 40 {
 			rw = min(rw, 2*sz.w)
 			top := ch / 2
-			right := splitCard(st, cards[1].title, cards[1].cs, rw, top) + "\n" + splitCard(st, cards[2].title, cards[2].cs, rw, ch-top)
-			return join(m.gaugeCard(0, cards[0].title, cards[0].cs, sz.w, sz.gw, sz.gh), "  ", right)
+			c1, c2 := splitCard(st, cards[1].title, cards[1].cs, rw, top), splitCard(st, cards[2].title, cards[2].cs, rw, ch-top)
+			g := m.gaugeCard(0, cards[0].title, cards[0].cs, sz.w, sz.gw, sz.gh)
+			gw := lipgloss.Width(g)
+			h.noteCard(m, 0, 0, 0, gw, lipgloss.Height(g))
+			h.noteCard(m, 1, gw+2, 0, lipgloss.Width(c1), lipgloss.Height(c1))
+			h.noteCard(m, 2, gw+2, lipgloss.Height(c1), lipgloss.Width(c2), lipgloss.Height(c2))
+			return join(g, "  ", c1+"\n"+c2)
 		}
 	}
 	// Split bars only.
 	if inner >= 3*30+4 && rows >= 6 {
 		w := (inner - 4) / 3
-		return join(splitCard(st, cards[0].title, cards[0].cs, w, 6), "  ",
-			splitCard(st, cards[1].title, cards[1].cs, w, 6), "  ",
+		return row(splitCard(st, cards[0].title, cards[0].cs, w, 6),
+			splitCard(st, cards[1].title, cards[1].cs, w, 6),
 			splitCard(st, cards[2].title, cards[2].cs, inner-4-2*w, 6))
 	}
 	// Lists: a name and count, then its split bar under it (or beside
-	// it when the card is one line per list).
-	listsCard := func(w, hgt int) string {
+	// it when the card is one line per list). Drawn at (x, y), each
+	// list's lines open its tab.
+	listsCard := func(x, y, w, hgt int) string {
 		var lines []string
-		for _, c := range cards[1:] {
+		for i, c := range cards[1:] {
+			per := 1
+			if hgt-2 >= 2*len(cards[1:]) {
+				per = 2
+			}
+			if 1+len(lines)+per <= hgt-1 {
+				h.noteCard(m, i+1, x, y+1+len(lines), w, per)
+			}
 			solved, total := sums(c.cs)
 			cnt := st.Bold.Render(fmt.Sprint(solved)) + st.Muted.Render(fmt.Sprintf(" / %d", total))
 			name := st.Text.Render(ansi.Truncate(c.title, w-4-lipgloss.Width(cnt)-1, "…"))
@@ -522,12 +547,18 @@ func (h *homeView) dials(m *Model, inner, rows int) string {
 	}
 	if inner >= 76 && rows >= 6 {
 		w := (inner - 2) / 2
-		return join(splitCard(st, cards[0].title, cards[0].cs, w, 6), "  ", listsCard(inner-2-w, 6))
+		c0 := splitCard(st, cards[0].title, cards[0].cs, w, 6)
+		h.noteCard(m, 0, 0, 0, lipgloss.Width(c0), lipgloss.Height(c0))
+		return join(c0, "  ", listsCard(lipgloss.Width(c0)+2, 0, inner-2-w, 6))
 	}
 	if rows >= 6+4 {
-		return splitCard(st, cards[0].title, cards[0].cs, inner, 6) + "\n" + listsCard(inner, 4)
+		c0 := splitCard(st, cards[0].title, cards[0].cs, inner, 6)
+		h.noteCard(m, 0, 0, 0, lipgloss.Width(c0), lipgloss.Height(c0))
+		return c0 + "\n" + listsCard(0, lipgloss.Height(c0), inner, 4)
 	}
-	return splitCard(st, cards[0].title, cards[0].cs, inner, min(max(rows, 5), 6))
+	c0 := splitCard(st, cards[0].title, cards[0].cs, inner, min(max(rows, 5), 6))
+	h.noteCard(m, 0, 0, 0, lipgloss.Width(c0), lipgloss.Height(c0))
+	return c0
 }
 
 // splitHeader is a list's split bar with its counts after it, one line.

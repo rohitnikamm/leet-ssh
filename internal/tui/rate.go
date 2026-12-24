@@ -51,6 +51,29 @@ type ratingBox struct {
 	done   bool
 	rated  review.Rating // 0 when skipped
 	result string        // the line after rating
+
+	spots []ratingSpot // where the last view drew each rating, in its lines
+}
+
+// ratingSpot is one rating's box (or row, or chip) as drawn: a click on
+// it rates.
+type ratingSpot struct {
+	r          review.Rating
+	x, y, w, h int
+}
+
+// clicks are the ratings' regions from the last view, in its lines, each
+// pressing its number through send.
+func (b *ratingBox) clicks(send func(tea.KeyMsg) tea.Cmd) hits {
+	var hs hits
+	if b.done || send == nil {
+		return nil
+	}
+	for _, s := range b.spots {
+		k := fmt.Sprint(int(s.r))
+		hs.click(s.x, s.y, s.w, s.h, func() tea.Cmd { return send(keyOf(k)) })
+	}
+	return hs
 }
 
 // newRatingBox prepares a rating for slug. After an Accepted, seconds and
@@ -127,9 +150,10 @@ func (b *ratingBox) key(m *Model, msg tea.KeyMsg) (cmd tea.Cmd, handled bool) {
 	return nil, false
 }
 
-// view draws the box w columns wide.
+// view draws the box w columns wide, noting where each rating is.
 func (b *ratingBox) view(m *Model, w int) []string {
 	st := m.st
+	b.spots = nil
 	if b.done {
 		if b.rated == 0 {
 			return []string{st.Muted.Render(b.result)}
@@ -138,11 +162,9 @@ func (b *ratingBox) view(m *Model, w int) []string {
 		return []string{c.Render("✓ "+b.rated.String()) + st.Muted.Render("  "+ansi.Wordwrap(b.result, w-len(b.rated.String())-4, " "))}
 	}
 	sc := st.r.NewStyle().Foreground(st.ratingColor(b.suggest)).Bold(true)
-	out := []string{
-		st.Title.Render("How hard was it for you?"),
-		ansi.Wordwrap(st.Muted.Render(b.why+" — that usually means ")+sc.Render(b.suggest.String())+st.Muted.Render("."), w, " "),
-		"",
-	}
+	out := []string{st.Title.Render("How hard was it for you?")}
+	out = append(out, strings.Split(ansi.Wordwrap(st.Muted.Render(b.why+" — that usually means ")+sc.Render(b.suggest.String())+st.Muted.Render("."), w, " "), "\n")...)
+	out = append(out, "")
 	now := m.o.Now()
 	box := func(r review.Rating, bw int) []string {
 		col := st.ratingColor(r)
@@ -165,40 +187,64 @@ func (b *ratingBox) view(m *Model, w int) []string {
 		}
 		return strings.Split(bs.Render(head+"\n"+desc+"\n\n"+whenS), "\n")
 	}
+	// row puts rs's boxes side by side under out, noting each.
 	const gap = 2
+	row := func(bw int, rs ...review.Rating) {
+		var line []string
+		for i, r := range rs {
+			bx := box(r, bw)
+			b.spots = append(b.spots, ratingSpot{r: r, x: i * (bw + gap), y: len(out), w: bw, h: len(bx)})
+			if i == 0 {
+				line = bx
+			} else {
+				line = besideLines(line, bx, gap)
+			}
+		}
+		out = append(out, line...)
+	}
 	switch bw := (w - 3*gap) / 4; {
 	case bw >= 18:
-		row := box(review.Again, bw)
-		for _, r := range review.Ratings[1:] {
-			row = besideLines(row, box(r, bw), gap)
-		}
-		out = append(out, row...)
+		row(bw, review.Ratings...)
 	case (w-gap)/2 >= 18:
 		bw := (w - gap) / 2
-		out = append(out, besideLines(box(review.Again, bw), box(review.Hard, bw), gap)...)
-		out = append(out, besideLines(box(review.Good, bw), box(review.Easy, bw), gap)...)
+		row(bw, review.Again, review.Hard)
+		row(bw, review.Good, review.Easy)
 	default: // a list
-		for _, r := range review.Ratings {
-			mark := "  "
-			if r == b.cursor {
-				mark = st.Accent.Render("▸ ")
-			}
-			c := st.r.NewStyle().Foreground(st.ratingColor(r)).Bold(true)
-			out = append(out, mark+c.Render(fmt.Sprintf("%d %-5s", r, r))+st.Muted.Render(" "+review.Until(b.preview[r], now)))
-		}
+		out = append(out, b.listLines(m, w, len(out))...)
 	}
 	return out
 }
 
-// hint is the box's keys, for the card's last line.
-func (b *ratingBox) hint(st Styles) string {
-	if b.done {
-		return ""
+// listLines are the ratings a line each, the first on line y of the box.
+func (b *ratingBox) listLines(m *Model, w, y int) []string {
+	st := m.st
+	now := m.o.Now()
+	var out []string
+	for _, r := range review.Ratings {
+		mark := "  "
+		if r == b.cursor {
+			mark = st.Accent.Render("▸ ")
+		}
+		c := st.r.NewStyle().Foreground(st.ratingColor(r)).Bold(true)
+		l := mark + c.Render(fmt.Sprintf("%d %-5s", r, r)) + st.Muted.Render(" "+review.Until(b.preview[r], now))
+		b.spots = append(b.spots, ratingSpot{r: r, x: 0, y: y + len(out), w: max(w, lipgloss.Width(l)), h: 1})
+		out = append(out, l)
 	}
-	return st.Key.Render("1-4") + st.KeyDesc.Render(" rate") + st.Faint.Render(" · ") +
-		st.Key.Render("enter") + st.KeyDesc.Render(" "+b.cursor.String()) + st.Faint.Render(" · ") +
-		st.Key.Render("s") + st.KeyDesc.Render(" skip") + st.Faint.Render(" · ") +
-		st.Key.Render("esc") + st.KeyDesc.Render(" close")
+	return out
+}
+
+// hint is the box's keys, for the card's last line, w wide; its hits (on
+// line 0) press them through send.
+func (b *ratingBox) hint(st Styles, w int, send func(tea.KeyMsg) tea.Cmd) (string, hits) {
+	if b.done {
+		return "", nil
+	}
+	return hintLine(st, []hintKey{
+		{key: "1-4", desc: "rate"},
+		{key: "enter", desc: b.cursor.String(), press: "enter"},
+		{key: "s", desc: "skip", press: "s"},
+		{key: "esc", desc: "close", press: "esc"},
+	}, w, send)
 }
 
 // ---- the d card ------------------------------------------------------------------
@@ -209,6 +255,7 @@ type rater struct {
 	box   *ratingBox
 	queue []string // the slugs after this one (Home's d)
 	total int
+	hits  hits // the ratings and keys, as last drawn
 }
 
 func (m *Model) openRater(slug, lang string) {
@@ -288,10 +335,30 @@ func (r *rater) view(m *Model) string {
 	if r.total > 1 {
 		title += st.Muted.Render(fmt.Sprintf("   %d of %d not in Review yet", r.total-len(r.queue), r.total))
 	}
-	lines := []string{title, st.Muted.Render(m.patternLabel(r.box.slug)), ""}
-	lines = append(lines, r.box.view(m, inner)...)
-	lines = append(lines, "", r.box.hint(st))
-	return st.Card.BorderForeground(st.T.Accent).Width(cw - 2).Render(strings.Join(lines, "\n"))
+	lines := []string{ansi.Truncate(title, inner, "…"), st.Muted.Render(ansi.Truncate(m.patternLabel(r.box.slug), inner, "…")), ""}
+	top := len(lines)
+	box := r.box.view(m, inner)
+	// The border, padding, these lines and the keys: a short window gets
+	// the ratings in a row, as the Accepted card does.
+	if !r.box.done && 4+top+len(box)+2 > m.bodyHeight() {
+		box = r.box.compactView(m, inner)
+	}
+	lines = append(lines, box...)
+	send := func(k tea.KeyMsg) tea.Cmd {
+		if m.rater != r {
+			return nil
+		}
+		return r.key(m, k)
+	}
+	// Inside the card's border and padding.
+	rs := r.box.clicks(send).moved(3, 2+top)
+	hint, hs := r.box.hint(st, inner, send)
+	lines = append(lines, "")
+	rs = append(rs, hs.moved(3, 2+strings.Count(strings.Join(lines, "\n"), "\n")+1)...)
+	lines = append(lines, hint)
+	card := st.Card.BorderForeground(st.T.Accent).Width(cw - 2).Render(strings.Join(lines, "\n"))
+	r.hits = onCard(rs, card, m.w, m.bodyHeight())
+	return card
 }
 
 // afterRating moves a review session on once its problem is rated.
@@ -325,8 +392,15 @@ func (b *ratingBox) compactView(m *Model, w int) []string {
 		chips = append(chips, chip)
 	}
 	row := strings.Join(chips, "   ")
+	b.spots = nil
 	if lipgloss.Width(row) > w {
-		return append([]string{ansi.Truncate(head, w, "…")}, b.view(m, 0)[3:]...)
+		return append([]string{ansi.Truncate(head, w, "…")}, b.listLines(m, w, 1)...)
+	}
+	x := 0
+	for i, c := range chips {
+		cw := lipgloss.Width(c)
+		b.spots = append(b.spots, ratingSpot{r: review.Ratings[i], x: x, y: 1, w: cw, h: 1})
+		x += cw + 3
 	}
 	return []string{ansi.Truncate(head, w, "…"), row}
 }

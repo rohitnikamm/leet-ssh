@@ -20,9 +20,10 @@ func (m *Model) covered() bool {
 }
 
 // cardHits are the regions of what is drawn on top of the body, relative
-// to it, when that is a list: the themes, the queue, the list panel, the
-// tag picker, the language picker. Its rows click; nothing under it does.
-// Help, the rating and confirm cards and the tree take no clicks.
+// to it: the themes, the queue, the list panel, the tag picker, the
+// rating card, and the problem's cards (the language picker, the result
+// with its rating, the attempts). Nothing under it clicks. Help, the
+// confirm card and the tree take no clicks.
 func (m *Model) cardHits() hits {
 	switch {
 	case m.showHelp:
@@ -31,8 +32,10 @@ func (m *Model) cardHits() hits {
 		return m.themes.hits
 	case m.queue != nil:
 		return m.queue.hits
-	case m.confirm != nil || m.rater != nil:
+	case m.confirm != nil:
 		return nil
+	case m.rater != nil:
+		return m.rater.hits
 	case m.panel != nil:
 		if m.prob != nil && m.playlist != nil && !m.settingsShown() {
 			return m.panel.hits
@@ -42,7 +45,7 @@ func (m *Model) cardHits() hits {
 		return nil
 	case m.picker != nil:
 		return m.picker.hits
-	case m.prob != nil && m.prob.modal == modalLang && !m.settingsShown():
+	case m.prob != nil && m.prob.modal != modalNone && !m.settingsShown():
 		return m.prob.modalHits
 	}
 	return nil

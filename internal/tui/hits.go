@@ -1,6 +1,12 @@
 package tui
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
+)
 
 // Mouse clicks. Each view notes where its clickable things are as it draws
 // them, in its own lines and columns; the frame then places those regions
@@ -142,4 +148,60 @@ func onCard(rs hits, card string, w, h int) hits {
 	var out hits
 	out.place(rs, x, y, rect{0, 0, w, h})
 	return out
+}
+
+// moved is hs shifted by (dx, dy).
+func (h hits) moved(dx, dy int) hits {
+	out := make(hits, 0, len(h))
+	for _, r := range h {
+		r.x0, r.x1, r.y0, r.y1 = r.x0+dx, r.x1+dx, r.y0+dy, r.y1+dy
+		r.ox, r.oy = r.ox+dx, r.oy+dy
+		out = append(out, r)
+	}
+	return out
+}
+
+// keyOf is the key message a click stands in for: "enter", "esc", "up",
+// "down", or a single key like "s".
+func keyOf(k string) tea.KeyMsg {
+	switch k {
+	case "enter":
+		return tea.KeyMsg{Type: tea.KeyEnter}
+	case "esc":
+		return tea.KeyMsg{Type: tea.KeyEsc}
+	case "up":
+		return tea.KeyMsg{Type: tea.KeyUp}
+	case "down":
+		return tea.KeyMsg{Type: tea.KeyDown}
+	}
+	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(k)}
+}
+
+// hintKey is one "key what it does" pair of a card's last line. Clicking
+// it presses press (none: it only tells).
+type hintKey struct {
+	key, desc, press string
+}
+
+// hintLine joins ks with " · ", cut to w columns. Its hits, on line 0
+// from column 0, send the pressed keys to send.
+func hintLine(st Styles, ks []hintKey, w int, send func(tea.KeyMsg) tea.Cmd) (string, hits) {
+	var b strings.Builder
+	var hs hits
+	col := 0
+	for i, k := range ks {
+		if i > 0 {
+			b.WriteString(st.Faint.Render(" · "))
+			col += 3
+		}
+		s := st.Key.Render(k.key) + st.KeyDesc.Render(" "+k.desc)
+		kw := lipgloss.Width(s)
+		if k.press != "" && send != nil && col+kw <= w {
+			press := k.press
+			hs.click(col, 0, kw, 1, func() tea.Cmd { return send(keyOf(press)) })
+		}
+		b.WriteString(s)
+		col += kw
+	}
+	return ansi.Truncate(b.String(), w, "…"), hs
 }

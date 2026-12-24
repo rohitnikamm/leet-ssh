@@ -69,7 +69,11 @@ type verdictView struct {
 	attempt  int // retries so far (backoff)
 
 	rate *ratingBox // "How hard was it for you?" after an Accepted submit
-	dist *distState // the runtime and memory charts after an Accepted submit
+	// where card put the rating box, in its lines (y -1: not drawn), and
+	// where body put it in its own
+	rateX, rateY, rateLine int
+	hits                   hits       // the ratings and keys, as last drawn
+	dist                   *distState // the runtime and memory charts after an Accepted submit
 }
 
 type verdictMsg struct {
@@ -652,6 +656,7 @@ func (v *verdictView) body(w int) []string {
 			}
 			if v.rate != nil {
 				add("", st.Faint.Render(strings.Repeat("┄", max(w, 4))), "")
+				v.rateLine = lineCount(out)
 				add(v.rate.view(v.m, w)...)
 			}
 		} else {
@@ -807,27 +812,48 @@ func (v *verdictView) card(inner int) []string {
 		return v.judgingView()
 	}
 	st := v.m.st
+	v.rateX, v.rateY, v.rateLine = 0, -1, -1
 	title := st.r.NewStyle().Foreground(v.stateColor()).Bold(true).Render(v.title())
 	// The badge needs colour, and the split's strip is too short for it.
 	big := inner >= 56 && !v.split && v.m.o.Renderer.ColorProfile() != termenv.Ascii
 	if !big {
 		mark := st.r.NewStyle().Foreground(v.stateColor()).Render(stateMark[v.state] + " ")
 		top := append([]string{mark + title, ""}, v.body(inner-2)...)
-		return append(top, v.lower(inner, len(top))...)
+		if v.rateLine >= 0 {
+			v.rateY = 2 + v.rateLine
+		}
+		return append(top, v.lower(inner, len(top), lineCount(top))...)
 	}
 	right := append([]string{title, ""}, v.body(inner-21)...)
 	var rows []string
 	for _, l := range right {
 		rows = append(rows, strings.Split(l, "\n")...)
 	}
-	top := besideLines(v.badge(), rows, 3)
-	return append(top, v.lower(inner, len(top))...)
+	badge := v.badge()
+	if v.rateLine >= 0 {
+		v.rateY = 2 + v.rateLine
+		for _, l := range badge {
+			v.rateX = max(v.rateX, lipgloss.Width(l))
+		}
+		v.rateX += 3
+	}
+	top := besideLines(badge, rows, 3)
+	return append(top, v.lower(inner, len(top), lineCount(top))...)
+}
+
+// lineCount is how many lines ls make joined: some hold several.
+func lineCount(ls []string) int {
+	n := 0
+	for _, l := range ls {
+		n += strings.Count(l, "\n") + 1
+	}
+	return n
 }
 
 // lower is what goes under the badge after an Accepted submit: the
 // runtime and memory charts and the rating box, sized to the room left
-// in the card (above, top lines are used).
-func (v *verdictView) lower(inner, top int) []string {
+// in the card (above, top lines are used; they make topLines lines).
+func (v *verdictView) lower(inner, top, topLines int) []string {
 	if v.dist == nil || v.state != rsAccepted {
 		return nil
 	}
@@ -842,6 +868,9 @@ func (v *verdictView) lower(inner, top int) []string {
 		rate = append([]string{"", st.Faint.Render(strings.Repeat("┄", max(inner, 4))), ""}, rate...)
 	}
 	out := append([]string{""}, v.charts(inner, room-len(rate))...)
+	if v.rate != nil {
+		v.rateX, v.rateY = 0, topLines+lineCount(out)+3
+	}
 	return append(out, rate...)
 }
 
@@ -854,31 +883,60 @@ func (v *verdictView) view() string {
 	inner := cw - 6
 	lines := v.card(inner)
 	body := strings.Join(lines, "\n")
+	// Clicks press the card's keys, while it is the problem's card.
+	send := func(k tea.KeyMsg) tea.Cmd {
+		p := v.m.prob
+		if p == nil || p.verdict != v || p.modal != modalVerdict {
+			return nil
+		}
+		cmd, _ := p.handleKey(k)
+		return cmd
+	}
 	hint := st.Muted.Render("enter close")
+	var hintHits hits
 	switch {
 	case v.split:
 		hint = st.Key.Render(leaderKey) + st.KeyDesc.Render(" then ") + st.Key.Render("r") + st.KeyDesc.Render(" run · ") +
 			st.Key.Render("s") + st.KeyDesc.Render(" submit · ") + st.Key.Render("x") + st.KeyDesc.Render(" close")
 	case v.judging:
 	case v.state == rsOffline:
-		hint = st.Key.Render("enter") + st.KeyDesc.Render(" close") + st.Faint.Render(" · ") +
-			st.Key.Render("e") + st.KeyDesc.Render(" edit")
+		hint, hintHits = hintLine(st, []hintKey{{"enter", "close", "enter"}, {"e", "edit", "e"}}, inner, send)
 	case v.rate != nil && !v.rate.done:
-		hint = v.rate.hint(st)
+		hint, hintHits = v.rate.hint(st, inner, send)
 	default:
-		hint = st.Key.Render("enter") + st.KeyDesc.Render(" close") + st.Faint.Render(" · ") +
-			st.Key.Render("e") + st.KeyDesc.Render(" edit") + st.Faint.Render(" · ") +
-			st.Key.Render("r") + st.KeyDesc.Render(" run") + st.Faint.Render(" · ") +
-			st.Key.Render("s") + st.KeyDesc.Render(" submit")
+		hint, hintHits = hintLine(st, []hintKey{{"enter", "close", "enter"}, {"e", "edit", "e"}, {"r", "run", "r"}, {"s", "submit", "s"}}, inner, send)
 	}
 	maxBody := v.maxBody()
-	if n := strings.Count(body, "\n") + 1; n > maxBody {
+	n := strings.Count(body, "\n") + 1
+	shown, from := n, 0
+	if n > maxBody {
 		v.vp.Width, v.vp.Height = inner, maxBody
 		v.vp.SetContent(body)
 		body = v.vp.View()
+		shown, from = maxBody, v.vp.YOffset
 		hint += st.Faint.Render(" · ") + st.Muted.Render(fmt.Sprintf("↑↓ scroll %3.0f%%", v.vp.ScrollPercent()*100))
 	}
 	hint = ansi.Truncate(hint, inner, "…")
+	// The regions, inside the border and padding: the ratings where the
+	// body shows them, the keys on the last line, the wheel over the body.
+	v.hits = nil
+	if !v.split && !v.judging {
+		clip := rect{3, 2, 3 + inner, 2 + shown}
+		if v.rate != nil && v.rateY >= 0 {
+			v.hits.place(v.rate.clicks(send), 3+v.rateX, 2+v.rateY-from, clip)
+		}
+		v.hits = append(v.hits, hintHits.moved(3, 2+shown+1)...)
+		if n > maxBody {
+			v.hits.wheel(3, 2, inner, shown, func(dir int) tea.Cmd {
+				if dir < 0 {
+					v.vp.LineUp(3)
+				} else {
+					v.vp.LineDown(3)
+				}
+				return nil
+			})
+		}
+	}
 	border := st.T.Accent
 	if !v.judging {
 		border = dimmed(st.T, v.stateColor(), 0.55)
@@ -887,6 +945,7 @@ func (v *verdictView) view() string {
 	// Error cards give one small shake as they land.
 	if !v.judging && v.state != rsAccepted && v.frame < 4 {
 		if off := []int{4, 0, 2, 0}[v.frame]; off > 0 {
+			v.hits = v.hits.moved(off, 0)
 			ls := strings.Split(card, "\n")
 			for i := range ls {
 				ls[i] = strings.Repeat(" ", off) + ls[i]

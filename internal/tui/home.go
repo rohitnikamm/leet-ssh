@@ -20,7 +20,21 @@ type homeView struct {
 	dialFrame   int  // its frame (dialFrames: done)
 
 	shown []int // the recent problems recentView drew, a line each under its heading
-	hits  hits  // their rows, as last drawn
+	hits  hits  // their rows and the boxes', as last drawn
+
+	boxHits hits // the boxes (the dials, the lists), in their own lines
+}
+
+// cardTab is the tab each of Home's cards opens: All problems, then the
+// lists in lists.All's order, which is the curated tabs' order.
+var cardTab = []tabID{tabAll, tabNeet, tabBlind}
+
+// noteCard makes a w×ht area of the boxes open card i's tab.
+func (h *homeView) noteCard(m *Model, i, x, y, w, ht int) {
+	if i < len(cardTab) {
+		t := cardTab[i]
+		h.boxHits.click(x, y, w, ht, func() tea.Cmd { return m.switchTab(t) })
+	}
 }
 
 func (h *homeView) recent(m *Model) []leetcode.RecentAC {
@@ -110,7 +124,7 @@ func (h *homeView) view(m *Model) string {
 	st := m.st
 	w, bh := m.w, m.bodyHeight()
 	inner := w - 4 // left/right margin of 2
-	h.hits, h.shown = nil, nil
+	h.hits, h.shown, h.boxHits = nil, nil, nil
 
 	// Greeting line.
 	name := ""
@@ -177,6 +191,7 @@ func (h *homeView) view(m *Model) string {
 		lower = lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.NewStyle().Width(leftW).Render(lower), "  ", tree)
 	}
 	out := "\n" + top + "\n\n" + boxes + "\n"
+	h.hits = append(h.hits, h.boxHits.moved(2, 3)...) // the margin; under the greeting
 	if lower != "" {
 		out += "\n" + lower
 		// The recent rows: under the boxes and the activity, then the
@@ -209,15 +224,22 @@ func (h *homeView) boxes(m *Model, inner int) string {
 	solved := h.solvedBox(m, colW)
 	listsBox := h.listsBox(m, colW)
 	var boxes string
+	lx, ly := 0, 0
 	if twoCol {
 		hgt := max(lipgloss.Height(solved), lipgloss.Height(listsBox))
 		solved = st.Pane.Width(colW - 2).Height(hgt).Render(solved)
 		listsBox = st.Pane.Width(colW - 2).Height(hgt).Render(listsBox)
 		boxes = lipgloss.JoinHorizontal(lipgloss.Top, solved, "  ", listsBox)
+		lx = lipgloss.Width(solved) + 2
 	} else {
 		solved = st.Pane.Width(colW - 2).Render(solved)
 		listsBox = st.Pane.Width(colW - 2).Render(listsBox)
 		boxes = solved + "\n" + listsBox
+		ly = lipgloss.Height(solved)
+	}
+	// Each list's row, under the border and the heading.
+	for i := range lists.All() {
+		h.noteCard(m, i+1, lx, ly+2+i, lipgloss.Width(listsBox), 1)
 	}
 	return boxes
 }
