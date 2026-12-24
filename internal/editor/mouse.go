@@ -170,3 +170,11 @@ func (e *Editor) Dragging() bool {
 	defer e.mu.Unlock()
 	return e.mouse.down
 }
+
+// CancelMouse forgets a press or drag (the layout changed under it); a
+// selection made so far stays.
+func (e *Editor) CancelMouse() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.mouse.down, e.mouse.dragging = false, false
+}

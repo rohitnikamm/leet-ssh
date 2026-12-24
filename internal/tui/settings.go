@@ -71,8 +71,8 @@ var settingRows = []setRow{
 
 	{key: "default_language", label: "Language", group: "Problems",
 		note: "What a problem opens in until you pick a language for it with l."},
-	{key: "editor", label: "Editor", group: "Problems", names: map[string]string{"": "$EDITOR, then vim"},
-		note: "What e opens your solution in. The first choice uses $EDITOR from your SSH session, then vim."},
+	{key: "editor", label: "Editor", group: "Problems", names: map[string]string{"": "leet's editor", "leet": "leet's editor", "$EDITOR": "$EDITOR, then vim"},
+		note: "What e and E open your solution in. leet's own editor colours your code in the theme, needs no vim keys and saves before every run; vim runs in the pane as before; $EDITOR is your SSH session's, then vim."},
 	{key: "images", label: "Images", group: "Problems", opts: []string{"auto", "kitty", "iterm2", "sixel", "blocks", "off"}, segmented: true,
 		note: "How diagrams are drawn. auto asks the terminal: Ghostty and kitty get real images, Terminal.app coloured blocks. A change applies from your next session."},
 	{key: "panel_backdrop", label: "List panel", group: "Problems", opts: []string{"solid", "frosted"}, segmented: true,
@@ -92,7 +92,7 @@ var settingRows = []setRow{
 	{key: "", label: "Sign-in", group: "LeetCode", action: "signin"},
 }
 
-var editors = []string{"", "vim", "nvim", "hx", "nano", "micro", "emacs"}
+var editors = []string{"", "vim", "$EDITOR"}
 
 func (m *Model) settingsShown() bool {
 	return m.settings != nil && (m.settings.over || (m.prob == nil && m.tab == tabSettings))
@@ -143,7 +143,7 @@ func (s *settingsView) opts(r setRow) []string {
 		return o
 	case "editor":
 		o := append([]string(nil), editors...)
-		if v := s.vals["editor"]; !slices.Contains(o, v) {
+		if v := s.vals["editor"]; !slices.Contains(o, v) && v != "leet" {
 			o = append(o, v)
 		}
 		return o

@@ -211,7 +211,9 @@ csrftoken = ""
 # Address the SSH server listens on.
 listen = "127.0.0.1:23234"
 
-# Editor used by the e key. Empty means $EDITOR, then vim.
+# Editor used by e and E. Empty (or "leet") is leet's own editor; "$EDITOR"
+# is your SSH session's $EDITOR, then the server's, then vim; anything else
+# is a command, such as "vim" or "nvim".
 editor = ""
 
 # Language for problems you have not picked one for (a LeetCode language slug:

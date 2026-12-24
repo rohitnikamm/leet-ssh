@@ -12,7 +12,30 @@ type region struct {
 	x0, y0, x1, y1 int // [x0, x1) × [y0, y1)
 	click          func() tea.Cmd
 	wheel          func(dir int) tea.Cmd // dir is -1 up, 1 down
+
+	// drag takes the press, the moves and the release itself (the
+	// editor's text), in cells from (ox, oy); id finds it again in the
+	// next frame, so a drag follows the region if it moved.
+	drag   func(ev dragEv) tea.Cmd
+	id     string
+	ox, oy int
 }
+
+// dragEv is the mouse over a drag region.
+type dragEv struct {
+	kind  dragKind
+	x, y  int // from the region's origin; outside it while dragging
+	shift bool
+}
+
+type dragKind int
+
+const (
+	dragPress dragKind = iota
+	dragMove
+	dragRelease
+	dragCancel // the layout changed under it (a resize)
+)
 
 // rect is [x0, x1) × [y0, y1).
 type rect struct{ x0, y0, x1, y1 int }
@@ -31,6 +54,34 @@ func (h *hits) wheel(x, y, w, ht int, f func(int) tea.Cmd) {
 	if w > 0 && ht > 0 && f != nil {
 		*h = append(*h, region{x0: x, y0: y, x1: x + w, y1: y + ht, wheel: f})
 	}
+}
+
+// dragArea notes a w×h area at (x, y) that takes the mouse itself.
+func (h *hits) dragArea(x, y, w, ht int, id string, f func(dragEv) tea.Cmd) {
+	if w > 0 && ht > 0 && f != nil {
+		*h = append(*h, region{x0: x, y0: y, x1: x + w, y1: y + ht, drag: f, id: id, ox: x, oy: y})
+	}
+}
+
+// pointAt is the topmost region at (x, y) a press goes to: a click or a
+// drag region.
+func (h hits) pointAt(x, y int) (region, bool) {
+	for i := len(h) - 1; i >= 0; i-- {
+		if (h[i].click != nil || h[i].drag != nil) && h[i].has(x, y) {
+			return h[i], true
+		}
+	}
+	return region{}, false
+}
+
+// byID is the drag region named id in this frame.
+func (h hits) byID(id string) (region, bool) {
+	for i := len(h) - 1; i >= 0; i-- {
+		if h[i].drag != nil && h[i].id == id {
+			return h[i], true
+		}
+	}
+	return region{}, false
 }
 
 func (r region) has(x, y int) bool { return x >= r.x0 && x < r.x1 && y >= r.y0 && y < r.y1 }
@@ -75,6 +126,7 @@ func (h hits) wheelAt(x, y int) func(int) tea.Cmd {
 // it are dropped.
 func (h *hits) place(rs hits, dx, dy int, clip rect) {
 	for _, r := range rs {
+		r.ox, r.oy = r.ox+dx, r.oy+dy
 		r.x0, r.x1 = max(r.x0+dx, clip.x0), min(r.x1+dx, clip.x1)
 		r.y0, r.y1 = max(r.y0+dy, clip.y0), min(r.y1+dy, clip.y1)
 		if r.x0 < r.x1 && r.y0 < r.y1 {

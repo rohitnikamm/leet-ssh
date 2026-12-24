@@ -31,6 +31,9 @@ type freshMsg struct {
 // startFresh keeps the current solution as an attempt and writes the
 // starter code, for practising a problem again from Review.
 func (p *problemView) startFresh() tea.Cmd {
+	if err := p.saveEditor(); err != nil {
+		return p.edSaveErr(err) // the attempt kept must be what you see
+	}
 	q, lang, b, slug := p.q, p.lang, p.m.o.Backend, p.slug
 	return func() tea.Msg {
 		path, kept, err := b.FreshSolution(q, lang)
@@ -45,6 +48,7 @@ func (p *problemView) freshDone(msg freshMsg) tea.Cmd {
 	if msg.err != nil {
 		return p.m.setFlash("Could not start a fresh file: "+msg.err.Error(), true)
 	}
+	p.editorReload()
 	s := "Fresh file: " + p.m.o.Backend.DisplayPath(msg.path)
 	if msg.kept > 0 {
 		s += fmt.Sprintf(" · your last code is attempt %d (A)", msg.kept)

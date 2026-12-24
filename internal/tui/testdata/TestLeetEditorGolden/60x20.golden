@@ -1,0 +1,20 @@
+ leet                                            ● rohit △ 
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ 15. 3Sum   Medium   Array · Two Pointers · S…  ◐ Attempted
+▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+▏  1 class Solution:                                       ▕
+▏  2     def threeSum(self, nums: list[int]) -> list[list[i▕
+▏  3                                                       ▕
+▏                                                          ▕
+▏                                                          ▕
+▏                                                          ▕
+▏                                                          ▕
+▏                                                          ▕
+▏                                                          ▕
+▏                                                          ▕
+▏                                                          ▕
+▏                                                          ▕
+▏ ctrl+s save · ctrl+z undo · ctrl+f find      Ln 1, Col 1 ▕
+▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
+ Python 3 · ~/leet/solutions/3sum.py · focus: editor       
+ ctrl+\ tab statement · ctrl+\ r run · ctrl+\ s submit …

@@ -4,13 +4,17 @@ package editortest
 
 import (
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"syscall"
+	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/term"
 )
 
@@ -70,3 +74,45 @@ func run(path string) {
 		fmt.Printf("\x1b[3;1H\x1b[Kgot %q", in)
 	}
 }
+
+// Messages is what Bubble Tea v1 delivers for each byte sequence, as a
+// terminal would send it (one sequence a read).
+func Messages(seqs ...string) []tea.Msg {
+	r, w := io.Pipe()
+	got := make(chan tea.Msg, 64)
+	p := tea.NewProgram(collector{got}, tea.WithInput(r), tea.WithOutput(io.Discard), tea.WithoutRenderer(), tea.WithoutSignalHandler())
+	done := make(chan struct{})
+	go func() { _, _ = p.Run(); close(done) }()
+	var out []tea.Msg
+	for _, s := range seqs {
+		_, _ = w.Write([]byte(s))
+		select {
+		case m := <-got:
+			out = append(out, m)
+		case <-time.After(2 * time.Second):
+			out = append(out, nil)
+		}
+	}
+	p.Quit()
+	w.Close()
+	<-done
+	return out
+}
+
+type collector struct{ got chan tea.Msg }
+
+func (c collector) Init() tea.Cmd { return nil }
+func (c collector) Update(m tea.Msg) (tea.Model, tea.Cmd) {
+	if _, ok := m.(tea.WindowSizeMsg); ok {
+		return c, nil
+	}
+	if v := reflect.ValueOf(m); v.Kind() == reflect.Slice {
+		// Bubble Tea's unknown sequences alias its read buffer.
+		cp := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		reflect.Copy(cp, v)
+		m = cp.Interface()
+	}
+	c.got <- m
+	return c, nil
+}
+func (c collector) View() string { return "" }

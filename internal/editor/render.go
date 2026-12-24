@@ -1,6 +1,7 @@
 package editor
 
 import (
+	"cmp"
 	"fmt"
 	"strconv"
 	"strings"
@@ -26,6 +27,10 @@ type Palette struct {
 	CursorIdle        string // the cursor while the statement has focus
 
 	Key, Accent, Good, Warn string // the bar
+
+	// Bg is the background under everything else when leet paints the
+	// theme's own (background = "theme"); empty is the terminal's.
+	Bg string
 }
 
 type style struct {
@@ -94,8 +99,8 @@ func (e *Editor) sgr(s style) string {
 				}
 			}
 		}
-		if s.bg != "" {
-			if c := prof.Color(s.bg); c != nil {
+		if bg := cmp.Or(s.bg, e.o.Palette.Bg); bg != "" {
+			if c := prof.Color(bg); c != nil {
 				if q := c.Sequence(true); q != "" {
 					parts = append(parts, q)
 				}

@@ -151,7 +151,9 @@ func (m *Model) syncMouse() tea.Cmd {
 	// Mouse reporting takes scrolling away from the terminal (every
 	// trackpad tick comes to leet instead), so it is asked for only when
 	// the user said so: mouse = "on", or snow_sweep = "on" while it snows.
-	free := m.prob == nil || !m.prob.splitShown()
+	// vim in the split view gets the mouse (leet lets go); leet's own editor
+	// works with leet's.
+	free := m.prob == nil || !m.prob.splitShown() || m.prob.split.pane == nil
 	sweeping := m.sweep && m.snow.on && free
 	want := (m.mouse || sweeping) && free
 	if want == m.mouseOn && sweeping == m.mouseAll {

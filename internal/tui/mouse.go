@@ -44,8 +44,16 @@ func (m *Model) mouseMsg(msg tea.MouseMsg) tea.Cmd {
 		if m.covered() {
 			return nil // nothing under a card scrolls
 		}
+	case m.grab != nil && msg.Action == tea.MouseActionMotion:
+		return m.dragTo(dragMove, msg)
+	case m.grab != nil && msg.Action == tea.MouseActionRelease:
+		return m.dragTo(dragRelease, msg)
 	case msg.Action == tea.MouseActionPress && msg.Button == tea.MouseButtonLeft:
-		m.pressed = nil
+		m.pressed, m.grab = nil, nil
+		if r, ok := m.hits.pointAt(msg.X, msg.Y); ok && r.drag != nil {
+			m.grab = &r
+			return r.drag(dragEv{kind: dragPress, x: msg.X - r.ox, y: msg.Y - r.oy, shift: msg.Shift})
+		}
 		if r, ok := m.hits.clickRegion(msg.X, msg.Y); ok {
 			m.pressed = &r
 			return nil // it runs on release; no snow is thrown
@@ -70,6 +78,29 @@ func (m *Model) mouseMsg(msg tea.MouseMsg) tea.Cmd {
 		return cmd
 	}
 	return m.snowMouse(msg)
+}
+
+// dragTo carries a drag on to the region that took the press, where it
+// is in this frame; if it is gone, the drag ends where it was.
+func (m *Model) dragTo(kind dragKind, msg tea.MouseMsg) tea.Cmd {
+	g := m.grab
+	if kind == dragRelease {
+		m.grab = nil
+	}
+	r, ok := m.hits.byID(g.id)
+	if !ok {
+		m.grab = nil
+		return g.drag(dragEv{kind: dragCancel})
+	}
+	return r.drag(dragEv{kind: kind, x: msg.X - r.ox, y: msg.Y - r.oy, shift: msg.Shift})
+}
+
+// cancelDrag ends a drag whose regions are stale (the window resized).
+func (m *Model) cancelDrag() {
+	if g := m.grab; g != nil {
+		m.grab = nil
+		g.drag(dragEv{kind: dragCancel})
+	}
 }
 
 // headerHits notes the header's buttons: the playlist's and the tree.

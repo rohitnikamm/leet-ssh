@@ -616,10 +616,19 @@ func (s *Service) ReadSolution(slug, lang string) (string, error) {
 	return string(b), err
 }
 
-// Editor is the command the e key runs: config.toml's editor, then the SSH
-// client's $EDITOR (if it sends it), then the server's $EDITOR, then vim.
+// LeetEditor is Editor's answer for leet's own editor.
+const LeetEditor = "leet"
+
+// Editor is what e and E edit in: leet's own editor ("leet") unless
+// config.toml's editor names a command. "$EDITOR" means the SSH client's
+// $EDITOR (if it sends it), then the server's, then vim.
 func (s *Service) Editor(sessionEnv []string) string {
-	if e := strings.TrimSpace(s.Config().Editor); e != "" {
+	e := strings.TrimSpace(s.Config().Editor)
+	switch e {
+	case "", LeetEditor:
+		return LeetEditor
+	case "$EDITOR":
+	default:
 		return e
 	}
 	for _, kv := range sessionEnv {

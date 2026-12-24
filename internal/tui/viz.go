@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -88,6 +89,14 @@ func (p *problemView) vizRun(ci int) tea.Cmd {
 	v.ci, v.step, v.playing = ci, 0, false
 	v.gen++
 	if v.traces[ci] != nil || v.errs[ci] != nil {
+		return nil
+	}
+	if err := p.saveEditor(); err != nil {
+		// leet's editor could not save (the file changed on disk).
+		if errors.Is(err, editor.ErrConflict) {
+			return p.edSaveErr(err)
+		}
+		v.errs[ci] = err
 		return nil
 	}
 	v.loading = true

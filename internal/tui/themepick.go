@@ -127,22 +127,30 @@ func (m *Model) themesView(h int) string {
 	return st.Card.Padding(1, 2).Render(strings.Join(append(head, rows...), "\n"))
 }
 
+// paintsBase reports whether leet paints the theme's base colour under
+// the frame: the background setting asks for it or, on auto, the theme is
+// light on a dark terminal or the other way round.
+func (m *Model) paintsBase() bool {
+	t := m.st.T
+	if t.Base == "" || m.o.Renderer.ColorProfile() == termenv.Ascii {
+		return false
+	}
+	switch m.background {
+	case "terminal":
+		return false
+	case "theme":
+		return true
+	}
+	return t.Name != "leet" && t.Light != !m.o.Renderer.HasDarkBackground()
+}
+
 // paintBackground fills the frame with the theme's base colour when the
 // background setting asks for it (or, on auto, when the theme is light on a
 // dark terminal or the other way round).
 func (m *Model) paintBackground(lines []string) []string {
 	t := m.st.T
-	if t.Base == "" || m.o.Renderer.ColorProfile() == termenv.Ascii {
+	if !m.paintsBase() {
 		return lines
-	}
-	switch m.background {
-	case "terminal":
-		return lines
-	case "theme":
-	default: // auto
-		if t.Name == "leet" || t.Light == !m.o.Renderer.HasDarkBackground() {
-			return lines
-		}
 	}
 	bg := "\x1b[" + m.o.Renderer.ColorProfile().Color(t.Base).Sequence(true) + "m"
 	r := strings.NewReplacer("\x1b[0m", "\x1b[0m"+bg, "\x1b[m", "\x1b[m"+bg, "\x1b[49m", bg)

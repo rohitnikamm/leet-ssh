@@ -22,6 +22,7 @@ import (
 	"github.com/muesli/termenv"
 
 	"github.com/rohitnikamm/leet/internal/app"
+	"github.com/rohitnikamm/leet/internal/editor"
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
@@ -80,12 +81,14 @@ type Model struct {
 	anim          bool   // animations on (config animations, not ReduceMotion)
 	snow          *snowState
 	lastMouseX    int
-	mouseOn       bool    // mouse reporting asked of the terminal
-	mouseAll      bool    // and every motion (for sweeping), not just clicks
-	mouse         bool    // mouse = "on": clicks and the wheel work everywhere
-	hits          hits    // the last frame's clickable regions
-	pressed       *region // the region a button went down on
-	fired         region  // the last region a click ran, and when
+	mouseOn       bool              // mouse reporting asked of the terminal
+	mouseAll      bool              // and every motion (for sweeping), not just clicks
+	mouse         bool              // mouse = "on": clicks and the wheel work everywhere
+	hits          hits              // the last frame's clickable regions
+	clip          *editor.Clipboard // what leet's editors copied this session
+	grab          *region           // the drag region the left button went down in
+	pressed       *region           // the region a button went down on
+	fired         region            // the last region a click ran, and when
 	firedAt       time.Time
 	sweep         bool // snow_sweep = "on": the mouse sweeps snow
 	frosted       bool // panel_backdrop = "frosted": the page glows through the list panel, blurred
@@ -342,8 +345,17 @@ func (m *Model) noticeSignIn(reload bool) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
+// extKeyMsg is a CSI sequence Bubble Tea v1 did not read (a key from
+// the kitty protocol or modifyOtherKeys), copied out of its buffer.
+type extKeyMsg struct{ b []byte }
+
 // Update handles a message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if b, ok := editor.UnknownCSI(msg); ok {
+		// First thing: the bytes are Bubble Tea's read buffer, which the
+		// next read overwrites.
+		msg = extKeyMsg{b: append([]byte(nil), b...)}
+	}
 	m.quiet = false
 	if _, ok := msg.(tea.MouseMsg); !ok {
 		// Anything else may change what is where: the regions come back
@@ -372,6 +384,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		m.cancelDrag() // its regions were for the old size
 		m.w, m.h = msg.Width, msg.Height
 		m.resize()
 		return m, nil
@@ -492,6 +505,21 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.companies.update(msg)
 	case tea.KeyMsg:
 		return m, m.handleKey(msg)
+	}
+	if x, ok := msg.(extKeyMsg); ok {
+		// A key Bubble Tea v1 passed on unread (the kitty protocol,
+		// modifyOtherKeys): as a usual key when it has a legacy form.
+		k, ok := editor.DecodeCSI(x.b)
+		if !ok {
+			return m, nil
+		}
+		if km, ok := k.Tea(); ok {
+			return m, m.handleKey(km)
+		}
+		if m.prob != nil && m.prob.editorFocused() && !m.showHelp && m.confirm == nil && m.rater == nil && m.panel == nil {
+			return m, m.prob.editorExtKey(k)
+		}
+		return m, nil
 	}
 
 	// Everything else (async results, animation frames) goes to the active screen.

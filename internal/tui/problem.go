@@ -186,6 +186,7 @@ func (p *problemView) update(msg tea.Msg) tea.Cmd {
 		return nil
 	case prefillMsg:
 		if msg.slug == p.slug && msg.written {
+			p.editorReload()
 			return p.m.setFlash("Loaded your last submission from LeetCode into "+p.m.o.Backend.DisplayPath(msg.path), false)
 		}
 		return nil
@@ -336,7 +337,7 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 					p.modal = modalNone
 					path := p.m.o.Backend.DisplayPath(p.m.o.Backend.SolutionPath(p.slug, it.slug))
 					flash := tea.Batch(p.m.setFlash("Language: "+it.name+" · "+path, false), p.prefill(), p.langChanged())
-					if p.split != nil && p.split.pane != nil {
+					if p.split != nil && p.split.open() {
 						// The editor has the old language's file: save it, open the new one.
 						shown := p.splitShown()
 						p.closeEditor(true)
@@ -395,6 +396,9 @@ func (p *problemView) handleKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	case "e":
 		return p.openSplit(), false
 	case "E":
+		if p.m.leetEditor() && (p.split == nil || p.split.pane == nil) {
+			return p.openEditor(true), false // leet's editor, full screen
+		}
 		p.closeEditor(true) // one editor per file: the pane's vim saves and quits first
 		p.layout()
 		return p.edit(), false

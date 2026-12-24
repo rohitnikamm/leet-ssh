@@ -576,7 +576,7 @@ func (p *problemView) copyNeetCode(sure bool) tea.Cmd {
 		}
 	}
 	shown := p.splitShown()
-	hadPane := p.split != nil && p.split.pane != nil
+	hadPane := p.split != nil && p.split.open()
 	p.closeEditor(true) // vim saves first; the file is then replaced
 	path, kept, err := b.ReplaceSolution(p.q, lang, s.nc.Code, neetcode.Attribution+".")
 	var cmds []tea.Cmd

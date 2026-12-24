@@ -164,6 +164,17 @@ func TestSignedOutRunAndProfile(t *testing.T) {
 func TestEditorChoice(t *testing.T) {
 	s, _ := newTestService(t)
 	t.Setenv("EDITOR", "nano")
+	setEditor := func(v string) {
+		t.Helper()
+		cfg := strings.Replace(config.Template, `editor = ""`, `editor = "`+v+`"`, 1)
+		if err := os.WriteFile(s.Paths.ConfigFile, []byte(cfg), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := s.Editor([]string{"EDITOR=hx"}); got != LeetEditor {
+		t.Errorf("empty editor should be leet's own: %s", got)
+	}
+	setEditor("$EDITOR")
 	if got := s.Editor([]string{"EDITOR=hx"}); got != "hx" {
 		t.Errorf("session EDITOR ignored: %s", got)
 	}
@@ -172,13 +183,14 @@ func TestEditorChoice(t *testing.T) {
 	}
 	t.Setenv("EDITOR", "")
 	if got := s.Editor(nil); got != "vim" {
-		t.Errorf("default editor = %s", got)
+		t.Errorf("$EDITOR with none set = %s", got)
 	}
-	cfg := strings.Replace(config.Template, `editor = ""`, `editor = "nvim -p"`, 1)
-	if err := os.WriteFile(s.Paths.ConfigFile, []byte(cfg), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	setEditor("nvim -p")
 	if got := s.Editor([]string{"EDITOR=hx"}); got != "nvim -p" {
 		t.Errorf("config editor should win: %s", got)
+	}
+	setEditor("leet")
+	if got := s.Editor([]string{"EDITOR=hx"}); got != LeetEditor {
+		t.Errorf("leet: %s", got)
 	}
 }

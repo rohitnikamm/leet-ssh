@@ -2,7 +2,7 @@
 
 LeetCode in the terminal, over SSH. `ssh leet` opens a TUI with every LeetCode problem, the
 NeetCode 150 grouped by pattern, the Blind 75 by category, company lists (with Premium) and the full
-problem set. You write solutions in your own editor; Run and Submit go to LeetCode's real judge through
+problem set. You write solutions in leet's own colour-coded editor (or vim, or yours); Run and Submit go to LeetCode's real judge through
 your account, so verdicts and progress match leetcode.com.
 
 It is a private tool: it listens on 127.0.0.1 only and lets in your own SSH keys and no one else.
@@ -158,7 +158,7 @@ Tabs: **1** Home · **2** Review · **3** NeetCode 150 · **4** Blind 75 · **5*
 | `P`            | anywhere       | call the snowplow (while it snows)                         |
 | `Q`            | anywhere       | the submits queued offline (`x` cancels one, `enter` opens it) |
 | `R`            | anywhere       | refresh from LeetCode (ignores the cache) and look for new problems |
-| `e`            | problem        | edit the solution in the split view (vim beside the statement; see below) |
+| `e`            | problem        | edit the solution in the split view (the editor beside the statement; see below) |
 | `E`            | problem        | edit the solution with the editor full screen              |
 | `r`            | problem        | run the sample cases (or your custom input)                |
 | `i`            | problem        | edit the custom input (`esc` saves, `ctrl+r` resets)       |
@@ -201,7 +201,7 @@ showing what's complete so far; a mistake is underlined and explained ("empty va
 4") with the last good drawing dimmed behind it. Big values show their top levels or corner and
 say how much is left out. The drawings are text, so they look the same in every terminal.
 
-**Visualizer.** `v` (on a problem, in the split view's statement, or `ctrl+\ v` from vim) runs
+**Visualizer.** `v` (on a problem, in the split view's statement, or `ctrl+\ v` from the editor) runs
 your Python solution on the first test case under a tracer and replays it a line at a time. The
 left pane shows what the variables hold: arrays and strings as joined cells with their indices and
 the pointer variables (`i`, `j`, `l`, `r`, `mid`, `slow`, `fast`…) under their cells, linked lists
@@ -262,7 +262,7 @@ What opens offline is saved by `leet serve` once a day, by Settings › Save off
 (`offline_lists` in `config.toml`), with their statements, examples, hints, templates, images and
 NeetCode's write-ups. Settings shows how many are saved and the cache's size.
 
-**Ask.** `a` in a problem (`ctrl+\ a` from vim) opens a tutor beside it: a column on the right in
+**Ask.** `a` in a problem (`ctrl+\ a` from the editor) opens a tutor beside it: a column on the right in
 wide windows (a third one in the split view), in the statement's place in narrow ones. It already
 knows the problem, your code and language, your last Run or Submit and where you are in the list;
 `tab` shows exactly what it sees, read fresh with every question. It never gives you the solution:
@@ -281,8 +281,11 @@ API key: each runs signed in your way, with its tools off, in an empty folder. S
 terminal's history, and selecting text takes Option (Shift in some terminals) while you drag. Turn it
 on in Settings (Problems › Mouse, or `mouse = "on"`) and the statement tabs, the next hint, the
 solution and video cards, a write-up's approaches, community solutions and their switches, comments, the list header's buttons, the 🎄 and the Settings
-rows all click, and the wheel scrolls the pane under the pointer. leet lets go of the mouse while
-the split editor is open, so selecting text in vim works as before. Every click has a key.
+rows all click, and the wheel scrolls the pane under the pointer. In leet's editor a click places the
+cursor, a drag selects (scrolling past the edge), a double click selects a word and a triple click a
+line; the wheel scrolls it, and a click on the statement or the editor moves the focus there. With
+`editor = "vim"` leet lets go of the mouse while the split editor is open, so selecting text in vim
+works as before. Every click has a key.
 
 **Working through a list.** Open a problem from a filtered list (say All with the Depth-First
 Search tag and Easy) and the header becomes that list: "▦ Depth-First Search · Easy ▾ ‹ › ⤨ 2 / 39".
@@ -382,33 +385,69 @@ Mac (the server runs there). The status line shows how many images a problem has
 problem's number, title and link as a comment on top. `r` and `s` send that file as it is.
 
 **Split view.** `e` opens the editor inside leet's screen, like the LeetCode website: the statement
-on the left (45%), your editor on the right on the solution file, and the run/submit result in a strip
-under the editor. While the editor has focus, every key goes to it (ctrl+c and q included) except
-`ctrl+\`, which takes one more key:
+on the left (45%), the editor on the right on the solution file, and the run/submit result in a strip
+under the editor. `E` opens the same editor full screen. While the editor has focus, every key goes
+to it (ctrl+c and q included) except `ctrl+\`, which takes one more key:
 
 | `ctrl+\` then | does                                                    |
 |---------------|---------------------------------------------------------|
 | `tab`         | move to the statement (scroll it with the usual keys)   |
 | `r` / `s`     | save, then run / submit                                 |
+| `v` / `a`     | visualize / ask                                         |
 | `x`           | close the result strip                                  |
-| `q`           | hide the editor (it keeps running; `e` brings it back)  |
+| `q`           | hide the editor (`e` brings it back where you were)     |
 | `<` `>`       | narrower / wider statement                              |
 | `?`           | all keys                                                |
-| `ctrl+\`      | send one `ctrl+\` to the editor                         |
+| `ctrl+\`      | send one `ctrl+\` to vim                                |
 
-Any other key after `ctrl+\` goes to the editor as typed, so vim's `ctrl+\ ctrl+n` still works. In the
-statement, `tab` or `e` goes back to the editor, `r`/`s` run and submit, `<` `>` resize, `J`/`K` scroll
-the result, `x` closes it, `q` hides the editor. Before a run or submit, leet asks vim or Neovim to save
+In the statement, `tab` or `e` goes back to the editor, `r`/`s` run and submit, `<` `>` resize, `J`/`K`
+scroll the result, `x` closes it, `q` hides the editor. The split follows window resizes; below 100
+columns the focused pane fills the screen. One editor per session.
+
+**leet's editor** is the default. It is modeless, like the LeetCode website's or VS Code's: type to
+insert, and
+
+| key                              | does                                                   |
+|----------------------------------|--------------------------------------------------------|
+| arrows, Home/End, PgUp/PgDn      | move; `ctrl`/`alt+← →` by word, `ctrl+Home`/`End` to the ends |
+| `shift` + any move, `ctrl+a`     | select; select all                                     |
+| `ctrl+c` / `ctrl+x` / `ctrl+v`   | copy / cut / paste (no selection: the whole line)      |
+| `ctrl+z` / `ctrl+y`              | undo / redo (`ctrl+shift+z` too where the terminal tells it apart) |
+| `tab` / `shift+tab`              | indent / dedent (the line, or every selected line)     |
+| `ctrl+/`                         | comment or uncomment the line or selection             |
+| `ctrl+f`                         | find: `enter`/`↓` next, `↑` previous, `esc` closes     |
+| `ctrl+g`                         | go to line (`12` or `12:5`)                            |
+| `ctrl+s`                         | save                                                   |
+| `ctrl+d` / `ctrl+k`              | duplicate / delete the line                            |
+| `esc`                            | clear the selection, close find                        |
+
+Code is coloured in the theme's palette (every language leet has), with line numbers, the current
+line and the bracket matching the one at the cursor lit. Enter keeps the indent and adds a level after
+`:` in Python and after `{ ( [`; a closing bracket typed on a blank line steps back out; brackets and
+quotes close themselves, and typing the closer steps over it. Indents are the language's (a tab in Go,
+two spaces in Ruby, four elsewhere) unless the file already uses others. Long lines scroll sideways.
+Copying also puts the text on your Mac's clipboard through the terminal (OSC 52: Ghostty, iTerm2,
+kitty, WezTerm; Terminal.app ignores it, and `ctrl+v` in leet still pastes it). `cmd+v` pastes as one
+undo step, without auto-indent. In Ghostty `cmd+←`/`cmd+→` send the same key as `ctrl+a`/`ctrl+e`, so
+there they select all and go to the end of the line.
+
+It saves before every run, submit and visualize, when hidden, when you close the problem or quit, and
+if the SSH connection drops; a save writes a temporary file and renames it over, so a crash never
+leaves half a file. If the file changed on disk since it was opened (another editor, a `git checkout`),
+it asks before writing: `y` keeps yours, `r` loads the disk's (undo brings yours back). If the
+connection drops in that state, yours goes to `<file>.unsaved` beside it.
+
+**Editor**: Settings › Problems › Editor, or `editor` in config.toml: empty or `"leet"` is leet's editor;
+`"vim"` (or `"nvim"`, `"hx"`, any command) runs that in the pane; `"$EDITOR"` uses `$EDITOR` if your SSH
+client sends it (add `SendEnv EDITOR` to the `Host leet` block), then the server's `$EDITOR`, then
+`vim`. A program runs on the Mac in a terminal of its own inside the pane (`E` runs it full screen and
+hands the screen back when you quit). Before a run or submit, leet asks vim or Neovim to save
 (`:update`, only if the buffer changed) and waits until it has; other editors are not asked, so save
 first. Closing the problem, quitting leet or a dropped SSH connection asks vim to save and quit
-(`:wall | qa!`), so nothing is lost and no swap file is left. The pane follows window resizes (vim gets
-the new size); below 100 columns the focused pane fills the screen, and `e` with no editor running
-opens the editor full screen as before. `E` always does that. One editor per session.
-
-**Editor**: `editor` in config.toml if set; otherwise `$EDITOR` if your SSH client sends it (add
-`SendEnv EDITOR` to the `Host leet` block); otherwise the server's `$EDITOR`; otherwise `vim`. It runs on
-the Mac in the SSH session's terminal and hands the screen back to leet when you quit it. If the
-connection drops while the editor is open, leet hangs up on it.
+(`:wall | qa!`), so nothing is lost and no swap file is left. Any other key after `ctrl+\` goes to vim
+as typed, so vim's `ctrl+\ ctrl+n` still works. A vim with no vimrc of its own gets `syntax on` and
+`filetype on`, so it shows colours too. Below 100 columns, `e` with no program running opens it full
+screen.
 
 **Verdicts** show in a card with a pixel-art badge for each outcome:
 

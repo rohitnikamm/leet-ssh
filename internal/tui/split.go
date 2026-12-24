@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -11,18 +12,20 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/editor"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 )
 
-// The split view: the statement on the left, the editor (vim) running in a
-// pane on the right, the run/submit result in a strip under the editor.
+// The split view: the statement on the left, the editor on the right (leet's
+// own, or vim running in a pane), the run/submit result in a strip under
+// the editor. With leet's editor, E is the same editor full screen.
 //
 // While the editor has focus every key goes to it, except the leader,
 // ctrl+\, which takes one more key: tab (statement), r (run), s (submit),
 // x (close the result), q (hide the editor), < > (resize), ? (help).
-// Anything else after ctrl+\ goes to vim as typed, so vim's own ctrl+\
-// ctrl+n still works; ctrl+\ twice sends one ctrl+\.
+// For vim, anything else after ctrl+\ goes to vim as typed, so vim's own
+// ctrl+\ ctrl+n still works; ctrl+\ twice sends one ctrl+\.
 
 const (
 	leaderKey     = `ctrl+\`
@@ -38,7 +41,11 @@ const (
 )
 
 type splitView struct {
-	pane   *editor.Pane
+	pane   *editor.Pane   // vim (or another program) on a pty
+	ed     *editor.Editor // or leet's own editor
+	full   bool           // E: the editor fills the screen
+	edStop func() bool    // forgets ed's save when the session ends
+	look   string         // the theme ed was coloured for
 	shown  bool
 	focus  focusPane
 	leader bool // ctrl+\ pressed; the next key is a command
@@ -73,13 +80,20 @@ func waitPane(pn *editor.Pane) tea.Cmd {
 
 func (p *problemView) splitShown() bool { return p.split != nil && p.split.shown }
 
+// open reports whether an editor is running in the split.
+func (s *splitView) open() bool { return s.pane != nil || s.ed != nil }
+
 // editorFocused: keys go to the editor.
 func (p *problemView) editorFocused() bool {
-	return p.splitShown() && p.split.focus == focusEditor && p.split.pane != nil && p.modal == modalNone && p.viz == nil && !p.ask.open
+	return p.splitShown() && p.split.focus == focusEditor && p.split.open() && p.modal == modalNone && p.viz == nil && !p.ask.open
 }
 
 // openSplit is the e key.
-func (p *problemView) openSplit() tea.Cmd {
+func (p *problemView) openSplit() tea.Cmd { return p.openEditor(false) }
+
+// openEditor opens the editor beside the statement, or (full, leet's
+// editor only) over the whole screen.
+func (p *problemView) openEditor(full bool) tea.Cmd {
 	if p.q == nil {
 		return nil
 	}
@@ -91,6 +105,26 @@ func (p *problemView) openSplit() tea.Cmd {
 		if exited, _ := s.pane.Exited(); exited {
 			s.pane = nil
 		}
+	}
+	switch {
+	case s.ed != nil:
+		s.ed.Check() // a newer file loads, or it asks
+	case s.pane == nil && p.m.leetEditor():
+		path, _, err := p.m.o.Backend.EnsureSolution(p.q, p.lang)
+		if err != nil {
+			return p.m.setFlash(err.Error(), true)
+		}
+		ed, stop, err := p.m.openLeetEditor(path, p.lang)
+		if err != nil {
+			return p.m.setFlash(err.Error(), true)
+		}
+		s.ed, s.edStop, s.look = ed, stop, p.m.lookKey()
+	}
+	if s.ed != nil {
+		s.full = full
+		s.shown, s.focus, s.leader = true, focusEditor, false
+		p.layout()
+		return nil
 	}
 	if s.pane == nil && p.w < splitMinWidth {
 		return p.edit() // too narrow: vim full screen, as before
@@ -128,17 +162,27 @@ func dirOf(path string) string {
 	return ""
 }
 
-// hideSplit puts the problem back to full width; vim keeps running.
+// hideSplit puts the problem back to full width; vim keeps running, and
+// leet's editor keeps its place (and saves).
 func (p *problemView) hideSplit() {
-	if p.split != nil {
-		p.split.shown, p.split.leader = false, false
+	if s := p.split; s != nil {
+		s.shown, s.leader, s.full = false, false, false
+		if s.ed != nil {
+			_ = s.ed.Save() // a newer file on disk: it asks when shown again
+		}
 	}
 	p.layout()
 }
 
-// closeEditor ends vim (it is asked to save and quit first). With wait
-// false it happens in the background.
+// closeEditor ends the editor: leet's saves, vim is asked to save and
+// quit first. With wait false vim quits in the background.
 func (p *problemView) closeEditor(wait bool) {
+	if p.split != nil && p.split.ed != nil {
+		ed := p.split.ed
+		p.split.ed, p.split.shown, p.split.full = nil, false, false
+		p.split.edStop()
+		_ = ed.Close()
+	}
 	if p.split == nil || p.split.pane == nil {
 		return
 	}
@@ -182,7 +226,7 @@ func (p *problemView) layout() {
 	}
 	s := p.split
 	s.rows = max(h-2, 6) // between the title line and the status line
-	s.stacked = w < splitMinWidth
+	s.stacked = w < splitMinWidth || s.full
 	if s.stacked {
 		s.lw, s.rw = w, w
 	} else {
@@ -221,6 +265,9 @@ func (p *problemView) editorKey(msg tea.KeyMsg) tea.Cmd {
 			s.leader = true
 			return nil
 		}
+		if s.ed != nil {
+			return s.ed.Key(editor.FromTea(msg))
+		}
 		s.pane.Key(msg)
 		return nil
 	}
@@ -247,12 +294,30 @@ func (p *problemView) editorKey(msg tea.KeyMsg) tea.Cmd {
 	case "?":
 		p.m.showHelp = true
 	case leaderKey:
-		s.pane.Key(msg)
+		if s.pane != nil {
+			s.pane.Key(msg)
+		}
 	default:
-		s.pane.Type("\x1c")
-		s.pane.Key(msg)
+		if s.pane != nil {
+			s.pane.Type("\x1c")
+			s.pane.Key(msg)
+		}
 	}
 	return nil
+}
+
+// editorExtKey is a key with no legacy form (ctrl+shift+z, shift+enter
+// from a kitty or modifyOtherKeys terminal) for leet's editor.
+func (p *problemView) editorExtKey(k editor.Key) tea.Cmd {
+	s := p.split
+	if s.leader {
+		s.leader = false
+		return nil
+	}
+	if s.ed == nil {
+		return nil
+	}
+	return s.ed.Key(k)
 }
 
 // statementKey handles split-only keys while the statement has focus; ok
@@ -261,8 +326,11 @@ func (p *problemView) statementKey(msg tea.KeyMsg) (tea.Cmd, bool) {
 	s := p.split
 	switch k := msg.String(); k {
 	case "tab", "e":
-		if s.pane == nil {
+		if !s.open() {
 			return p.openSplit(), true
+		}
+		if s.ed != nil {
+			s.ed.Check()
 		}
 		s.focus = focusEditor
 		p.layout()
@@ -310,6 +378,9 @@ func (p *problemView) resizeSplit(k string) {
 // saveThen asks vim to save (it waits until it has), then runs or submits
 // the file. Other editors are not asked: what is on disk is judged.
 func (p *problemView) saveThen(kind leetcode.Kind) tea.Cmd {
+	if err := p.saveEditor(); err != nil {
+		return p.edSaveErr(err)
+	}
 	pn := (*editor.Pane)(nil)
 	if p.split != nil {
 		pn = p.split.pane
@@ -365,7 +436,21 @@ func (p *problemView) splitBody(content string) string {
 	}
 	left := border(focusStatement).Width(s.lw - 2).Height(s.rows - 2).Render(content)
 	var screen string
-	if s.pane != nil {
+	switch {
+	case s.ed != nil:
+		if k := p.m.lookKey(); k != s.look {
+			s.ed.SetLook(p.m.editorPalette(), p.m.o.Renderer.ColorProfile())
+			s.look = k
+		}
+		screen = s.ed.View(s.edCols, s.edRows, s.focus == focusEditor && p.modal == modalNone && !p.ask.open)
+		if p.modal == modalNone && !(s.stacked && (s.focus != focusEditor || p.ask.open)) {
+			x := 1
+			if !s.stacked {
+				x = s.lw + 1
+			}
+			p.editorHits(x, 2)
+		}
+	case s.pane != nil:
 		screen = strings.Join(s.pane.Lines(s.focus == focusEditor), "\n")
 	}
 	if p.askReplaces() && !s.stacked {
@@ -419,8 +504,8 @@ func fitLine(left, right string, w int) string {
 // editorSpec is the editor command and the environment it runs in.
 func (m *Model) editorSpec() (argv, env []string, err error) {
 	fields := strings.Fields(m.o.Backend.Editor(m.o.Env))
-	if len(fields) == 0 {
-		fields = []string{"vim"}
+	if len(fields) == 0 || fields[0] == app.LeetEditor {
+		fields = []string{"vim"} // a program was asked for: leet's editor is not one
 	}
 	bin, err := exec.LookPath(fields[0])
 	if err != nil {
@@ -432,5 +517,42 @@ func (m *Model) editorSpec() (argv, env []string, err error) {
 			env = append(env, kv)
 		}
 	}
-	return append([]string{bin}, fields[1:]...), env, nil
+	argv = append([]string{bin}, vimColours(bin, env)...)
+	return append(argv, fields[1:]...), env, nil
+}
+
+// vimColours turns on syntax colours and filetypes for a vim with no
+// vimrc of its own (macOS's vim skips its defaults, so it shows none).
+// They run before any vimrc and before the file loads, so the file gets
+// its filetype. Neovim has both on already.
+func vimColours(bin string, env []string) []string {
+	switch filepath.Base(bin) {
+	case "vim", "vi", "gvim", "mvim":
+	default:
+		return nil
+	}
+	home := ""
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "VIMINIT="); ok && v != "" {
+			return nil
+		}
+		if v, ok := strings.CutPrefix(kv, "HOME="); ok {
+			home = v
+		}
+	}
+	if home == "" {
+		return nil
+	}
+	xdg := filepath.Join(home, ".config")
+	for _, kv := range env {
+		if v, ok := strings.CutPrefix(kv, "XDG_CONFIG_HOME="); ok && v != "" {
+			xdg = v
+		}
+	}
+	for _, rc := range []string{filepath.Join(home, ".vimrc"), filepath.Join(home, "_vimrc"), filepath.Join(home, ".vim", "vimrc"), filepath.Join(xdg, "vim", "vimrc")} {
+		if _, err := os.Stat(rc); err == nil {
+			return nil
+		}
+	}
+	return []string{"--cmd", "filetype on", "--cmd", "syntax on"}
 }

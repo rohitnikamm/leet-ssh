@@ -139,6 +139,15 @@ func (m *Model) contextKeys() helpKeys {
 			{kb(L+L, "a ctrl+\\ for vim", ""), keys.Lang, keys.Input, kb("E", "vim full screen", "E")},
 			{kb("H S D", "hints / solutions / discussion", "H"), kb("ctrl+← →", "statement tabs", "ctrl+right")},
 		}
+		if m.prob.split.ed != nil {
+			full[len(full)-2] = []key.Binding{keys.Lang, keys.Input, kb("E", "editor full screen", "E")}
+			full = append(full,
+				[]key.Binding{kb("leet's editor:", "", "")},
+				[]key.Binding{kb("ctrl+s", "save", ""), kb("ctrl+z", "undo", ""), kb("ctrl+y", "redo", ""), kb("ctrl+f", "find", ""), kb("ctrl+g", "go to line", ""), kb("ctrl+/", "comment", "")},
+				[]key.Binding{kb("shift+move", "select", ""), kb("ctrl+a", "all", ""), kb("ctrl+c x v", "copy / cut / paste", ""), kb("tab ⇧tab", "indent", ""), kb("alt+← →", "word", ""), kb("esc", "clear", "")},
+				[]key.Binding{kb("ctrl+d", "duplicate line", ""), kb("ctrl+k", "delete line", ""), kb("ctrl+home end", "top / bottom", ""), kb("mouse", "click · drag · double-click word", "")},
+			)
+		}
 		if m.prob.split.focus == focusEditor {
 			return helpKeys{short: editorKeys, full: full}
 		}
