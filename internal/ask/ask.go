@@ -185,7 +185,7 @@ func lastLine(s string) string {
 
 func signedOut(s string) bool {
 	s = strings.ToLower(s)
-	for _, w := range []string{"/login", "not logged in", "please log in", "login required", "codex login", "invalid api key", "not authenticated", "unauthorized", "authentication"} {
+	for _, w := range []string{"/login", "not logged in", "please log in", "login required", "codex login", "invalid api key", "not authenticated", "unauthorized", "authentication", "failed to authenticate", "oauth", "session expired"} {
 		if strings.Contains(s, w) {
 			return true
 		}
@@ -198,7 +198,7 @@ func signedOut(s string) bool {
 func readClaude(r io.Reader, emit func(Event)) error {
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64<<10), 8<<20)
-	streamed := false
+	streamed, pending := false, ""
 	for sc.Scan() {
 		var ev struct {
 			Type    string `json:"type"`
@@ -234,10 +234,13 @@ func readClaude(r io.Reader, emit func(Event)) error {
 				emit(Event{Text: ev.Event.Delta.Text})
 			}
 		case "assistant":
-			if !streamed { // no partial messages: the whole turn at once
+			// Without partial messages the whole turn comes here, but it is held
+			// until the result line: when the turn failed, claude puts its error
+			// text in this message too, and that is not an answer.
+			if !streamed {
 				for _, c := range ev.Message.Content {
 					if c.Type == "text" && c.Text != "" {
-						emit(Event{Text: c.Text})
+						pending += c.Text
 					}
 				}
 			}
@@ -252,11 +255,19 @@ func readClaude(r io.Reader, emit func(Event)) error {
 				}
 				return errors.New(msg)
 			}
-			if !streamed && ev.Result != "" {
-				emit(Event{Text: ev.Result})
+			if !streamed {
+				if ev.Result != "" {
+					pending = ev.Result
+				}
+				if pending != "" {
+					emit(Event{Text: pending})
+				}
 			}
 			return nil
 		}
+	}
+	if pending != "" { // the stream ended without a result line
+		emit(Event{Text: pending})
 	}
 	return sc.Err()
 }

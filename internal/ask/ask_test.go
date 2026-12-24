@@ -188,3 +188,29 @@ func TestPrompt(t *testing.T) {
 		t.Errorf("seen %q", seen)
 	}
 }
+
+// An expired sign-in: claude puts the error in an assistant message as well
+// as the result line. It is the signed-out state, and none of it is shown
+// as Claude's answer.
+func TestClaudeExpiredSignIn(t *testing.T) {
+	out := `{"type":"system","subtype":"init","model":"claude-opus-5-5","tools":[]}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Failed to authenticate: OAuth session expired and could not be refreshed"}]},"error":"authentication_failed"}
+{"type":"result","subtype":"success","is_error":true,"result":"Failed to authenticate: OAuth session expired and could not be refreshed"}`
+	r, _ := fakeCLI(t, "claude", out, 1)
+	var text string
+	err := r.Stream(context.Background(), ByID("claude"), "", System, "q", func(e Event) { text += e.Text })
+	if !errors.Is(err, ErrSignedOut) {
+		t.Fatalf("err %v", err)
+	}
+	if text != "" {
+		t.Fatalf("the error was shown as an answer: %q", text)
+	}
+	// Without partial messages, a good answer still shows once.
+	out = `{"type":"assistant","message":{"content":[{"type":"text","text":"Think about pairs."}]}}
+{"type":"result","subtype":"success","is_error":false,"result":"Think about pairs."}`
+	r, _ = fakeCLI(t, "claude", out, 0)
+	text = ""
+	if err := r.Stream(context.Background(), ByID("claude"), "", System, "q", func(e Event) { text += e.Text }); err != nil || text != "Think about pairs." {
+		t.Fatalf("text %q err %v", text, err)
+	}
+}
