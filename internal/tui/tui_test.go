@@ -1217,3 +1217,35 @@ func (f *fakeBackend) SubmissionStats(_ context.Context, id string) (*leetcode.S
 
 func (f *fakeBackend) Playlist() *state.Playlist     { return f.playlist }
 func (f *fakeBackend) SetPlaylist(p *state.Playlist) { f.playlist = p }
+
+// The closest title comes first, whatever its number.
+func TestSearchClosestTitleFirst(t *testing.T) {
+	first := func(term string, targets ...string) string {
+		t.Helper()
+		ranks := substringFilter(term, targets)
+		if len(ranks) == 0 {
+			t.Fatalf("%q found nothing", term)
+		}
+		return targets[ranks[0].Index]
+	}
+	if got := first("reverse linked list", "92 Reverse Linked List II", "206 Reverse Linked List"); got != "206 Reverse Linked List" {
+		t.Errorf("reverse linked list: %s", got)
+	}
+	if got := first("two sum", "167 Two Sum II - Input Array Is Sorted", "653 Two Sum IV - Input is a BST", "1 Two Sum"); got != "1 Two Sum" {
+		t.Errorf("two sum: %s", got)
+	}
+	if got := first("Two Sum II", "653 Two Sum IV - Input is a BST", "1 Two Sum", "167 Two Sum II - Input Array Is Sorted"); got != "167 Two Sum II - Input Array Is Sorted" {
+		t.Errorf("prefix: %s", got)
+	}
+	if got := first("15", "150 Evaluate Reverse Polish Notation", "215 Kth Largest Element in an Array", "15 3Sum"); got != "15 3Sum" {
+		t.Errorf("number: %s", got)
+	}
+	if got := first("tree", "105 Construct Binary Tree from Preorder and Inorder Traversal", "208 Implement Trie (Prefix Tree)", "226 Invert Binary Tree"); got != "226 Invert Binary Tree" {
+		t.Errorf("earlier in a shorter title: %s", got)
+	}
+	// #tags alone keep the list's order.
+	ranks := substringFilter("#array", []string{"9 B" + tagSep + "Array", "1 A" + tagSep + "Array"})
+	if len(ranks) != 2 || ranks[0].Index != 0 {
+		t.Errorf("tags only: %+v", ranks)
+	}
+}

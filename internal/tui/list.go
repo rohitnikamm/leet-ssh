@@ -153,9 +153,15 @@ func styleList(st Styles, l *list.Model) {
 }
 
 // substringFilter keeps items containing every word of the search, in any
-// order (case-insensitive); earlier matches rank first. LeetCode titles are
-// short, so fuzzy matching finds far too much. A word starting with # must
-// match one of the problem's tags instead (#dfs, #hash, #two-pointers).
+// order (case-insensitive). LeetCode titles are short, so fuzzy matching finds
+// far too much. A word starting with # must match one of the problem's tags
+// instead (#dfs, #hash, #two-pointers).
+//
+// The closest title ranks first: the title (or number) the search names
+// exactly, then titles that start with it, then earlier matches in the title,
+// then shorter titles, so "reverse linked list" finds 206 before 92 Reverse
+// Linked List II, and "two sum" finds 1 before 167 and 653. The problem number
+// in front of the title does not count towards where a word matched.
 func substringFilter(term string, targets []string) []list.Rank {
 	var words, tagWords []string
 	for _, w := range strings.Fields(strings.ToLower(term)) {
@@ -167,18 +173,34 @@ func substringFilter(term string, targets []string) []list.Rank {
 		}
 		words = append(words, w)
 	}
+	phrase := strings.Join(words, " ")
+	type score struct{ kind, first, length int }
 	var ranks []list.Rank
-	var firsts []int
+	var scores []score
 	for i, t := range targets {
 		main, tagPart, _ := strings.Cut(t, tagSep)
 		if !tagsMatch(tagWords, tagPart) {
 			continue
 		}
 		lt := strings.ToLower(main)
+		id, title, cut := strings.Cut(lt, " ")
+		if !cut || strings.TrimLeft(id, "0123456789") != "" {
+			id, title = "", lt
+		}
+		off := len(lt) - len(title) // where the title starts
 		var matched []int
-		first := len(lt)
+		first := len(title)
 		if len(words) == 0 {
 			first = 0 // only #tags: keep the list's order
+		}
+		sc := score{kind: 2, length: len(title)}
+		switch {
+		case len(words) == 0:
+			sc = score{}
+		case title == phrase || id != "" && id == phrase:
+			sc.kind = 0
+		case strings.HasPrefix(title, phrase):
+			sc.kind = 1
 		}
 		ok := true
 		for _, w := range words {
@@ -187,21 +209,31 @@ func substringFilter(term string, targets []string) []list.Rank {
 				ok = false
 				break
 			}
-			first = min(first, at)
+			first = min(first, max(at-off, 0))
 			for j := 0; j < len([]rune(w)); j++ {
 				matched = append(matched, len([]rune(lt[:at]))+j)
 			}
 		}
 		if ok {
+			sc.first = first
 			ranks = append(ranks, list.Rank{Index: i, MatchedIndexes: matched})
-			firsts = append(firsts, first)
+			scores = append(scores, sc)
 		}
 	}
 	idx := make([]int, len(ranks))
 	for i := range idx {
 		idx[i] = i
 	}
-	sort.SliceStable(idx, func(a, b int) bool { return firsts[idx[a]] < firsts[idx[b]] })
+	sort.SliceStable(idx, func(a, b int) bool {
+		x, y := scores[idx[a]], scores[idx[b]]
+		if x.kind != y.kind {
+			return x.kind < y.kind
+		}
+		if x.first != y.first {
+			return x.first < y.first
+		}
+		return x.length < y.length
+	})
 	out := make([]list.Rank, len(ranks))
 	for i, j := range idx {
 		out[i] = ranks[j]
