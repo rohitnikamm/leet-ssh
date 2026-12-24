@@ -341,3 +341,27 @@ func TestOfflinePillClick(t *testing.T) {
 		t.Fatal("the queue opens")
 	}
 }
+
+// The queue card's first line says what will happen to the queue: it only
+// promises "in a moment" when there is something waiting that can go.
+func TestQueueCardState(t *testing.T) {
+	m, f := sideModel(t, termenv.Ascii, images.Blocks, 120, 36)
+	press(m, "q")
+	press(m, "Q")
+	if v := m.View(); strings.Contains(v, "in a moment") || !strings.Contains(v, "LeetCode is reachable") {
+		t.Fatalf("empty queue:\n%s", v)
+	}
+	press(m, "\x1b")
+	f.queue = []app.Queued{{ID: "a", Slug: "3sum", Title: "3Sum", Lang: "python3"}}
+	m.refreshQueue(f.queue)
+	press(m, "Q")
+	if v := m.View(); !strings.Contains(v, "they go in a moment") {
+		t.Fatalf("waiting, online, signed in:\n%s", v)
+	}
+	press(m, "\x1b")
+	f.signedIn = false
+	press(m, "Q")
+	if v := m.View(); strings.Contains(v, "in a moment") || !strings.Contains(v, "Sign in to LeetCode and they go") {
+		t.Fatalf("signed out:\n%s", v)
+	}
+}

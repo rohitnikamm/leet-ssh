@@ -499,8 +499,13 @@ func (m *Model) queueCard(h int) string {
 	iw := cw - 6
 	lines := []string{st.Title.Render("Queued submits")}
 	state := "LeetCode is reachable: they go in a moment."
-	if m.off.on {
+	switch {
+	case m.off.on:
 		state = "Offline: they go once leet can reach LeetCode."
+	case !m.o.Backend.SignedIn():
+		state = "Sign in to LeetCode and they go."
+	case len(q.items) == 0:
+		state = "LeetCode is reachable."
 	}
 	lines = append(lines, st.Muted.Render(ansi.Truncate(state, iw, "…")), "")
 	if len(q.items) == 0 {
