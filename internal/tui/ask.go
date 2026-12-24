@@ -137,7 +137,11 @@ func (p *problemView) askContext() ask.Context {
 	q := p.q
 	c := ask.Context{Title: q.Title, Number: q.FrontendID, Difficulty: q.Difficulty, Tags: q.TagNames(),
 		Statement: ProblemMarkdown(q), Lang: leetcode.LangBySlug(p.lang).Name}
-	if code, err := b.ReadSolution(p.slug, p.lang); err == nil {
+	code, err := b.ReadSolution(p.slug, p.lang)
+	if p.split != nil && p.split.ed != nil {
+		code, err = p.split.ed.Text(), nil // what you see, saved or not
+	}
+	if err == nil {
 		if snip, ok := q.Snippet(p.lang); !ok || strings.TrimSpace(code) != strings.TrimSpace(snip.Code) {
 			c.Code = code
 		}

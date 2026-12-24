@@ -531,3 +531,14 @@ func TestLeetEditorNoKitty(t *testing.T) {
 		t.Error("ctrl+a should select all in a legacy terminal")
 	}
 }
+
+// Ask sees the code in leet's editor as it is, saved or not.
+func TestLeetEditorAskSeesUnsavedCode(t *testing.T) {
+	m, _ := openLeet(t, leetFake(t), 120, 40)
+	m.Update(tea.KeyMsg{Type: tea.KeyCtrlHome})
+	typeIn(m, "# not saved yet")
+	m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if c := m.prob.askContext(); !strings.Contains(c.Code, "# not saved yet") {
+		t.Errorf("the tutor sees %q", c.Code)
+	}
+}
