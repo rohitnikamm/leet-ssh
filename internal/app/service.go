@@ -143,8 +143,8 @@ type Backend interface {
 	// AskSignedIn checks one's sign-in where its CLI can say (codex);
 	// Ask streams an answer; AskHistory / AskSave / AskClear keep each
 	// problem's conversation.
-	// Offline (offline.go, queue.go): RunLocal runs Python here against
-	// the examples; Enqueue keeps a submit for later, Queue lists them,
+	// Offline (offline.go, queue.go): RunLocal runs the solution here
+	// (Python, JavaScript, TypeScript, Go, C++, Swift) against the examples; Enqueue keeps a submit for later, Queue lists them,
 	// CancelQueued drops one, TakeQueueResults is the judged ones no
 	// session has shown, KickQueue tries the queue now; SaveOffline saves
 	// the offline lists, OfflineInfo is the latest save.

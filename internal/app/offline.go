@@ -23,13 +23,15 @@ import (
 	"github.com/rohitnikamm/leet/internal/images"
 	"github.com/rohitnikamm/leet/internal/leetcode"
 	"github.com/rohitnikamm/leet/internal/lists"
+	"github.com/rohitnikamm/leet/internal/localrun"
 	"github.com/rohitnikamm/leet/internal/shapes"
 	"github.com/rohitnikamm/leet/internal/viz"
 )
 
 // Offline: leet saves problems ahead (statements, examples, hints,
 // templates, images, NeetCode's write-ups) so they open with no network,
-// runs Python solutions on this Mac against the examples, and keeps
+// runs solutions on this Mac against the examples (internal/localrun),
+// and keeps
 // submits in a queue that is sent, in order, once LeetCode can be reached
 // (queue.go).
 
@@ -307,23 +309,24 @@ func (s *Service) WatchOffline(ctx context.Context) {
 
 // ---- local runs ---------------------------------------------------------------
 
-// ErrLocalLang is RunLocal in a language other than Python.
-var ErrLocalLang = errors.New("offline runs are Python only")
+// ErrLocalLang is RunLocal in a language offline runs don't know.
+var ErrLocalLang = localrun.ErrLang
 
-// RunLocal runs a Python solution here on the input's cases (no network)
-// and checks it against the statement's examples when the input is
-// theirs. The verdict is marked Local: LeetCode has not judged it.
+// RunLocal runs a solution here on the input's cases (no network), with
+// this Mac's toolchain for its language, and checks it against the
+// statement's examples when the input is theirs. The verdict is marked
+// Local: LeetCode has not judged it.
 func (s *Service) RunLocal(ctx context.Context, q *leetcode.Question, lang, code, input string) (leetcode.Verdict, error) {
 	v := leetcode.Verdict{Kind: leetcode.KindRun, Local: true, Lang: leetcode.LangBySlug(lang).Name}
-	if lang != "python3" && lang != "python" {
+	if !localrun.Supports(lang) {
 		return v, ErrLocalLang
+	}
+	method := q.MethodName()
+	if (lang != "python3" && lang != "python") || method == "" {
+		return runOther(ctx, q, lang, code, input, v)
 	}
 	if _, err := viz.Python(); err != nil {
 		return v, errors.New("offline runs need Python 3 on this Mac: brew install python")
-	}
-	method := q.MethodName()
-	if method == "" {
-		return v, errors.New("offline runs can't do design problems (a class with several methods) yet")
 	}
 	var params []viz.Param
 	for _, pr := range shapes.Detect(q.MetaDataJSON, q.Slug, nil) {
@@ -372,12 +375,84 @@ func (s *Service) RunLocal(ctx context.Context, q *leetcode.Question, lang, code
 		v.Cases = append(v.Cases, c)
 	}
 	v.Stdout = strings.Join(stdout, "\n")
+	return judged(v), nil
+}
+
+// judged is the verdict once every case has run.
+func judged(v leetcode.Verdict) leetcode.Verdict {
 	if v.TotalCorrect == v.TotalTestcases {
 		v.StatusCode, v.Status, v.Accepted = leetcode.StatusAccepted, "Accepted", true
 	} else {
 		v.StatusCode, v.Status = leetcode.StatusWrongAnswer, "Wrong Answer"
 	}
-	return v, nil
+	return v
+}
+
+// runOther is RunLocal through localrun: a design problem, or a language
+// other than Python. It builds every case into one program, so a
+// compiled language compiles once.
+func runOther(ctx context.Context, q *leetcode.Question, lang, code, input string, v leetcode.Verdict) (leetcode.Verdict, error) {
+	spec, err := localrun.ParseSpec(q.MetaDataJSON)
+	if err == nil {
+		err = spec.Check(q.Slug)
+	}
+	if err != nil {
+		return v, err
+	}
+	cases, err := localrun.ParseCases(spec, input)
+	if err != nil {
+		return v, err
+	}
+	res, err := localrun.Run(ctx, lang, code, spec, cases, "")
+	if err != nil {
+		return v, err
+	}
+	if res.Compile != "" {
+		v.StatusCode, v.Status, v.Error = leetcode.StatusCompileError, "Compile Error", res.Compile
+		return v, nil
+	}
+	var stdout []string
+	for _, c := range res.Cases {
+		if c.Stdout != "" {
+			stdout = append(stdout, c.Stdout)
+		}
+	}
+	if f := res.Failed; f != nil {
+		v.StatusCode, v.Status = leetcode.StatusRuntimeError, f.Status
+		if f.Status == "Time Limit Exceeded" {
+			v.StatusCode = leetcode.StatusTimeLimit
+		}
+		v.Error = f.Msg
+		if f.Line > 0 {
+			v.Error = fmt.Sprintf("%s\nLine %d in Solution", f.Msg, f.Line)
+		}
+		if f.Case < len(cases) {
+			v.Input = cases[f.Case].Input
+		}
+		if f.Stdout != "" {
+			stdout = append(stdout, f.Stdout)
+		}
+		v.Stdout = strings.Join(stdout, "\n")
+		return v, nil
+	}
+	var want []string
+	if strings.TrimSpace(input) == strings.TrimSpace(q.TestInput()) {
+		want = leetcode.ExampleOutputs(q.Content)
+	}
+	for n, out := range res.Cases {
+		c := leetcode.Case{Input: cases[n].Input, Output: out.Output, Stdout: out.Stdout, Pass: true}
+		if n < len(want) {
+			c.Expected = want[n]
+			c.Pass, _ = leetcode.SameOutput(c.Output, c.Expected)
+		}
+		if c.Pass {
+			v.TotalCorrect++
+		}
+		v.TotalTestcases++
+		v.Cases = append(v.Cases, c)
+	}
+	v.Stdout = strings.Join(stdout, "\n")
+	return judged(v), nil
 }
 
 // HumanBytes is a size the way Finder says it ("48.2 MB").

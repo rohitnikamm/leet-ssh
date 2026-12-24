@@ -14,11 +14,13 @@ import (
 
 	"github.com/rohitnikamm/leet/internal/app"
 	"github.com/rohitnikamm/leet/internal/leetcode"
+	"github.com/rohitnikamm/leet/internal/localrun"
 )
 
 // Offline. leet notices it when LeetCode can't be reached (a sync, a
 // problem, a judge), says so in a pill at the top, and keeps working:
-// saved problems open, r runs Python on this Mac against the examples, and
+// saved problems open, r runs the solution on this Mac against the examples
+// (with its language's toolchain), and
 // s keeps the submit in a queue that is sent once LeetCode answers again
 // (the problem's lists show ⧗ meanwhile). Q, or Settings › Queue, shows the
 // queue; Settings › Save offline saves the offline lists now.
@@ -292,8 +294,8 @@ func (m *Model) offlinePill(w int) string {
 // runLocal is r while offline: the examples, on this Mac.
 func (p *problemView) runLocal(code, input string) tea.Cmd {
 	q, lang, b := p.q, p.lang, p.m.o.Backend
-	if lang != "python3" && lang != "python" {
-		return p.m.setFlash("Offline, r runs Python on this Mac; this is "+leetcode.LangBySlug(lang).Name+" · s still queues the submit", false)
+	if !localrun.Supports(lang) {
+		return p.m.setFlash("Offline, r runs "+localrun.Names()+" on this Mac; this is "+leetcode.LangBySlug(lang).Name+" · s still queues the submit", false)
 	}
 	c := p.startJudge(leetcode.KindRun, func(ctx context.Context) (leetcode.Verdict, error) {
 		v, err := b.RunLocal(ctx, q, lang, code, input)

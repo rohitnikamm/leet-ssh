@@ -249,9 +249,15 @@ LeetCode asks leet to slow down it waits a minute and shows what it already has.
 
 **Offline.** When LeetCode can't be reached, a **☁ Offline** pill shows at the top ("your work is
 saved and will sync") and leet keeps going. Problems saved for offline open as usual; `r` runs your
-Python solution on this Mac against the statement's examples, marked "tested on your Mac — not
-judged by LeetCode" (other languages need the network to run); and `s` keeps the submit, code as it
-is, in a queue, with a ⧗ beside the problem in every list. Once LeetCode answers again the queue goes
+solution on this Mac against the statement's examples, marked "tested on your Mac — not judged by
+LeetCode". It runs Python, JavaScript, TypeScript, Go, C++ and Swift, design problems (a class with
+several methods) included, with the toolchain this Mac already has: Python 3, Node 22.7 or newer
+for JavaScript and TypeScript, Go, and Apple's command line tools for C++ and Swift (leet says what
+to install when one is missing). A crash, a compile error or a case that runs past 10 seconds shows
+as it would on LeetCode, with the line in your code. Other languages, and outside Python the few
+problems LeetCode runs with its own driver (Clone Graph, Copy List with Random Pointer, Lowest
+Common Ancestor of a BST, Serialize and Deserialize Binary Tree), need the network to run; and `s`
+keeps the submit, code as it is, in a queue, with a ⧗ beside the problem in every list. Once LeetCode answers again the queue goes
 out in order, a few seconds apart, and each verdict arrives as a toast; `leet serve` sends it even
 with leet closed, and `leet sync` sends it from a terminal. Only LeetCode's Accepted marks a problem
 solved, on the day it's judged: a queue sent after midnight counts for the next day's streak. `Q`

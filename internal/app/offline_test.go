@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -273,6 +274,95 @@ func TestRunLocal(t *testing.T) {
 	}
 	if _, err := s.RunLocal(ctx, q, "java", "class Solution {}", q.TestInput()); !errors.Is(err, ErrLocalLang) {
 		t.Fatalf("java: %v", err)
+	} else if !strings.Contains(err.Error(), "Go") || !strings.Contains(err.Error(), "Swift") {
+		t.Fatalf("java: the message should name the languages that do run: %v", err)
+	}
+}
+
+// A design problem runs offline: the class is built and called in order.
+func TestRunLocalDesign(t *testing.T) {
+	if _, err := viz.Python(); err != nil {
+		t.Skip(err)
+	}
+	s, _, _ := newJudgeService(t)
+	q := &leetcode.Question{Slug: "lru-cache",
+		MetaDataJSON: `{"classname":"LRUCache","constructor":{"params":[{"type":"integer","name":"capacity"}]},"methods":[{"name":"get","params":[{"type":"integer","name":"key"}],"return":{"type":"integer"}},{"name":"put","params":[{"type":"integer","name":"key"},{"type":"integer","name":"value"}],"return":{"type":"void"}}],"systemdesign":true}`,
+		Examples:     []string{`["LRUCache","put","put","get","put","get","put","get","get","get"]` + "\n" + `[[2],[1,1],[2,2],[1],[3,3],[2],[4,4],[1],[3],[4]]`},
+		Content:      "<pre><strong>Input</strong>\n[&quot;LRUCache&quot;, &quot;put&quot;]\n<strong>Output</strong>\n[null, null, null, 1, null, -1, null, -1, 3, 4]\n\n<strong>Explanation</strong>\n</pre>",
+	}
+	code := `class LRUCache:
+    def __init__(self, capacity: int):
+        self.c, self.d = capacity, OrderedDict()
+
+    def get(self, key: int) -> int:
+        if key not in self.d:
+            return -1
+        self.d.move_to_end(key)
+        return self.d[key]
+
+    def put(self, key: int, value: int) -> None:
+        self.d[key] = value
+        self.d.move_to_end(key)
+        if len(self.d) > self.c:
+            self.d.popitem(last=False)
+`
+	ctx := context.Background()
+	v, err := s.RunLocal(ctx, q, "python3", code, q.TestInput())
+	if err != nil || !v.Local || !v.Accepted || len(v.Cases) != 1 {
+		t.Fatalf("lru: %+v, %v", v, err)
+	}
+	if c := v.Cases[0]; c.Output != "[null,null,null,1,null,-1,null,-1,3,4]" || c.Expected == "" {
+		t.Fatalf("lru case: %+v", c)
+	}
+	// Forgetting to evict: wrong at the 6th call.
+	v, err = s.RunLocal(ctx, q, "python3", strings.Replace(code, "self.d.popitem(last=False)", "pass", 1), q.TestInput())
+	if err != nil || v.Accepted || v.Status != "Wrong Answer" {
+		t.Fatalf("lru wrong: %+v, %v", v, err)
+	}
+}
+
+// Other languages run offline with their own toolchain (skipped when it
+// isn't installed): right, wrong, and one that doesn't build.
+func TestRunLocalGo(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip(err)
+	}
+	s, _, _ := newJudgeService(t)
+	q := &leetcode.Question{Slug: "two-sum",
+		MetaDataJSON: `{"name":"twoSum","params":[{"name":"nums","type":"integer[]"},{"name":"target","type":"integer"}],"return":{"type":"integer[]","size":2}}`,
+		Examples:     []string{"[2,7,11,15]\n9", "[3,2,4]\n6", "[3,3]\n6"},
+		Content:      `<pre><strong>Output:</strong> [0,1]</pre><pre><strong>Output:</strong> [1,2]</pre><pre><strong>Output:</strong> [0,1]</pre>`,
+	}
+	right := `func twoSum(nums []int, target int) []int {
+	fmt.Println("looking for", target)
+	seen := map[int]int{}
+	for i, n := range nums {
+		if j, ok := seen[target-n]; ok {
+			return []int{j, i}
+		}
+		seen[n] = i
+	}
+	return nil
+}`
+	ctx := context.Background()
+	v, err := s.RunLocal(ctx, q, "golang", right, q.TestInput())
+	if err != nil || !v.Local || !v.Accepted || v.TotalCorrect != 3 || v.Lang != "Go" {
+		t.Fatalf("right: %+v, %v", v, err)
+	}
+	if v.Cases[0].Stdout != "looking for 9" || !strings.Contains(v.Stdout, "looking for 6") {
+		t.Fatalf("stdout: %q / %q", v.Cases[0].Stdout, v.Stdout)
+	}
+	v, err = s.RunLocal(ctx, q, "golang", "func twoSum(nums []int, target int) []int {\n\treturn []int{0, 1}\n}", q.TestInput())
+	if err != nil || v.Accepted || v.TotalCorrect != 2 || v.Cases[1].Pass {
+		t.Fatalf("wrong: %+v, %v", v, err)
+	}
+	v, err = s.RunLocal(ctx, q, "golang", "func twoSum(nums []int, target int) []int {\n\treturn nums +\n}", q.TestInput())
+	if err != nil || v.StatusCode != leetcode.StatusCompileError || !strings.Contains(v.Error, "solution.go:3") || strings.Contains(v.Error, "# leetrun") {
+		t.Fatalf("compile: %+v, %v", v, err)
+	}
+	v, err = s.RunLocal(ctx, q, "golang", "func twoSum(nums []int, target int) []int {\n\tif target == 6 {\n\t\treturn []int{nums[9]}\n\t}\n\treturn []int{0, 1}\n}", q.TestInput())
+	if err != nil || v.StatusCode != leetcode.StatusRuntimeError || !strings.Contains(v.Error, "index out of range") || !strings.Contains(v.Error, "Line 3") || v.Input != "[3,2,4]\n6" {
+		t.Fatalf("crash: %+v, %v", v, err)
 	}
 }
 

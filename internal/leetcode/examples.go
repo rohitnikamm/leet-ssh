@@ -11,7 +11,7 @@ import (
 
 var (
 	reTag    = regexp.MustCompile(`(?s)<[^>]*>`)
-	reOutput = regexp.MustCompile(`^\s*Output\s*:\s*(.*)$`)
+	reOutput = regexp.MustCompile(`^\s*Output\s*(?::\s*(.*)|$)`)
 )
 
 // ExampleOutputs is the expected output of each example in a statement,
@@ -20,10 +20,18 @@ func ExampleOutputs(content string) []string {
 	text := strings.NewReplacer("<br>", "\n", "<br/>", "\n", "<br />", "\n", "</p>", "\n", "</pre>", "\n", "</div>", "\n").Replace(content)
 	text = html.UnescapeString(reTag.ReplaceAllString(text, ""))
 	var out []string
-	for _, l := range strings.Split(text, "\n") {
-		if m := reOutput.FindStringSubmatch(l); m != nil {
-			out = append(out, strings.TrimSpace(m[1]))
+	lines := strings.Split(text, "\n")
+	for i, l := range lines {
+		m := reOutput.FindStringSubmatch(l)
+		if m == nil {
+			continue
 		}
+		v := strings.TrimSpace(m[1])
+		if v == "" && strings.TrimSpace(l) == "Output" && i+1 < len(lines) {
+			// A design problem's: "Output" alone, its calls' results below.
+			v = strings.TrimSpace(lines[i+1])
+		}
+		out = append(out, v)
 	}
 	return out
 }

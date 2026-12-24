@@ -6,6 +6,10 @@ import (
 )
 
 func TestExampleOutputs(t *testing.T) {
+	design := "<pre><strong>Input</strong>\n[&quot;LRUCache&quot;, &quot;get&quot;]\n[[2], [1]]\n<strong>Output</strong>\n[null, -1]\n\n<strong>Explanation</strong>\nLRUCache c = new LRUCache(2);\n</pre>"
+	if got := ExampleOutputs(design); !slices.Equal(got, []string{"[null, -1]"}) {
+		t.Fatalf("design: the output is on the line after Output: %q", got)
+	}
 	q := threeSum(t)
 	if got := ExampleOutputs(q.Content); !slices.Equal(got, []string{"[[-1,-1,2],[-1,0,1]]", "[]", "[[0,0,0]]"}) {
 		t.Fatalf("3sum %q", got)

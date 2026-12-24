@@ -97,7 +97,7 @@ func TestOfflineProbe(t *testing.T) {
 	}
 }
 
-// r offline runs Python on this Mac, labelled as such.
+// r offline runs the solution on this Mac, labelled as such.
 func TestOfflineRun(t *testing.T) {
 	for _, sz := range []struct{ w, h int }{{120, 40}, {80, 24}} {
 		t.Run(fmt.Sprintf("%dx%d", sz.w, sz.h), func(t *testing.T) {
@@ -115,12 +115,20 @@ func TestOfflineRun(t *testing.T) {
 			golden.RequireEqual(t, []byte(v))
 		})
 	}
-	// Not Python: it says so.
+	// Go runs here too.
 	m, f := offlineModel(t, 120, 40)
+	m.prob.lang = "golang"
+	f.EnsureSolution(f.q, "golang")
+	judgeKeys(m, "r")
+	if len(f.local) != 1 {
+		t.Fatalf("go: %v %q", f.local, m.flash)
+	}
+	// Java doesn't: it says which do.
+	m, f = offlineModel(t, 120, 40)
 	m.prob.lang = "java"
 	f.EnsureSolution(f.q, "java")
 	judgeKeys(m, "r")
-	if len(f.local) != 0 || !strings.Contains(m.flash, "runs Python on this Mac") {
+	if len(f.local) != 0 || !strings.Contains(m.flash, "Python, JavaScript, TypeScript, Go, C++ and Swift") || !strings.Contains(m.flash, "s still queues") {
 		t.Fatalf("java: %v %q", f.local, m.flash)
 	}
 }
