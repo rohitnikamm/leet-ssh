@@ -294,7 +294,7 @@ func diffBar(st Styles, d string, done, total, w int) string {
 			filled = 1
 		}
 	}
-	return st.Difficulty(d).Render(strings.Repeat("━", filled)) + st.Faint.Render(strings.Repeat("━", w-filled))
+	return st.Difficulty(d).Render(strings.Repeat("━", filled)) + st.Rule.Render(strings.Repeat("━", w-filled))
 }
 
 func (h *homeView) listsBox(m *Model, w int) string {

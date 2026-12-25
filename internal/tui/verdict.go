@@ -655,7 +655,7 @@ func (v *verdictView) body(w int) []string {
 				add("", l)
 			}
 			if v.rate != nil {
-				add("", st.Faint.Render(strings.Repeat("┄", max(w, 4))), "")
+				add("", st.Rule.Render(strings.Repeat("┄", max(w, 4))), "")
 				v.rateLine = lineCount(out)
 				add(v.rate.view(v.m, w)...)
 			}
@@ -865,7 +865,7 @@ func (v *verdictView) lower(inner, top, topLines int) []string {
 		if !v.rate.done && room-len(rate)-2 < 12 {
 			rate = v.rate.compactView(v.m, inner)
 		}
-		rate = append([]string{"", st.Faint.Render(strings.Repeat("┄", max(inner, 4))), ""}, rate...)
+		rate = append([]string{"", st.Rule.Render(strings.Repeat("┄", max(inner, 4))), ""}, rate...)
 	}
 	out := append([]string{""}, v.charts(inner, room-len(rate))...)
 	if v.rate != nil {

@@ -647,7 +647,7 @@ func (p *problemView) threadView(w int) string {
 	default:
 		for _, r := range t.replies {
 			for _, l := range p.commentRow(w-4, r, false, 0) {
-				out = append(out, "    "+st.Faint.Render("│")+l)
+				out = append(out, "    "+st.Rule.Render("│")+l)
 			}
 		}
 	}

@@ -249,7 +249,7 @@ func memoryBar(st Styles, p float64) string {
 	case p >= 0.4:
 		c = st.T.Medium
 	}
-	return st.r.NewStyle().Foreground(c).Render(strings.Repeat("▰", n)) + st.Faint.Render(strings.Repeat("▱", 8-n))
+	return st.r.NewStyle().Foreground(c).Render(strings.Repeat("▰", n)) + st.Rule.Render(strings.Repeat("▱", 8-n))
 }
 
 func (r *reviewView) view(m *Model) string {
@@ -388,7 +388,7 @@ func (r *reviewView) view(m *Model) string {
 		}
 	}
 	var hints []string
-	hints = append(hints, "", st.Faint.Render(strings.Repeat("┄", max(cw-6, 4))), "")
+	hints = append(hints, "", st.Rule.Render(strings.Repeat("┄", max(cw-6, 4))), "")
 	hints = append(hints, wrapLines(st.Muted, "enter practise it again: a fresh file, your old attempts one key away (A)", cw-4)...)
 	if due > 0 {
 		hints = append(hints, wrapLines(st.Muted, fmt.Sprintf("p starts a session of the %d due, weakest pattern first", due), cw-4)...)

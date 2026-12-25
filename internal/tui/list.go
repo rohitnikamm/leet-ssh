@@ -380,7 +380,7 @@ func bar(st Styles, done, total, w int) string {
 			filled = 1
 		}
 	}
-	return st.Accent.Render(strings.Repeat("━", filled)) + st.Faint.Render(strings.Repeat("━", w-filled))
+	return st.Accent.Render(strings.Repeat("━", filled)) + st.Rule.Render(strings.Repeat("━", w-filled))
 }
 
 // rowHits notes a click region on each row l shows, the page's first row

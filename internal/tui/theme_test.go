@@ -178,3 +178,34 @@ func TestMarkdownFollowsTheme(t *testing.T) {
 		t.Error("statement text is not in the theme's colour")
 	}
 }
+
+// Faint text reads on a see-through terminal: it sits 70% of the way from the
+// theme's faint colour to its muted one, and stays dimmer than muted.
+func TestFaintTextReads(t *testing.T) {
+	r := colourRenderer(termenv.TrueColor)
+	for _, th := range themes {
+		st := NewStyles(r, th)
+		want := Color{Light: mix(th.Faint.Light, th.Muted.Light, 0.7), Dark: mix(th.Faint.Dark, th.Muted.Dark, 0.7)}
+		if got := st.Faint.GetForeground(); got != want {
+			t.Errorf("%s: faint text is %v, want %v", th.Name, got, want)
+		}
+		if got := st.Rule.GetForeground(); got != th.Faint {
+			t.Errorf("%s: rules are %v, want the faint colour %v", th.Name, got, th.Faint)
+		}
+	}
+}
+
+// Lines and the empty part of a bar keep the dark faint colour, so brighter
+// faint text doesn't make the screens busier.
+func TestTracksStayDark(t *testing.T) {
+	st := NewStyles(colourRenderer(termenv.TrueColor), themes[0])
+	dark := strings.Split(st.Rule.Render("x"), "x")[0]
+	for name, out := range map[string]string{
+		"list bar":       bar(st, 1, 4, 12),
+		"difficulty bar": diffBar(st, "Easy", 1, 4, 12),
+	} {
+		if !strings.Contains(out, dark+"━") {
+			t.Errorf("%s: the empty track is not in the dark faint colour: %q", name, out)
+		}
+	}
+}

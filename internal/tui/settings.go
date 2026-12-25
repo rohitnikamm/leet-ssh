@@ -434,7 +434,7 @@ func (m *Model) settingsPage(w, h int) string {
 			m.settingHits(l.row, pad0+2, top+1+k, iw, labelW)
 		}
 	}
-	body = append(body, st.Faint.Render(strings.Repeat("╌", iw)))
+	body = append(body, st.Rule.Render(strings.Repeat("╌", iw)))
 	body = append(body, note...)
 	for len(note) < noteH && len(body)+2 < h-top {
 		body = append(body, "") // the card keeps its height as notes change

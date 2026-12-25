@@ -275,7 +275,7 @@ func legend(st Styles, cs []diffCount) []string {
 func splitBar(st Styles, cs []diffCount, w int, labels bool) []string {
 	_, tot := sums(cs)
 	if tot == 0 || w < 3*4+2 {
-		return []string{st.Faint.Render(strings.Repeat("━", max(w, 0)))}
+		return []string{st.Rule.Render(strings.Repeat("━", max(w, 0)))}
 	}
 	gaps := len(cs) - 1
 	ws := make([]int, len(cs))

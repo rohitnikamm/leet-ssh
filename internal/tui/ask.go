@@ -502,7 +502,7 @@ func (p *problemView) askHeadLines(w int) []string {
 		}
 		out = append(out, "  "+st.Faint.Render(ansi.Truncate("Not NeetCode's or the community's solutions. Refreshed with every question.", w-2, "…")))
 	}
-	return append(out, st.Faint.Render(strings.Repeat("─", max(w, 1))))
+	return append(out, st.Rule.Render(strings.Repeat("─", max(w, 1))))
 }
 
 // askFoot is the input box and the keys under it.
@@ -510,7 +510,7 @@ func (p *problemView) askFoot(w int) []string {
 	st := p.m.st
 	a := &p.ask
 	var out []string
-	out = append(out, st.Faint.Render(strings.Repeat("─", max(w, 1))))
+	out = append(out, st.Rule.Render(strings.Repeat("─", max(w, 1))))
 	var in string
 	if len(a.input) == 0 {
 		in = st.Faint.Render("Ask about this problem…")
@@ -658,7 +658,7 @@ func (p *problemView) turnLines(t ask.Turn, w int) []string {
 	if t.Role == "you" {
 		out := []string{st.Accent.Render("You")}
 		for _, l := range strings.Split(wrapText(t.Text, w-2), "\n") {
-			out = append(out, st.Faint.Render("│ ")+st.Text.Render(l))
+			out = append(out, st.Rule.Render("│ ")+st.Text.Render(l))
 		}
 		return append(out, "")
 	}

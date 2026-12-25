@@ -350,7 +350,7 @@ func (p *problemView) playBar(t *viz.Trace, iw int) string {
 		if n > 1 {
 			f = v.step * (bw - 1) / (n - 1)
 		}
-		bar = st.Accent.Render(strings.Repeat("━", f)+"●") + st.Faint.Render(strings.Repeat("━", bw-1-f))
+		bar = st.Accent.Render(strings.Repeat("━", f)+"●") + st.Rule.Render(strings.Repeat("━", bw-1-f))
 	}
 	return ctrl + "  " + bar + "  " + st.Text.Render(count) + "  " + st.Muted.Render(speed)
 }

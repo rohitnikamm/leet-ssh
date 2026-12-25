@@ -35,7 +35,9 @@ func NewStyles(r *lipgloss.Renderer, t Theme) Styles {
 	cSelBg, cEasy, cMedium, cHard, cOnPill := t.Highlight, t.Easy, t.Medium, t.Hard, t.OnAccent
 	s.Text = ns().Foreground(cText)
 	s.Muted = ns().Foreground(cMuted)
-	s.Faint = ns().Foreground(cFaint)
+	// Faint text sits most of the way to muted so it reads on a see-through
+	// terminal; rules and empty tracks keep the faint colour itself.
+	s.Faint = ns().Foreground(Color{Light: mix(cFaint.Light, cMuted.Light, 0.7), Dark: mix(cFaint.Dark, cMuted.Dark, 0.7)})
 	s.Accent = ns().Foreground(cAccent)
 	s.Bold = ns().Foreground(cText).Bold(true)
 	s.Brand = ns().Foreground(cOnPill).Background(cAccent).Bold(true).Padding(0, 1)
