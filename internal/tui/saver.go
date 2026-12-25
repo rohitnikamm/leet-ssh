@@ -147,6 +147,9 @@ func (m *Model) newListUpdate(msg newListMsg) tea.Cmd {
 	s.busy = false
 	if msg.err != nil {
 		s.err = msg.err.Error()
+		if app.IsOffline(msg.err) {
+			s.err = "You're offline · a new list needs LeetCode"
+		}
 		return nil
 	}
 	if s.slug != "" {

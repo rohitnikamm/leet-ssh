@@ -165,6 +165,8 @@ type Backend interface {
 	SetStar(list, slug string, on bool) error
 	NewStarList(ctx context.Context, name string) (StarList, error)
 	PendingStars() int
+	// MoreStarLists is how many lists LeetCode left out of its answer.
+	MoreStarLists() int
 	OfflineInfo() OfflineReport
 	AskProviders() []AskProvider
 	AskSignedIn(ctx context.Context, provider string) (known, ok bool)
@@ -227,6 +229,14 @@ type Service struct {
 	queueMu   sync.Mutex // queue.json, in this process
 	starsMu   sync.Mutex // stars.json, in this process
 	starsSend sync.Mutex // one sender of the star changes at a time
+	// pending is PendingStars' answer for stars.json as last seen.
+	pending struct {
+		sync.Mutex
+		ok   bool
+		mod  time.Time
+		size int64
+		n    int
+	}
 	replayMu  sync.Mutex // one replay of the queue at a time
 	queueKick chan struct{}
 	kickOnce  sync.Once

@@ -43,7 +43,7 @@ func TestMyLists(t *testing.T) {
 		{"slug":"abc123","name":"Before the onsite","isPublicFavorite":true,"questionNumber":8}],"hasMore":false,"totalLength":2}}}`}}
 	srv := httptest.NewServer(f.handler())
 	defer srv.Close()
-	ls, err := testClient(srv.URL).MyLists(context.Background())
+	ls, _, err := testClient(srv.URL).MyLists(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestNewList(t *testing.T) {
 
 func TestListsSignedOut(t *testing.T) {
 	c := New("", "")
-	if _, err := c.MyLists(context.Background()); err != ErrSignedOut {
+	if _, _, err := c.MyLists(context.Background()); err != ErrSignedOut {
 		t.Errorf("MyLists: %v", err)
 	}
 	if err := c.AddToList(context.Background(), "a", "b"); err != ErrSignedOut {
@@ -193,5 +193,18 @@ func TestListChangeAlreadySo(t *testing.T) {
 	var le *ListError
 	if err == nil || IsAlreadyDone(err) || errors.As(err, &le) || !strings.Contains(err.Error(), "something new") {
 		t.Errorf("add, not in the list read back: %v", err)
+	}
+}
+
+// LeetCode sends one page of lists and has no way to ask for the next;
+// MyLists says how many it left out.
+func TestMyListsMore(t *testing.T) {
+	f := &fakeLists{reply: map[string]string{"myCreatedFavoriteList": `{"data":{"myCreatedFavoriteList":{"favorites":[
+		{"slug":"oiooe5ev","name":"Favorite","isPublicFavorite":false,"questionNumber":2}],"hasMore":true,"totalLength":121}}}`}}
+	srv := httptest.NewServer(f.handler())
+	defer srv.Close()
+	ls, more, err := testClient(srv.URL).MyLists(context.Background())
+	if err != nil || len(ls) != 1 || more != 120 {
+		t.Errorf("lists %v, more %d, err %v; want 1 list and 120 more", ls, more, err)
 	}
 }

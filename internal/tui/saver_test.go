@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -344,5 +346,33 @@ func TestEmptyStarsShow(t *testing.T) {
 	press(m, "+")
 	if !strings.Contains(m.View(), m.st.Muted.Render("☆ ")) {
 		t.Error("the card's ☆ isn't drawn in the muted colour")
+	}
+}
+
+// LeetCode left some lists out of its answer: Starred says how many, and
+// where they are.
+func TestStarredMoreLists(t *testing.T) {
+	for _, sz := range [][2]int{{120, 40}, {60, 20}} {
+		f := starredFake(t)
+		f.moreLists = 20
+		m := sized(newTestModel(f), sz[0], sz[1])
+		press(m, "5")
+		v := m.View()
+		if !strings.Contains(ansi.Strip(v), "20 more on leetcode.com") {
+			t.Errorf("%dx%d: no line for the lists left out", sz[0], sz[1])
+		}
+		checkFrame(t, v, sz[0], sz[1])
+	}
+}
+
+// Offline, a new list says so in words, not with the network's error.
+func TestNewListOffline(t *testing.T) {
+	f := starredFake(t)
+	m := sized(newTestModel(f), 120, 40)
+	f.newListErr = &url.Error{Op: "Post", URL: "https://leetcode.com/graphql", Err: errors.New("proxyconnect tcp: dial tcp 127.0.0.1:9: connect: connection refused")}
+	press(m, "3+nOnsite\r")
+	v := ansi.Strip(m.View())
+	if strings.Contains(v, "dial tcp") || !strings.Contains(v, "offline") {
+		t.Errorf("the card shows the network's error:\n%s", v)
 	}
 }

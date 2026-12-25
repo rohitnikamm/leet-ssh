@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -30,6 +31,7 @@ type listSite struct {
 	failN  int                 // this many more changes answer HTTP 500
 	down   atomic.Bool
 	reject atomic.Bool // every request answers 403 (expired cookies)
+	more   int         // lists LeetCode leaves out of its answer
 	// Run before a change, and before a list's problems are answered (with
 	// the problems as they were when asked), outside the lock.
 	onChange, onList func()
@@ -90,7 +92,7 @@ func newStarService(t *testing.T) (*Service, *listSite) {
 			for _, sl := range site.order {
 				fs = append(fs, fmt.Sprintf(`{"slug":%q,"name":%q,"isPublicFavorite":false,"questionNumber":%d}`, sl, site.names[sl], len(site.slugs[sl])))
 			}
-			fmt.Fprintf(w, `{"data":{"myCreatedFavoriteList":{"favorites":[%s],"hasMore":false,"totalLength":%d}}}`, strings.Join(fs, ","), len(fs))
+			fmt.Fprintf(w, `{"data":{"myCreatedFavoriteList":{"favorites":[%s],"hasMore":%v,"totalLength":%d}}}`, strings.Join(fs, ","), site.more > 0, len(fs)+site.more)
 		case strings.Contains(req.Query, "favoriteQuestionList"):
 			var qs []string
 			for _, s := range snapshot {
@@ -440,5 +442,92 @@ func TestStarFailureBacksOff(t *testing.T) {
 	_, _ = s.ReplayStars(ctx)
 	if s.PendingStars() != 0 {
 		t.Errorf("still pending after failing for more than a day")
+	}
+}
+
+// Lists LeetCode leaves out are counted, so leet can say so.
+func TestMoreStarLists(t *testing.T) {
+	s, site := newStarService(t)
+	site.more = 20
+	if _, err := s.RefreshStars(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if n := s.MoreStarLists(); n != 20 {
+		t.Errorf("MoreStarLists = %d, want 20", n)
+	}
+}
+
+// A stars.json that can't be read is set aside, and stars work again.
+func TestStarsFileDamaged(t *testing.T) {
+	s, _ := newStarService(t)
+	if err := os.WriteFile(s.starsPath(), []byte(`{"lists": [`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetStar("fav", "3sum", true); err != nil {
+		t.Fatalf("SetStar on a damaged file: %v", err)
+	}
+	if got := starsIn(s.StarLists(), "fav"); got != nil {
+		t.Logf("lists after: %v", got)
+	}
+	if n := s.PendingStars(); n != 1 {
+		t.Errorf("PendingStars = %d, want 1", n)
+	}
+	bad, _ := filepath.Glob(s.starsPath() + ".bad*")
+	if len(bad) != 1 {
+		t.Errorf("the damaged file wasn't set aside: %v", bad)
+	}
+}
+
+// PendingStars runs on every frame the save card is open: it doesn't read
+// stars.json again while the file is unchanged.
+func TestPendingStarsCached(t *testing.T) {
+	s, site := newStarService(t)
+	site.down.Store(true)
+	_ = s.SetStar("fav", "3sum", true)
+	_ = s.SetStar("fav", "lru-cache", true)
+	if n := s.PendingStars(); n != 2 {
+		t.Fatalf("PendingStars = %d, want 2", n)
+	}
+	fi, err := os.Stat(s.starsPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Same size and time, different bytes: a read would see no changes.
+	b, _ := os.ReadFile(s.starsPath())
+	if err := os.WriteFile(s.starsPath(), []byte(strings.Repeat(" ", len(b)-2)+"{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_ = os.Chtimes(s.starsPath(), fi.ModTime(), fi.ModTime())
+	if n := s.PendingStars(); n != 2 {
+		t.Errorf("PendingStars read the file again: %d", n)
+	}
+}
+
+// Another leet sends a star while this one reads the lists: what this one
+// keeps has that star (it reads again).
+func TestRefreshAfterOtherSend(t *testing.T) {
+	s, site := newStarService(t)
+	other, err := NewService(s.Paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	other.NewClient = s.NewClient
+	ctx := context.Background()
+	var once sync.Once
+	site.onList = func() {
+		once.Do(func() {
+			if err := other.SetStar("fav", "3sum", true); err != nil {
+				t.Error(err)
+			}
+			if _, err := other.ReplayStars(ctx); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	if _, err := s.RefreshStars(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(starsIn(s.StarLists(), "fav"), "3sum") {
+		t.Errorf("the other leet's star is gone: %v", starsIn(s.StarLists(), "fav"))
 	}
 }

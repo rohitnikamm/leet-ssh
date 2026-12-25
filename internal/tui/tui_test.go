@@ -48,6 +48,7 @@ type fakeBackend struct {
 	starsErr   error    // RefreshStars and NewStarList fail with it
 	refreshes  int
 	newListErr error
+	moreLists  int // MoreStarLists
 	// offline
 	local        []string // RunLocal calls: slug:input
 	localV       *leetcode.Verdict
@@ -1307,3 +1308,9 @@ func (f *fakeBackend) NewStarList(_ context.Context, name string) (app.StarList,
 }
 
 func (f *fakeBackend) PendingStars() int { return 0 }
+
+func (f *fakeBackend) MoreStarLists() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.moreLists
+}

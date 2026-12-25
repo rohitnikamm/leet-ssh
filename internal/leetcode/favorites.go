@@ -41,10 +41,12 @@ const myListsQuery = `query myCreatedFavoriteList {
   myCreatedFavoriteList { favorites { slug name isPublicFavorite questionNumber } hasMore totalLength }
 }`
 
-// MyLists is the lists the user made, Favorite first as LeetCode orders them.
-func (c *Client) MyLists(ctx context.Context) ([]List, error) {
+// MyLists is the lists the user made, Favorite first as LeetCode orders them,
+// and how many more LeetCode left out (it sends one page, with no way to ask
+// for the next).
+func (c *Client) MyLists(ctx context.Context) ([]List, int, error) {
 	if !c.SignedIn() {
-		return nil, ErrSignedOut
+		return nil, 0, ErrSignedOut
 	}
 	var d struct {
 		L struct {
@@ -54,16 +56,22 @@ func (c *Client) MyLists(ctx context.Context) ([]List, error) {
 				Public         bool   `json:"isPublicFavorite"`
 				QuestionNumber int    `json:"questionNumber"`
 			} `json:"favorites"`
+			HasMore bool `json:"hasMore"`
+			Total   int  `json:"totalLength"`
 		} `json:"myCreatedFavoriteList"`
 	}
 	if err := c.GraphQL(ctx, myListsQuery, nil, &d); err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	out := make([]List, 0, len(d.L.Favorites))
 	for _, f := range d.L.Favorites {
 		out = append(out, List{Slug: f.Slug, Name: f.Name, Public: f.Public, Count: f.QuestionNumber})
 	}
-	return out, nil
+	more := 0
+	if d.L.HasMore {
+		more = max(d.L.Total-len(out), 0)
+	}
+	return out, more, nil
 }
 
 // ListProblems is every problem in one of the user's lists.

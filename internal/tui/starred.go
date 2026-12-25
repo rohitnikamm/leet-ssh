@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 type starsState struct {
 	lists   []app.StarList
 	of      map[string][]string // problem slug -> the names of the lists holding it
+	more    int                 // lists LeetCode left out
 	loading bool
 	loaded  bool      // read from LeetCode in this session
 	at      time.Time // when
@@ -89,6 +91,7 @@ func (m *Model) starsUpdate(msg starsMsg) tea.Cmd {
 	if msg.err == nil {
 		m.stars.loaded, m.stars.at = true, m.o.Now()
 	}
+	m.stars.more = m.o.Backend.MoreStarLists()
 	m.applyStars(msg.lists)
 	return nil
 }
@@ -121,6 +124,12 @@ func (s *starredView) setLists(ls []app.StarList) {
 		return
 	}
 	s.c = newCuratedView(s.m, l)
+	s.c.note = func() string {
+		if n := s.m.stars.more; n > 0 {
+			return fmt.Sprintf("+%d more on leetcode.com", n)
+		}
+		return ""
+	}
 	s.c.plist.SetDelegate(problemDelegate{st: &s.m.st, showRate: true}) // every row is starred: no ★
 	s.c.empty = starredEmpty
 	s.c.resize(s.w, s.h)

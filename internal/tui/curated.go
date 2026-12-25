@@ -18,7 +18,8 @@ type curatedView struct {
 	m      *Model
 	list   lists.List
 	group  int
-	focus  int // 0 patterns, 1 problems
+	focus  int           // 0 patterns, 1 problems
+	note   func() string // a faint line under the patterns, if any
 	gOff   int
 	plist  list.Model
 	w, h   int
@@ -192,6 +193,13 @@ func (c *curatedView) view() string {
 	rows = append(rows, title+strings.Repeat(" ", max(1, c.leftW-4-lipgloss.Width(title)-7))+st.Muted.Render(fmt.Sprintf("%3d/%-3d", done, total)))
 	rows = append(rows, c.m.splitHeader(c.m.countsList(c.list), c.leftW-4))
 	visible := innerH - 2
+	note := ""
+	if c.note != nil {
+		note = c.note()
+	}
+	if note != "" {
+		visible = max(visible-2, 1) // a blank line, then the note
+	}
 	if c.group < c.gOff {
 		c.gOff = c.group
 	}
@@ -233,6 +241,9 @@ func (c *curatedView) view() string {
 		} else {
 			rows = append(rows, "  "+st.Text.Render(name)+pad+" "+countS)
 		}
+	}
+	if note != "" && len(rows)+2 <= innerH {
+		rows = append(rows, "", st.Muted.Render(ansi.Truncate(note, c.leftW-4, "…")))
 	}
 	leftStyle, rightStyle := st.PaneFocused, st.Pane
 	if c.focus == 1 {

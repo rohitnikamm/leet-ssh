@@ -206,6 +206,7 @@ func New(o Options) *Model {
 	m.companies = newCompaniesView(m)
 	m.all = newAllView(m)
 	m.starred = newStarredView(m)
+	m.stars.more = o.Backend.MoreStarLists()
 	m.applyStars(o.Backend.StarLists())
 	m.seenSignIn = o.Backend.SignInStatus().At
 	m.syncEvery = syncInterval(o.Backend.Settings()["sync_interval"])

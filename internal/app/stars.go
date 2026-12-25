@@ -46,6 +46,11 @@ type starsFile struct {
 	Lists   []StarList   `json:"lists"`
 	Fetched time.Time    `json:"fetched,omitzero"`
 	Pending []starChange `json:"pending,omitempty"`
+	// More is how many lists LeetCode left out of its answer.
+	More int `json:"more,omitempty"`
+	// Gen goes up when a leet changes Lists from its own sends, so a
+	// refresh in another leet knows that what it read may be older.
+	Gen int `json:"gen,omitempty"`
 }
 
 const (
@@ -76,7 +81,14 @@ func (s *Service) withStars(f func(sf *starsFile) bool) error {
 	var sf starsFile
 	if b, err := os.ReadFile(s.starsPath()); err == nil {
 		if err := json.Unmarshal(b, &sf); err != nil {
-			return fmt.Errorf("stars.json: %w", err)
+			// Damaged: set it aside and start again. The lists come back
+			// from LeetCode; changes not sent yet are in the copy.
+			bad := fmt.Sprintf("%s.bad-%d", s.starsPath(), s.Now().Unix())
+			log.Warn("stars.json can't be read; set aside", "copy", bad, "err", err)
+			if err := os.Rename(s.starsPath(), bad); err != nil {
+				return fmt.Errorf("stars.json: %w", err)
+			}
+			sf = starsFile{}
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -130,10 +142,34 @@ func (s *Service) StarLists() []StarList {
 	return out
 }
 
-// PendingStars is how many changes LeetCode hasn't had yet.
+// PendingStars is how many changes LeetCode hasn't had yet. It is asked
+// on every frame the save card is open, so it reads stars.json again only
+// when the file has changed.
 func (s *Service) PendingStars() int {
+	fi, err := os.Stat(s.starsPath())
+	var mod time.Time
+	var size int64
+	if err == nil {
+		mod, size = fi.ModTime(), fi.Size()
+	}
+	c := &s.pending
+	c.Lock()
+	defer c.Unlock()
+	if c.ok && c.mod.Equal(mod) && c.size == size {
+		return c.n
+	}
 	n := 0
-	_ = s.withStars(func(sf *starsFile) bool { n = len(sf.Pending); return false })
+	if s.withStars(func(sf *starsFile) bool { n = len(sf.Pending); return false }) != nil {
+		return 0
+	}
+	c.ok, c.mod, c.size, c.n = true, mod, size, n
+	return n
+}
+
+// MoreStarLists is how many of the user's lists LeetCode left out.
+func (s *Service) MoreStarLists() int {
+	n := 0
+	_ = s.withStars(func(sf *starsFile) bool { n = sf.More; return false })
 	return n
 }
 
@@ -236,6 +272,7 @@ func (s *Service) settle(c starChange, done, drop, tried bool) error {
 		}
 		sf.Pending = slices.Delete(sf.Pending, i, i+1)
 		if done {
+			sf.Gen++
 			for j := range sf.Lists {
 				if sf.Lists[j].Slug == c.List {
 					sf.Lists[j].Slugs = setIn(sf.Lists[j].Slugs, c.Slug, c.On)
@@ -304,13 +341,44 @@ func (s *Service) RefreshStars(ctx context.Context) ([]StarList, error) {
 	if _, err := s.replayStars(ctx); err != nil && waitForSignIn(ctx, err) {
 		return s.StarLists(), err
 	}
+	// Another leet may send a change while this one reads: then what was
+	// read can be older than stars.json, and it is read again.
+	var out []StarList
+	for try := 0; ; try++ {
+		gen := 0
+		if err := s.withStars(func(sf *starsFile) bool { gen = sf.Gen; return false }); err != nil {
+			return nil, err
+		}
+		lists, more, err := s.readStarLists(ctx)
+		if err != nil {
+			return s.StarLists(), err
+		}
+		stale := false
+		err = s.withStars(func(sf *starsFile) bool {
+			if sf.Gen != gen && try < 2 {
+				stale = true
+				return false
+			}
+			sf.Lists, sf.More, sf.Fetched = lists, more, s.Now()
+			out = sf.applied()
+			return true
+		})
+		if !stale {
+			return out, err
+		}
+	}
+}
+
+// readStarLists reads the lists and their problems from LeetCode.
+func (s *Service) readStarLists(ctx context.Context) ([]StarList, int, error) {
 	var lists []StarList
+	more := 0
 	err := s.withAuth(ctx, func(c *leetcode.Client) error {
-		ls, err := c.MyLists(ctx)
+		ls, n, err := c.MyLists(ctx)
 		if err != nil {
 			return err
 		}
-		lists = lists[:0]
+		lists, more = lists[:0], n
 		for _, l := range ls {
 			ps, err := c.ListProblems(ctx, l.Slug)
 			if err != nil {
@@ -324,16 +392,7 @@ func (s *Service) RefreshStars(ctx context.Context) ([]StarList, error) {
 		}
 		return nil
 	})
-	if err != nil {
-		return s.StarLists(), err
-	}
-	var out []StarList
-	err = s.withStars(func(sf *starsFile) bool {
-		sf.Lists, sf.Fetched = lists, s.Now()
-		out = sf.applied()
-		return true
-	})
-	return out, err
+	return lists, more, err
 }
 
 // NewStarList makes an empty list on LeetCode and keeps it.
@@ -350,6 +409,7 @@ func (s *Service) NewStarList(ctx context.Context, name string) (StarList, error
 	sl := StarList{Slug: l.Slug, Name: l.Name, Slugs: []string{}}
 	err = s.withStars(func(sf *starsFile) bool {
 		sf.Lists = append(sf.Lists, sl)
+		sf.Gen++
 		return true
 	})
 	return sl, err
