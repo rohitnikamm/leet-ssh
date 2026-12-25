@@ -5,9 +5,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/muesli/termenv"
 
 	"github.com/rohitnikamm/leet/internal/app"
 )
@@ -323,5 +325,24 @@ func TestSaveCardWhileReading(t *testing.T) {
 	press(m, "3+")
 	if !strings.Contains(ansi.Strip(m.View()), "Reading your lists from LeetCode") {
 		t.Error("no reading line")
+	}
+}
+
+// The ☆ on a list the problem isn't in, and on an unstarred title, is
+// dim but visible: the faint colour vanished on the card in Ghostty.
+func TestEmptyStarsShow(t *testing.T) {
+	f := starredFake(t)
+	m := New(Options{Backend: f, Renderer: colourRenderer(termenv.TrueColor), Now: func() time.Time { return now }, NoFetch: true, ReduceMotion: true})
+	m.SetProblems(fixtureProblems())
+	m.SetProfile(fixtureProfile(f))
+	sized(m, 140, 40)
+	feed(m, m.openProblem("valid-anagram", "NeetCode 150 › Arrays & Hashing"))
+	m.Update(questionMsg{slug: "valid-anagram", q: f.q})
+	if !strings.Contains(m.View(), m.st.Muted.Render("☆")) {
+		t.Error("the title's ☆ isn't drawn in the muted colour")
+	}
+	press(m, "+")
+	if !strings.Contains(m.View(), m.st.Muted.Render("☆ ")) {
+		t.Error("the card's ☆ isn't drawn in the muted colour")
 	}
 }

@@ -603,7 +603,7 @@ func (p *problemView) starNames() string {
 		if !p.m.o.Backend.SignedIn() {
 			return ""
 		}
-		return "  " + st.Faint.Render("☆") // + saves it to a list
+		return "  " + st.Muted.Render("☆") // + saves it to a list
 	}
 	return "  " + st.Medium.Render("★ ") + st.Muted.Render(strings.Join(names, " · "))
 }

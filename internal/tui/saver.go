@@ -217,7 +217,7 @@ func (s *saver) view(m *Model) string {
 		for i := from; i < to; i++ {
 			l := m.stars.lists[i]
 			in := slices.Contains(l.Slugs, s.slug)
-			star, mark := st.Faint.Render("☆ "), "  "
+			star, mark := st.Muted.Render("☆ "), "  "
 			if in {
 				star, mark = st.Medium.Render("★ "), st.Good.Render("✓")+" "
 			}
