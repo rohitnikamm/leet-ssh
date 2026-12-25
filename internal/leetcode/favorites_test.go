@@ -166,3 +166,32 @@ func TestListChangeNoAnswer(t *testing.T) {
 		t.Error("a new list with no slug is not a list")
 	}
 }
+
+// LeetCode's real answer to a change already made: no answer, and an
+// error saying so (seen live on 2026-12-25). It counts as done. With some
+// other error, the list is read: the problem already where it should be
+// is done too.
+func TestListChangeAlreadySo(t *testing.T) {
+	f := &fakeLists{reply: map[string]string{
+		"removeQuestionFromFavoriteV2": `{"data":{"removeQuestionFromFavoriteV2":null},"errors":[{"message":"🐸☕question not in list"}]}`,
+		"addQuestionToFavoriteV2":      `{"data":{"addQuestionToFavoriteV2":null},"errors":[{"message":"something new"}]}`,
+		"favoriteQuestionList":         `{"data":{"favoriteQuestionList":{"questions":[{"difficulty":"EASY","questionFrontendId":"1","title":"Two Sum","titleSlug":"two-sum","topicTags":[],"acRate":50}],"totalLength":1,"hasMore":false}}}`,
+	}}
+	srv := httptest.NewServer(f.handler())
+	defer srv.Close()
+	c := testClient(srv.URL)
+	if err := c.RemoveFromList(context.Background(), "fav", "lru-cache"); !IsAlreadyDone(err) || strings.Contains(err.Error(), "🐸") {
+		t.Errorf("remove: %v", err)
+	}
+	if err := c.AddToList(context.Background(), "fav", "two-sum"); !IsAlreadyDone(err) {
+		t.Errorf("add, already in the list read back: %v", err)
+	}
+	if IsAlreadyDone(&ListError{Msg: "list not exists"}) { // LeetCode's answer for a deleted list
+		t.Error("a missing list is not a change already made")
+	}
+	err := c.AddToList(context.Background(), "fav", "3sum")
+	var le *ListError
+	if err == nil || IsAlreadyDone(err) || errors.As(err, &le) || !strings.Contains(err.Error(), "something new") {
+		t.Errorf("add, not in the list read back: %v", err)
+	}
+}

@@ -134,15 +134,26 @@ type gqlResponse struct {
 
 // GraphQL runs a query and decodes its data field into out.
 func (c *Client) GraphQL(ctx context.Context, query string, vars map[string]any, out any) error {
+	_, err := c.graphQLErrs(ctx, query, vars, out)
+	return err
+}
+
+// graphQLErrs is GraphQL, also returning the errors LeetCode sent beside
+// data (a field it answered null for).
+func (c *Client) graphQLErrs(ctx context.Context, query string, vars map[string]any, out any) ([]string, error) {
 	req, err := c.newRequest(ctx, http.MethodPost, "/graphql", "", gqlRequest{Query: query, Variables: vars})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var resp gqlResponse
 	if err := c.do(req, &resp); err != nil {
-		return err
+		return nil, err
 	}
-	return decodeGraphQL(resp, out)
+	msgs := make([]string, len(resp.Errors))
+	for i, e := range resp.Errors {
+		msgs[i] = e.Message
+	}
+	return msgs, decodeGraphQL(resp, out)
 }
 
 func decodeGraphQL(resp gqlResponse, out any) error {

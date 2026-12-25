@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"unicode"
 )
 
 // The user's own LeetCode lists ("Favorite" and the ones they made), as
@@ -107,13 +109,27 @@ func (c *Client) listChange(ctx context.Context, op, list, slug string) error {
   ` + op + `(favoriteSlug: $favoriteSlug, questionSlug: $questionSlug) { ok error }
 }`
 	var d map[string]*listResult
-	if err := c.GraphQL(ctx, q, map[string]any{"favoriteSlug": list, "questionSlug": slug}, &d); err != nil {
+	errs, err := c.graphQLErrs(ctx, q, map[string]any{"favoriteSlug": list, "questionSlug": slug}, &d)
+	if err != nil {
 		return err
 	}
-	if d[op] == nil {
-		return fmt.Errorf("LeetCode gave no answer for %s", op) // failing, not refusing: try again
+	if d[op] != nil {
+		return d[op].err()
 	}
-	return d[op].err()
+	// No answer, with errors. A change already made is answered so
+	// ("🐸☕question not in list"); for anything else the list is read,
+	// and a problem already where it should be is done too.
+	msg := strings.TrimLeftFunc(strings.Join(errs, "; "), func(r rune) bool { return !unicode.IsLetter(r) })
+	if e := (&ListError{Msg: msg}); IsAlreadyDone(e) {
+		return e
+	}
+	if ps, err := c.ListProblems(ctx, list); err == nil {
+		in := slices.ContainsFunc(ps, func(p Problem) bool { return p.Slug == slug })
+		if in == strings.HasPrefix(op, "add") {
+			return &ListError{Msg: "already so on LeetCode (" + msg + ")"}
+		}
+	}
+	return fmt.Errorf("LeetCode gave no answer for %s: %s", op, msg) // failing, not refusing: try again
 }
 
 // NewList makes an empty private list.
